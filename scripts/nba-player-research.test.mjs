@@ -56,7 +56,7 @@ test('Three-player NBA recommendation follows saved matchup PRA, never season av
     } },
   } }));
   const text = await chat.startOpinion(answers, 'ppr', new AbortController().signal);
-  assert.match(text.join(' '), /start Player 1 first/);
+  assert.match(text[0], /I'd start Player 1\. Our sim has Player 1 at .*compared with/);
   assert.match(text.join(' '), /45\.0 projected PRA/);
   answers[2].nba.projection = null;
   const incomplete = await chat.startOpinion(answers, 'ppr', new AbortController().signal);
@@ -91,7 +91,7 @@ test('NFL multi-player opinion ranks verified simulation scoring, preserving the
     './nbaPlayerLab': {}, './nbaStats': {}, './sportsData': { fetchScoreboards: async () => ({ games }) }, './playerLabResearch': research,
   });
   const text = await chat.startOpinion(reports, 'ppr', new AbortController().signal);
-  assert.match(text.join(' '), /start Receiver 2 first/);
+  assert.match(text[0], /I'd start Receiver 2\. Our sim has Receiver 2 at .*compared with/);
   assert.match(text.join(' '), /17\.0 projected points before turnovers/);
   const standard = await chat.startOpinion(reports, 'standard', new AbortController().signal);
   assert.match(standard.join(' '), /12\.0 projected points before turnovers/);

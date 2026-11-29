@@ -382,7 +382,7 @@ All signed-in accounts enter GamewAIre on the **GamewAIre Bot** tab, with Player
 
 Player Lab opens directly to the conversation and composer. **Chat options** contains NFL scoring, player refresh, and conversation reset. Scoreboards show a short coverage notice for unavailable matchup analysis without changing saved picks or retrying failed jobs.
 
-Multi-player start/sit answers put the written recommendation first, followed by projection cards that stack on narrow screens. Full player reports are expandable. Missing or ineligible projections block a definitive recommendation.
+Multi-player start/sit answers lead with a conversational recommendation that uses the saved projections. Projection cards stack on narrow screens, and full reports open beneath them in the normal page scroll. Missing or ineligible projections block a definitive recommendation.
 
 The **Wire Picks** results filter shows tracked NFL and NBA selections from The Wire; **All Picks** includes them without counting identical records twice. Analyst Desk keeps the last known read status for the current account and week during refresh failures and retries temporary server errors automatically.
 

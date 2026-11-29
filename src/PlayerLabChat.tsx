@@ -29,7 +29,7 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
   const [selectedTeam, setSelectedTeam] = useState<LabTeam | null>(null);
   const [loadingDirectory, setLoadingDirectory] = useState(false), [busy, setBusy] = useState(false), [issues, setIssues] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
-  const nextId = useRef(0), request = useRef<AbortController | null>(null), pending = useRef(false), thread = useRef<HTMLDivElement>(null);
+  const nextId = useRef(0), request = useRef<AbortController | null>(null), pending = useRef(false);
   useEffect(() => () => { request.current?.abort(); request.current = null; pending.current = false; }, []);
   useEffect(() => subscribeRenderSnapshots(() => {
     const saved = initialPlayers();
@@ -66,12 +66,6 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
     });
     return () => { active = false; controller.abort(); clearTimeout(timer); };
   }, [open, revision]);
-  useEffect(() => {
-    const log = thread.current, latest = messages[messages.length - 1];
-    if (!open || !log || !latest) return;
-    const reply = latest.reports && log.querySelector<HTMLElement>('[data-latest-comparison]');
-    log.scrollTop = reply ? log.scrollTop + reply.getBoundingClientRect().top - log.getBoundingClientRect().top : log.scrollHeight;
-  }, [open, messages.length, busy]);
   function append(message: Omit<Message, 'id'>) {
     const id = ++nextId.current;
     setMessages(previous => [...previous, { ...message, id }]);
@@ -172,20 +166,19 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
       {loadingDirectory && <p role="status">Refreshing NFL and NBA players / {players.length} saved players searchable.</p>}
       </details>
       {!!issues.length && <details className="gwb-warning"><summary>Some player sources could not refresh</summary>{issues.map((issue, index) => <p key={index}>{issue}</p>)}</details>}
-      <div ref={thread} className="gwb-chat-thread" role="log" aria-label="NFL and NBA conversation" aria-live="polite" aria-relevant="additions">
+      <div className="gwb-chat-thread" role="log" aria-label="NFL and NBA conversation" aria-live="polite" aria-relevant="additions">
         {!messages.length && <p className="gwb-muted">Try “Show me LeBron James’s matchup”, “Josh Allen passing yards”, then “What about his recent stats?” or “Over 30.5 PRA?”</p>}
-        {messages.map(message => <article key={message.id} data-latest-comparison={message.reports && message === messages[messages.length - 1] ? '' : undefined} className={`gwb-chat-message is-${message.role}`}>
+        {messages.map(message => <article key={message.id} className={`gwb-chat-message is-${message.role}`}>
           <strong>{message.role === 'user' ? 'You' : message.player ? `GamewAIre / ${message.player.sport} / ${message.player.player.name}` : 'GamewAIre'}</strong>
           {message.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
           {!!message.comparison?.rows.length && <section aria-label="Start/sit projections">
             <div className="gwb-chat-comparison">{message.comparison.rows.map((row, index) => <div key={index}>
               <strong>{row.name}</strong>
               <p><b>{row.score.toFixed(1)}</b> {message.comparison?.unit}</p>
-              <p>{row.why}</p>
             </div>)}</div>
             <p className="gwb-muted">Conditional on playing. Verify availability and your league scoring before setting your lineup.</p>
           </section>}
-          {message.reports?.map(({ entry, response }) => <details key={labPlayerKey(entry)}>
+          {message.reports?.map(({ entry, response }) => <details key={labPlayerKey(entry)} open>
             <summary>{entry.player.name}: full report</summary>
             {response.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
             {response.nfl && renderNFL(response.nfl, () => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row)))}
