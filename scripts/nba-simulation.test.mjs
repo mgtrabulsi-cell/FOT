@@ -425,6 +425,29 @@ test('NBA graphics reuse the Best Bet renderer and preserve every supported row 
   assert.ok(rendered.rows.every(row => !row.photo && !row.odds && !row.result));
   await assert.rejects(context.exports.renderNBASimulationGraphic('Empty', 'Slate', []), /No verified/);
 });
+test('NBA database skips timestamp-only pregame revisions but saves meaningful changes', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('create role anon; create role authenticated; create role service_role;');
+    const sql = readFileSync(new URL('../supabase/nba-game-simulations.sql', import.meta.url), 'utf8');
+    await db.exec(sql.slice(0, sql.indexOf('select cron.unschedule')) + '\ncommit;');
+    const kickoff = new Date(Date.now() + 120 * 60000).toISOString();
+    const token = '00000000-0000-4000-8000-000000000001';
+    await db.query('select public.gamewire_queue_nba_simulations($1::jsonb)', [JSON.stringify([{ event_id: game.id, event_start: kickoff }])]);
+    assert.equal((await db.query('select public.gamewire_claim_nba_simulation($1,$2::uuid) as claimed', [game.id, token])).rows[0].claimed, true);
+    const save = async payload => (await db.query('select public.gamewire_save_nba_simulation($1::uuid,$2::jsonb) as payload', [token, JSON.stringify(payload)])).rows[0].payload;
+    const revisions = async () => (await db.query('select count(*)::int as n from public.gamewire_nba_simulation_revisions')).rows[0].n;
+    const forecast = simulateNBAGame({ ...game, date: kickoff }, observations(), roster, now);
+    const first = await save(forecast);
+    const duplicate = { ...first, forecastAt: new Date(Date.parse(first.forecastAt) + 60000).toISOString() };
+    assert.deepEqual(await save(duplicate), first);
+    assert.equal(await revisions(), 1);
+    duplicate.home.score.mean += 1;
+    assert.equal((await save(duplicate)).home.score.mean, duplicate.home.score.mean);
+    assert.equal(await revisions(), 2);
+  } finally { await db.close(); }
+});
+
 test('NBA database leases, pregame locks, late availability revisions, immutable finals and RLS are enforced', async () => {
   const db = new PGlite();
   try {

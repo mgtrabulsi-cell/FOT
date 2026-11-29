@@ -75,6 +75,8 @@ begin
     or jsonb_typeof(forecast->'baseline') is distinct from 'object' then raise exception 'Invalid NBA forecast'; end if;
   if saved.event_id is not null and saved.payload->>'lockedAt' is not null
     and saved.payload->>'availabilityKey'=forecast->>'availabilityKey' then return saved.payload; end if;
+  if saved.event_id is not null and saved.event_start=started and started>recorded+interval '30 minutes'
+    and (saved.payload-'forecastAt')=(forecast-'forecastAt') then return saved.payload; end if;
   result:=jsonb_set(forecast,'{forecastAt}',to_jsonb(recorded));
   if started<=recorded+interval '30 minutes' then
     result:=jsonb_set(result,'{lockedAt}',to_jsonb(recorded));
