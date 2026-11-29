@@ -24,8 +24,26 @@ export function readNBAPlayerLabDirectory(): NBAPlayerLabDirectory | null {
   return { season, players, issues: [] };
 }
 export async function loadNBAPlayerLabDirectory(signal: AbortSignal, progress: (directory: NBAPlayerLabDirectory) => void) {
-  const league = await fetchNBALeague(signal);
+  const saved = readNBAPlayerLabDirectory();
+  const league = await fetchNBALeague(signal).catch(async (cause: unknown) => {
+    signal.throwIfAborted();
+    console.warn('NBA Player Lab team refresh failed; retrying', cause);
+    await new Promise<void>(resolve => setTimeout(resolve, 750));
+    signal.throwIfAborted();
+    return fetchNBALeague(signal);
+  }).catch((cause: unknown) => {
+    signal.throwIfAborted();
+    console.error('NBA Player Lab team refresh failed after retry', cause);
+    if (!saved?.players.length) throw new Error('NBA player search is temporarily unavailable. Use Refresh players to try again.');
+    return null;
+  });
   signal.throwIfAborted();
+  if (!league && saved) {
+    const directory = { ...saved, issues: ['NBA refresh is temporarily unavailable. Search is using saved rosters.'] };
+    progress(directory);
+    return directory;
+  }
+  if (!league) throw new Error('NBA player search is temporarily unavailable.');
   if (!league.teams.length) throw new Error('No verified NBA teams were returned. Retry player search.');
   saveRenderSnapshot('nbaLeague', 'nba-league', league);
   const groups = new Map(league.teams.map(team => [team.id, readRenderSnapshot('nbaRoster', `roster:${team.id}:${league.season}`) ?? []]));
