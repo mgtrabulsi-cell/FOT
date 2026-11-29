@@ -254,13 +254,21 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
       const threeMinutes = threes.reduce((sum, row) => sum + row.players[player.id].minutes, 0);
       return [{ player, samples, minutes: clamp(minutes, 0, 48), draw: weighted(samples),
         formFactors: { points: formFactor('points'), rebounds: formFactor('rebounds'), assists: formFactor('assists') },
-        threes, drawThrees: threes.length >= 3 ? weighted(threes) : null,
+        threes, drawThrees: threes.length ? weighted(threes) : null,
         threeRate: threeMinutes ? threes.reduce((sum, row) => sum + row.players[player.id].threePointers!, 0) / threeMinutes : 0,
         headToHead, opponentFactors: { points: opponentFactor('points'), rebounds: opponentFactor('rebounds'), assists: opponentFactor('assists') },
         foundation: { points: rate('points'), rebounds: rate('rebounds'), assists: rate('assists') } }];
     });
     const totalMinutes = candidates.reduce((sum, player) => sum + player.minutes, 0);
     if (totalMinutes > 240) for (const player of candidates) player.minutes *= 240 / totalMinutes;
+    if (totalMinutes < 240 && roster.some(player => player.teamId === team.id && player.excluded)) {
+      const missingMinutes = roster.filter(player => player.teamId === team.id && player.excluded).reduce((sum, player) => {
+        const recent = rows.filter(row => row.players[player.id]?.minutes > 0).slice(0, 5);
+        return sum + (recent.length ? mean(recent.map(row => row.players[player.id].minutes)) : 0);
+      }, 0);
+      const target = Math.min(240, totalMinutes + missingMinutes);
+      if (totalMinutes > 0) for (const player of candidates) player.minutes = Math.min(48, player.minutes * target / totalMinutes);
+    }
     if (candidates.length < 5) warnings.push(`${team.abbr}: fewer than five players have verified personal samples; missing rotation production is not allocated to named players.`);
     const pointsFactor = clamp(mean(opponent.slice(0, 20).map(row => row.allowed / row.possessions * 100)) / sampledRating, .85, 1.15);
     const reboundsFactor = clamp(mean(opponent.slice(0, 20).map(row => row.allowedRebounds / row.possessions)) / sampledRebounds, .85, 1.15);
@@ -318,7 +326,7 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
         ...(stats.threePointers.length ? { threePointers: range(stats.threePointers.map(n => n * (learning?.pra.adjustment ?? 1))) } : {}) },
         matchup: `${prepared.pointsFactor >= 1.02 ? 'Scoring runway' : prepared.pointsFactor <= .98 ? 'Tough scoring test' : 'Balanced scoring matchup'} · ${samples.length} sampled appearances; recent-minute role, not a confirmed starter. `
           + `Recent-form adjustments PTS ${Math.round((formFactors.points - 1) * 100)}%, REB ${Math.round((formFactors.rebounds - 1) * 100)}%, AST ${Math.round((formFactors.assists - 1) * 100)}%, shrunk by observed minutes.${prepared.injuryContext} `
-          + (threes.length >= 3 ? `3PM uses ${threes.length} verified personal appearances. ` : '3PM unavailable: fewer than three verified personal appearances. ')
+          + (threes.length ? `3PM uses ${threes.length} verified personal appearances.${threes.length < 3 ? ' Small sample.' : ''} ` : 'No verified 3PM observations. ')
           + (headToHead.length >= 3
             ? `${headToHead.length} opponent appearances (${headToHead.filter(row => row.season === game.season).length} current season / ${headToHead.filter(row => row.season === game.season - 1).length} prior season); opponent-history adjustments PTS ${Math.round((opponentFactors.points - 1) * 100)}%, REB ${Math.round((opponentFactors.rebounds - 1) * 100)}%, AST ${Math.round((opponentFactors.assists - 1) * 100)}%, shrunk for sample size.`
             : `${headToHead.length}/3 required current/prior-season opponent appearances; no personal head-to-head adjustment.`),

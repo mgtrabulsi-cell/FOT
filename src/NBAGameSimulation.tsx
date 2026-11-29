@@ -105,8 +105,8 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
             <tbody>{[...team.players].sort((a, b) => (b.stats[stat]?.mean ?? -1) - (a.stats[stat]?.mean ?? -1) || a.id.localeCompare(b.id)).map(player =>
               <tr key={player.id}><th scope="row">{player.name}<small>{player.position} · {player.status}{player.limited ? ' · Limited sample' : ''}</small></th>
                 <td>{value(player.stats.minutes.mean)}</td><td>{value(player.stats.points.mean)}</td><td>{value(player.stats.rebounds.mean)}</td><td>{value(player.stats.assists.mean)}</td>
-                <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : 'Unavailable'}</td>
-                <td><b>{value(player.stats.pra.mean)}</b></td><td>{player.stats[stat] ? `${value(player.stats[stat]!.p10)}–${value(player.stats[stat]!.p90)}` : 'Unavailable'}</td></tr>)}</tbody></table>
+                <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>}</td>
+                <td><b>{value(player.stats.pra.mean)}</b></td><td>{player.stats[stat] ? `${value(player.stats[stat]!.p10)}–${value(player.stats[stat]!.p90)}` : <span aria-label="No verified 3PM data">—</span>}</td></tr>)}</tbody></table>
         </div>{!team.players.length && <p>No players have sufficient verified personal evidence.</p>}
         <details><summary>Player matchup adjustments</summary>{team.players.map(player => <p key={player.id}><b>{player.name}:</b> {player.matchup}</p>)}</details>
       </section>)}
@@ -171,7 +171,7 @@ export function NBASimulationResults({ games }: { games: Game[] }) {
               const pra = actual ? actual.points + actual.rebounds + actual.assists : null;
               return <tr key={player.id}><th scope="row">{player.name}</th><td>{value(player.stats.pra.mean)}</td>
                 <td>{pra === null ? row.actuals ? 'Not verified / DNP' : 'Pending' : pra}</td><td>{pra === null ? '—' : value(Math.abs(pra - player.stats.pra.mean))}</td>
-                <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : 'Unavailable'}</td><td>{actual ? actual.threePointers ?? 'Unavailable' : row.actuals ? 'Not verified / DNP' : 'Pending'}</td></tr>;
+                <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>}</td><td>{actual ? actual.threePointers ?? <span aria-label="No verified 3PM data">—</span> : row.actuals ? 'Not verified / DNP' : 'Pending'}</td></tr>;
             })}</tbody></table>
         </div>)}
       </details>)}

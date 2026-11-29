@@ -220,7 +220,7 @@ test('NBA three-pointers retain real zeroes, reject invalid made/attempted pairs
   assert.throws(() => parse(invalid), /invalid forecast/);
   const thin = observations();
   thin.filter(row => row.teamId === '1').slice(0, 2).forEach(row => row.players['110'].threePointers = 3);
-  assert.equal(simulateNBAGame(game, thin, roster, now).home.players.find(p => p.id === '110').stats.threePointers, undefined);
+  assert.ok(simulateNBAGame(game, thin, roster, now).home.players.find(p => p.id === '110').stats.threePointers.mean > 0);
 });
 test('NBA supported recent form and role increase main forecasts while a neutral history has no forced star boost', () => {
   const rows = observations();
