@@ -28,12 +28,16 @@ test('Individual Angle dots follow persisted receipts, clear only after successf
     navigator: { onLine: true }, console: { error() {} },
     window: { setInterval() {}, clearInterval() {}, addEventListener() {}, removeEventListener() {} },
     document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
-    supabase: { rpc: async (name, args) => {
+    AbortController, AbortSignal,
+    supabase: { rpc: (name, args) => {
+      const execute = async () => {
       calls.push(name);
       if (name === 'fantasy_unread_items') return { data: items.filter((item) => !stored.has(analystReceiptKey(item))), error: null };
       if (failed) return { error: new Error('Offline') };
       stored.add(`${args.item_kind}:${args.item_key}`);
       return { error: null };
+      };
+      return { then: (resolve, reject) => execute().then(resolve, reject), abortSignal: execute };
     } },
   });
   vm.runInContext(code, context);

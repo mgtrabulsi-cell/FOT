@@ -18,11 +18,21 @@ export function useAnalystUnread(userId: string | null, enabled: boolean, season
     if (!enabled || !supabase || !season || !week) return;
     const client = supabase;
     let active = true;
+    let loading = false;
+    const controller = new AbortController();
     const load = async () => {
+      if (loading || !navigator.onLine) return;
+      loading = true;
       const request = ++generation.current;
-      if (!navigator.onLine) return;
       try {
-        const result = await client.rpc('fantasy_unread_items', { board_season: season, board_week: week });
+        const fetchUnread = () => client.rpc('fantasy_unread_items', { board_season: season, board_week: week })
+          .abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]));
+        let result = await fetchUnread();
+        if (result.error && result.status >= 500) {
+          await new Promise<void>(resolve => window.setTimeout(resolve, 750));
+          if (!active || request !== generation.current || !navigator.onLine) return;
+          result = await fetchUnread();
+        }
         if (result.error) throw result.error;
         const read = userId ? new Set<string>() : guestAnalystReads();
         const unread = readAnalystItems(result.data).filter((item) => !read.has(analystReceiptKey(item)));
@@ -35,10 +45,10 @@ export function useAnalystUnread(userId: string | null, enabled: boolean, season
           setState((previous) => ({
             scope, angle: previous.scope === scope && previous.angle, news: previous.scope === scope && previous.news, picks: previous.scope === scope && previous.picks, hate: previous.scope === scope && previous.hate,
             unreadKeys: previous.scope === scope ? previous.unreadKeys : [],
-            error: 'Could not sync Analyst Desk read status. Reconnect or reopen the page to retry.',
+            error: 'Analyst Desk read status is temporarily unavailable. It will retry automatically.',
           }));
         }
-      }
+      } finally { loading = false; }
     };
     const resume = () => { if (document.visibilityState === 'visible') void load(); };
     const storage = (event: StorageEvent) => { if (event.key === analystGuestKey) resume(); };
@@ -48,7 +58,7 @@ export function useAnalystUnread(userId: string | null, enabled: boolean, season
     window.addEventListener('storage', storage);
     document.addEventListener('visibilitychange', resume);
     return () => {
-      active = false; window.clearInterval(timer);
+      active = false; controller.abort(); window.clearInterval(timer);
       window.removeEventListener('online', resume);
       window.removeEventListener('storage', storage);
       document.removeEventListener('visibilitychange', resume);

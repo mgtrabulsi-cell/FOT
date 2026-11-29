@@ -414,7 +414,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
     <section className="gai-engine-record" aria-label="GamewAIre results">
       {!loaded ? <p className="gai-note">{error ? 'Record unavailable until saved results reload.' : 'Loading recorded results…'}</p> :
         <div className="gai-record-cards">
-          {([['top', 'Top Picks'], ['leans', 'Game Leans'], ['automatic', 'Automatic Picks'], ['all', 'All Picks']] as const).map(([view, label]) => {
+          {([['top', 'Top Picks'], ['leans', 'Game Leans'], ['automatic', 'Wire Picks'], ['all', 'All Picks']] as const).map(([view, label]) => {
             const rows = picks.filter((pick) => view === 'all' || (view === 'automatic' ? pick.is_automatic : view === 'top' ? pick.is_top_pick : pick.is_game_lean));
             const summary = performance(rows.map((pick) => ({ probability: pick.probability, pushProbability: pick.push_probability,
               american: pick.american, result: pick.result, withdrawn: pick.withdrawn })));
@@ -671,10 +671,10 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
       {status?.canAnalyze && <GamewaireResultsDownload picks={picks} disabled={!loaded || !!error} />}
       <p className="gai-note">Published picks are checked every five minutes and graded from verified final scores and player statistics. Missing data, DNPs and unclear results stay pending for review. Admin corrections remain available.</p>
       <div className="gai-sport-tabs" role="group" aria-label="Results type">
-        {([['top', 'Top Picks'], ['leans', 'Game Leans'], ['automatic', 'Automatic Picks'], ['all', 'All Picks']] as const).map(([value, label]) =>
+        {([['top', 'Top Picks'], ['leans', 'Game Leans'], ['automatic', 'Wire Picks'], ['all', 'All Picks']] as const).map(([value, label]) =>
           <button key={value} aria-pressed={resultsView === value} onClick={() => { setResultsView(value); setMarket('all'); }}>{label}</button>)}
       </div>
-      <p className="gai-note">{resultsView === 'top' ? 'Top Picks record only.' : resultsView === 'leans' ? 'Published Game Leans record only, including lean-only selections.' : resultsView === 'automatic' ? 'Ranked GamewAIre Picks and Winner Leans shown on The Wire, saved before kickoff.' : 'All published Top Picks, Game Leans and Automatic Picks. Identical selections at the same price and model version count once.'}
+      <p className="gai-note">{resultsView === 'top' ? 'Top Picks record only.' : resultsView === 'leans' ? 'Published Game Leans record only, including lean-only selections.' : resultsView === 'automatic' ? 'NFL and NBA GamewAIre Picks and Winner Leans shown on The Wire, saved before kickoff.' : 'All published Top Picks, Game Leans and Wire Picks. Identical selections at the same price and model version count once.'}
         {' '}Automatic tracking locks the first pregame selection per game; later refreshes do not rewrite it. Winner leans grade the winner; spread picks grade the saved spread. Private analyses and unverified historical selections do not enter the record.</p>
       {loaded && <dl className={`gai-results-stats${status?.canAnalyze ? '' : ' gai-results-public'}`}>
         <div><dt>Record</dt><dd>{historyPicks.filter((pick) => pick.result === 'win').length}<span> W · </span>{historyPicks.filter((pick) => pick.result === 'loss').length}<span> L</span></dd></div>
@@ -702,7 +702,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
       <ul className="gai-history-list" aria-label="Published pick history">
         {visible.map((pick) => <li key={pick.id} className="gai-history-row">
           <div className="gai-history-pick"><span className="eyebrow">{pick.sport} · {marketLabels[pick.market] ?? pick.market.replace(/_/g, ' ')}</span>
-            <span className="gai-tag">{[pick.is_top_pick && 'Top Pick', pick.is_game_lean && 'Game Lean', pick.is_automatic && 'Automatic Pick'].filter(Boolean).join(' + ')}</span>
+            <span className="gai-tag">{[pick.is_top_pick && 'Top Pick', pick.is_game_lean && 'Game Lean', pick.is_automatic && 'Wire Pick'].filter(Boolean).join(' + ')}</span>
             <h4>{pickTitle(pick.data)}</h4>{status?.canAnalyze && stretches.some((row) => row.run_id === pick.run_id && row.pick_key === pick.data.key) && <span className="gai-stretch">Stretch · only you</span>}<small>{pick.data.away} @ {pick.data.home} · {stamp(pick.event_start)}</small>
             {pick.withdrawn && <span className="gai-tag">Withdrawn</span>}
           </div>
