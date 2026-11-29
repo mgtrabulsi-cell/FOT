@@ -31,7 +31,7 @@ test('section routes and nested notification links preserve their destination', 
   }
 });
 
-test('mobile navigation stays outside scaled app content and tracks visible viewport changes with cleanup', () => {
+test('mobile navigation stays outside scaled app content without applying visual viewport offsets', () => {
   const source = ts.transpileModule(readFileSync(new URL('../src/PrimaryNavigation.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
@@ -56,13 +56,10 @@ test('mobile navigation stays outside scaled app content and tracks visible view
   assert.equal(portal.target, body);
   assert.match(portal.node.props.className, /primary-nav-mobile/);
   effects.forEach((fn) => cleanups.push(fn()));
-  assert.equal(styles.get('--navigation-bottom'), '0px');
-  viewport.height = 650; viewportListeners.get('resize')();
-  assert.equal(styles.get('--navigation-bottom'), '150px');
-  viewport.offsetTop = 50; viewportListeners.get('scroll')();
-  assert.equal(styles.get('--navigation-bottom'), '100px');
-  viewport.height = 850; listeners.get('pageshow').forEach((fn) => fn());
-  assert.equal(styles.get('--navigation-bottom'), '0px', 'Overscroll never produces a negative bottom inset');
+  assert.equal(viewportListeners.size, 0);
+  assert.equal(styles.size, 0);
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.primary-nav-mobile\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*0;/);
   cleanups.forEach((fn) => fn());
   assert.equal(viewportListeners.size, 0);
   assert.ok([...listeners.values()].every((set) => set.size === 0));

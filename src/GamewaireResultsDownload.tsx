@@ -54,10 +54,14 @@ export function ResultsGraphicDownload({ generate, disabled, filename, descripti
       <button type="button" onClick={() => void share()}>Share all slides</button>
       <p className="gai-note">On mobile, share the images to save them, or download the ZIP and open it in Files. Each slide can also be saved below.</p>
     </div>}
-    {!!previews.length && <details open={previews.length > 1}><summary>{previews.length > 1 ? `View and save all ${previews.length} slides` : 'View downloaded graphic'}</summary>
+    {previews.length === 1 && <div className="gai-slide-actions">
+      <a href={previews[0]} download={filename}>Save PNG</a>
+      <button type="button" onClick={() => void share()}>Share PNG</button>
+    </div>}
+    {!!previews.length && <details open={previews.length > 1}><summary>{previews.length > 1 ? `View and save all ${previews.length} slides` : 'Preview graphic'}</summary>
       {previews.map((preview, index) => <div key={preview}>
         <img src={preview} alt={`${alt}${previews.length > 1 ? `, slide ${index + 1} of ${previews.length}` : ''}`} />
-        <a href={preview} download={graphicSlideFilename(filename, index, previews.length)}>{previews.length > 1 ? `Save slide ${index + 1} of ${previews.length}` : 'Save PNG again'}</a>
+        {previews.length > 1 && <a href={preview} download={graphicSlideFilename(filename, index, previews.length)}>Save slide {index + 1} of {previews.length}</a>}
       </div>)}
       <p className="gai-note">{snapshotNote}</p>
     </details>}
