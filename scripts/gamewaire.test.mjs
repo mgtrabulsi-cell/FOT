@@ -793,7 +793,7 @@ test('GamewAIre renders provider setup, real reports and complete metrics withou
   assert.match(report, /Saved price/);
   assert.match(report, /GameWire player analysis/);
   assert.equal((report.match(/class="gai-engine-stat"/g) ?? []).length, 4);
-  for (const label of ['Top Picks', 'Game Leans', 'Automatic Picks', 'All Picks']) {
+  for (const label of ['Top Picks', 'Game Leans', 'Wire Picks', 'All Picks']) {
     assert.ok(report.includes(`aria-label="View ${label} results"`));
   }
   assert.doesNotMatch(report, /Admin weekly ranking editor/);
@@ -1032,7 +1032,7 @@ test('GamewAIre renders provider setup, real reports and complete metrics withou
   const sharedRecord = { ...nflRecord, is_game_lean: true };
   const sourceState = mixed.slice();
   sourceState[2] = [nbaRecord, leanRecord, sharedRecord];
-  for (const [view, count, label, rate] of [['top', 2, 'Top Picks record only', '50.0%'], ['leans', 2, 'Published Game Leans record only', '100.0%'], ['all', 3, 'All published Top Picks, Game Leans and Automatic Picks', '66.7%']]) {
+  for (const [view, count, label, rate] of [['top', 2, 'Top Picks record only', '50.0%'], ['leans', 2, 'Published Game Leans record only', '100.0%'], ['all', 3, 'All published Top Picks, Game Leans and Wire Picks', '66.7%']]) {
     sourceState[33] = view;
     fixture(sourceState);
     const output = renderToStaticMarkup(createElement(Page));
@@ -1049,7 +1049,7 @@ test('GamewAIre renders provider setup, real reports and complete metrics withou
   fixture(sourceState);
   const automaticRecord = renderToStaticMarkup(createElement(Page));
   assert.equal((automaticRecord.match(/class="gai-history-row"/g) ?? []).length, 1);
-  assert.match(automaticRecord, /Automatic Pick<\/span>/);
+  assert.match(automaticRecord, /Wire Pick<\/span>/);
   assert.match(automaticRecord, /Winner leans grade the winner; spread picks grade the saved spread/);
   sourceState[2] = [nbaRecord, leanRecord, sharedRecord];
   sourceState[33] = 'leans'; sourceState[20] = 'NFL';
