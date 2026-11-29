@@ -17,7 +17,8 @@ function analysisProgressNotice(coverage: WireAnalysisCoverage, games: Game[]) {
   if (coverage.dailyTarget !== undefined && coverage.selectionCount !== undefined && coverage.selectionCount < coverage.dailyTarget)
     return `${coverage.selectionCount} of ${coverage.dailyTarget} daily NBA selections have verified pregame evidence. Missing winner data is not substituted.`;
   const upcoming = games.filter(game => game.status === 'UPCOMING').length;
-  if (coverage.analyzedGames >= games.length || upcoming > 0 && coverage.upcomingAnalyzedGames >= upcoming || coverage.failedGames > 0) return '';
+  if (coverage.analyzedGames >= games.length || upcoming > 0 && coverage.upcomingAnalyzedGames >= upcoming) return '';
+  if (coverage.failedGames > 0) return 'Some matchups don’t have analysis yet. Saved picks are unchanged.';
   return upcoming > 0
     ? 'GamewAIre is waiting for scheduled matchup analysis. Picks appear after verified analysis completes; selections are never forced.'
     : 'No current-model pregame picks were recorded for all games in this slate. Picks are not created retroactively after games start.';

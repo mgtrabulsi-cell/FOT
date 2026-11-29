@@ -33,9 +33,6 @@ export function useWireTeamPicks(games: Game[], sport: Sport, userId?: string, e
         throw new Error('Invalid matchup-refresh response');
       if (!controller.signal.aborted) {
         setCandidates({ scope, picks: result.picks, coverage: result });
-        setError(result.failedGames > 0
-          ? `GamewAIre could not analyze ${result.failedGames} matchups. Saved picks remain available. Failed jobs need admin review; no automatic paid retries are made.`
-          : '');
       }
     };
     let active = true;

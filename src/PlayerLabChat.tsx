@@ -28,7 +28,7 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
   const [selectedTeam, setSelectedTeam] = useState<LabTeam | null>(null);
   const [loadingDirectory, setLoadingDirectory] = useState(false), [busy, setBusy] = useState(false), [issues, setIssues] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
-  const nextId = useRef(0), request = useRef<AbortController | null>(null), pending = useRef(false), end = useRef<HTMLDivElement>(null);
+  const nextId = useRef(0), request = useRef<AbortController | null>(null), pending = useRef(false), thread = useRef<HTMLDivElement>(null);
   useEffect(() => () => { request.current?.abort(); request.current = null; pending.current = false; }, []);
   useEffect(() => subscribeRenderSnapshots(() => {
     const saved = initialPlayers();
@@ -66,7 +66,7 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
     return () => { active = false; controller.abort(); clearTimeout(timer); };
   }, [open, revision]);
   useEffect(() => {
-    if (open && messages.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    if (open && messages.length && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
   }, [open, messages.length, busy]);
   function append(message: Omit<Message, 'id'>) {
     const id = ++nextId.current;
@@ -153,17 +153,19 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
   }
   const suggestions = input.trim().length >= 2 ? findLabPlayers(input, players).slice(0, 8) : [];
   return <section className="gwb" aria-label="GamewAIre player analysis">
-    <header className="gwb-chat-heading"><div><span className="gwb-hero-kicker">NFL + NBA / ONE CONVERSATION</span><h3>GamewAIre Player Lab</h3>
-      <p>Player cards, projections, hit rates and start/sit advice. NFL + NBA in one conversation.</p></div><button type="button" aria-expanded={open} aria-controls="gwb-chat-panel" onClick={() => setOpen(value => !value)}>{open ? 'Close chat' : 'Open chat'}</button></header>
+    {!initiallyOpen && <header className="gwb-chat-heading"><h3>GamewAIre Player Lab</h3>
+      <button type="button" aria-expanded={open} aria-controls="gwb-chat-panel" onClick={() => setOpen(value => !value)}>{open ? 'Close chat' : 'Open chat'}</button></header>}
     {open && <div id="gwb-chat-panel" className="gwb-chat-panel">
+      <details className="gwb-chat-options"><summary>Chat options</summary>
       <div className="gwb-chat-tools"><label>NFL scoring<select value={format} disabled={busy} onChange={event => {
         const value = event.target.value; if (value === 'ppr' || value === 'half' || value === 'standard') setFormat(value);
       }}><option value="ppr">PPR</option><option value="half">Half PPR</option><option value="standard">Standard</option></select></label>
         <button type="button" className="gwb-chat-refresh" aria-label="Refresh players" title="Refresh players" disabled={busy} onClick={() => setRevision(value => value + 1)}><RefreshCw size={20} aria-hidden="true" /></button>
         <button type="button" disabled={busy} onClick={() => { setMessages([]); setSelected(null); setSelectedTeam(null); }}>New conversation</button></div>
       {loadingDirectory && <p role="status">Refreshing NFL and NBA players / {players.length} saved players searchable.</p>}
+      </details>
       {!!issues.length && <details className="gwb-warning"><summary>Some player sources could not refresh</summary>{issues.map((issue, index) => <p key={index}>{issue}</p>)}</details>}
-      <div className="gwb-chat-thread" role="log" aria-label="NFL and NBA conversation" aria-live="polite" aria-relevant="additions">
+      <div ref={thread} className="gwb-chat-thread" role="log" aria-label="NFL and NBA conversation" aria-live="polite" aria-relevant="additions">
         {!messages.length && <p className="gwb-muted">Try “Show me LeBron James’s matchup”, “Josh Allen passing yards”, then “What about his recent stats?” or “Over 30.5 PRA?”</p>}
         {messages.map(message => <article key={message.id} className={`gwb-chat-message is-${message.role}`}>
           <strong>{message.role === 'user' ? 'You' : message.player ? `GamewAIre / ${message.player.sport} / ${message.player.player.name}` : 'GamewAIre'}</strong>
@@ -199,13 +201,13 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
           {message.answer?.nfl && renderNFL(message.answer.nfl, () => setMessages(previous => previous.filter(row => row.id !== message.id)))}
           {message.answer?.nba && <NBAPlayerCard report={message.answer.nba} onClear={() => setMessages(previous => previous.filter(row => row.id !== message.id))} />}
         </article>)}
-        {busy && <p role="status">Checking recorded stats and the saved matchup model...</p>}<div ref={end} />
+        {busy && <p role="status">Checking recorded stats and the saved matchup model...</p>}
       </div>
       {selected && <p className="gwb-chat-context">Following {selected.player.name} / {selected.sport}. Name another player anytime.</p>}
       {selectedTeam && <p className="gwb-chat-context">Following {selectedTeam.team.name} / {selectedTeam.league}. Ask about home/away or loss-streak records.</p>}
       <form className="gwb-chat-composer" onSubmit={event => { event.preventDefault(); send(); }}>
         <label htmlFor="gwb-chat-question">Ask about NFL/NBA players or teams</label><textarea id="gwb-chat-question" value={input} maxLength={1000} rows={2}
-          placeholder="Bengals home record after a loss, Chiefs after a bye, or Higgins receiving-yard hit rates..." onChange={event => setInput(event.target.value)} onKeyDown={event => {
+          placeholder="Type a question…" onChange={event => setInput(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
           }} />
         <button type="submit" disabled={busy || !input.trim()}>Send</button>

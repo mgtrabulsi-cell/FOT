@@ -33,6 +33,15 @@
 .gwb-chat-composer textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .gwb-chat-composer textarea:focus-visible { outline: 2px solid #39bcff; outline-offset: 2px; }
 .gwb-chat-context { color: #a8bdd5; }
+.gwb-chat-panel .gwb-chat-options { margin: 0; }
+.gwb-chat-options > summary { width: fit-content; color: #a8bdd5; font-size: 13px; }
+.gwb-chat-composer textarea { min-width: 0; font-size: 16px; }
+.gwb-chat-composer button { align-self: end; }
+
+@media (max-width: 480px) {
+  .gwb-chat-thread { max-height: 48dvh; }
+  .gwb-chat-panel .gwb-chat-message { margin-inline: 0; }
+}
 @media (max-width: 480px) {
   .gwb-chat-heading { padding: 14px; }
   .gwb-chat-heading h3 { font-size: 19px; }
