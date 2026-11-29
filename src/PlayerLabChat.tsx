@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { loadBotDirectory, readDirectorySnapshot } from './services/gamewireBot';
 import type { BotFormat, BotReport } from './services/gamewireBot';
 import { loadNBAPlayerLabDirectory, readNBAPlayerLabDirectory } from './services/nbaPlayerLab';
-import { findLabPlayers, labFollowup, labPlayerKey, loadLabAnswer, startOpinion } from './services/playerLabChat';
+import { findLabPlayers, labFollowup, labPlayerKey, loadLabAnswer, startComparison } from './services/playerLabChat';
 import { isHitQuestion, isStartQuestion, teamHitReport } from './services/playerLabResearch';
 import type { LabAnswer, LabPlayer } from './services/playerLabChat';
 import { NBAPlayerCard } from './PlayerLabCards';
@@ -15,7 +15,8 @@ import { teamSeasonLabel } from './services/teamGameLogs';
 import { subscribeRenderSnapshots } from './services/renderSnapshots';
 import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 
-type Message = { id: number; role: 'user' | 'assistant'; text: string[]; player?: LabPlayer; answer?: LabAnswer; choices?: LabPlayer[]; question?: string };
+type Message = { id: number; role: 'user' | 'assistant'; text: string[]; player?: LabPlayer; answer?: LabAnswer; choices?: LabPlayer[]; question?: string;
+  comparison?: Awaited<ReturnType<typeof startComparison>>; reports?: { entry: LabPlayer; response: LabAnswer }[] };
 const initialPlayers = (): LabPlayer[] => {
   const nfl = readDirectorySnapshot(), nba = readNBAPlayerLabDirectory();
   return [...(nfl?.players.map(player => ({ sport: 'NFL' as const, player })) ?? []),
@@ -66,7 +67,10 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
     return () => { active = false; controller.abort(); clearTimeout(timer); };
   }, [open, revision]);
   useEffect(() => {
-    if (open && messages.length && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+    const log = thread.current, latest = messages[messages.length - 1];
+    if (!open || !log || !latest) return;
+    const reply = latest.reports && log.querySelector<HTMLElement>('[data-latest-comparison]');
+    log.scrollTop = reply ? log.scrollTop + reply.getBoundingClientRect().top - log.getBoundingClientRect().top : log.scrollHeight;
   }, [open, messages.length, busy]);
   function append(message: Omit<Message, 'id'>) {
     const id = ++nextId.current;
@@ -100,6 +104,16 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
       setSelectedTeam(null);
       const results = await Promise.allSettled(entries.map(async entry => ({ entry, response: await loadLabAnswer(entry, question, format, controller.signal) })));
       if (controller.signal.aborted) return;
+      if (entries.length > 1 && isStartQuestion(question)) {
+        setSelected(null);
+        const reports = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+        const missing = entries.filter((_, index) => results[index].status === 'rejected').map(entry => entry.player.name);
+        const comparison = reports.length ? await startComparison(reports.map(report => report.response), format, controller.signal) : undefined;
+        if (!controller.signal.aborted) append({ role: 'assistant', comparison, reports, text: missing.length
+          ? [`Could not load a report for ${missing.join(', ')}. No start recommendation without every named player.`, ...(comparison?.text.slice(-1).filter(() => comparison.rows.length > 0) ?? [])]
+          : comparison?.text ?? [] });
+        return;
+      }
       for (let index = 0; index < results.length; index++) {
         const result = results[index], entry = entries[index];
         if (result.status === 'fulfilled') append({ role: 'assistant', player: entry, answer: result.value.response, text: result.value.response.text });
@@ -108,14 +122,7 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
       if (entries.length === 1) setSelected(entries[0]);
       else {
         setSelected(null);
-        if (isStartQuestion(question)) {
-          if (results.some(result => result.status === 'rejected')) append({ role: 'assistant', text: ['One or more player reports failed. I cannot fairly recommend a starter until every named player has a supported projection.'] });
-          else {
-            const answers = results.flatMap(result => result.status === 'fulfilled' ? [result.value.response] : []);
-            const text = await startOpinion(answers, format, controller.signal);
-            if (!controller.signal.aborted) append({ role: 'assistant', text });
-          }
-        } else append({ role: 'assistant', text: ['Players are shown using their own sport and scoring context. Name a player in your follow-up to choose one.'] });
+        append({ role: 'assistant', text: ['Players are shown using their own sport and scoring context. Name a player in your follow-up to choose one.'] });
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -167,9 +174,23 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
       {!!issues.length && <details className="gwb-warning"><summary>Some player sources could not refresh</summary>{issues.map((issue, index) => <p key={index}>{issue}</p>)}</details>}
       <div ref={thread} className="gwb-chat-thread" role="log" aria-label="NFL and NBA conversation" aria-live="polite" aria-relevant="additions">
         {!messages.length && <p className="gwb-muted">Try “Show me LeBron James’s matchup”, “Josh Allen passing yards”, then “What about his recent stats?” or “Over 30.5 PRA?”</p>}
-        {messages.map(message => <article key={message.id} className={`gwb-chat-message is-${message.role}`}>
+        {messages.map(message => <article key={message.id} data-latest-comparison={message.reports && message === messages[messages.length - 1] ? '' : undefined} className={`gwb-chat-message is-${message.role}`}>
           <strong>{message.role === 'user' ? 'You' : message.player ? `GamewAIre / ${message.player.sport} / ${message.player.player.name}` : 'GamewAIre'}</strong>
           {message.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
+          {!!message.comparison?.rows.length && <section aria-label="Start/sit projections">
+            <div className="gwb-chat-comparison">{message.comparison.rows.map((row, index) => <div key={index}>
+              <strong>{row.name}</strong>
+              <p><b>{row.score.toFixed(1)}</b> {message.comparison?.unit}</p>
+              <p>{row.why}</p>
+            </div>)}</div>
+            <p className="gwb-muted">Conditional on playing. Verify availability and your league scoring before setting your lineup.</p>
+          </section>}
+          {message.reports?.map(({ entry, response }) => <details key={labPlayerKey(entry)}>
+            <summary>{entry.player.name}: full report</summary>
+            {response.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
+            {response.nfl && renderNFL(response.nfl, () => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row)))}
+            {response.nba && <NBAPlayerCard report={response.nba} onClear={() => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row))} />}
+          </details>)}
           {message.answer?.teamRecords && <section className="gwb-hit-results" aria-label={`${message.answer.teamRecords.scope.team.name} team records`}>
             <div className="gwb-chat-table"><table>
               <caption>Current season + previous two · Regular season only</caption>

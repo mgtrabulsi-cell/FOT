@@ -116,9 +116,9 @@ export async function loadLabAnswer(entry: LabPlayer, question: string, format: 
   return nflChatAnswer(await loadBotReport(entry.player.id, format, signal), question);
 }
 
-export async function startOpinion(answers: LabAnswer[], format: BotFormat, signal: AbortSignal): Promise<string[]> {
+export async function startComparison(answers: LabAnswer[], format: BotFormat, signal: AbortSignal) {
   const nfl = answers.flatMap(answer => answer.nfl ? [answer.nfl] : []), nba = answers.flatMap(answer => answer.nba ? [answer.nba] : []);
-  if (nfl.length && nba.length) return ['NFL and NBA use different scoring systems. Compare players within one sport for a start recommendation.'];
+  if (nfl.length && nba.length) return { text: ['NFL and NBA use different scoring systems. Compare players within one sport for a start recommendation.'], rows: [], unit: '' };
   const ranked: { name: string; score: number; why: string }[] = [], unavailable: string[] = [];
   if (nfl.length) {
     const board = await fetchScoreboards(signal, nfl[0].week);
@@ -161,12 +161,17 @@ export async function startOpinion(answers: LabAnswer[], format: BotFormat, sign
   }
   signal.throwIfAborted();
   ranked.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  const text = [nfl.length ? `NFL ${format.toUpperCase()} projected scoring subtotal, BEFORE interception/fumble deductions; no bonuses or two-point conversions.`
-    : 'NBA comparison uses projected PRA, not a configured fantasy-league scoring system.'];
+  const text: string[] = [];
   if (unavailable.length || ranked.length !== answers.length) text.push(`Cannot fairly rank every named player. Missing, locked or ineligible projections: ${unavailable.join(', ') || 'one or more players'}. No definitive start recommendation.`);
   else if (ranked.length > 1) text.push(Math.abs(ranked[0].score - ranked[1].score) < .05 ? 'GameWire opinion: the top projections are effectively tied; no clear first choice.'
     : `GameWire opinion: start ${ranked[0].name} first, based on the highest supported ${nfl.length ? 'projected scoring subtotal' : 'projected PRA'} in this comparison.`);
-  text.push(...ranked.map((row, index) => `${index + 1}. ${row.name}: ${row.score.toFixed(1)} ${nfl.length ? 'projected points before turnovers' : 'projected PRA'}. ${row.why}`),
-    'Conditional on playing. Experimental model opinion, not a guarantee; verify current availability and your league’s scoring.');
-  return text;
+  text.push(nfl.length ? `NFL ${format.toUpperCase()} projected scoring subtotal, BEFORE interception/fumble deductions; no bonuses or two-point conversions.`
+    : 'NBA comparison uses projected PRA, not a configured fantasy-league scoring system.');
+  return { text, rows: ranked, unit: nfl.length ? 'projected points before turnovers' : 'projected PRA' };
+}
+
+export async function startOpinion(answers: LabAnswer[], format: BotFormat, signal: AbortSignal): Promise<string[]> {
+  const { text, rows, unit } = await startComparison(answers, format, signal);
+  return [...text, ...rows.map((row, index) => `${index + 1}. ${row.name}: ${row.score.toFixed(1)} ${unit}. ${row.why}`),
+    'Conditional on playing. Experimental model opinion, not a guarantee; verify current availability and your league’s scoring.'];
 }
