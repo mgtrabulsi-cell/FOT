@@ -299,10 +299,15 @@ test('Simulation toggle remains red in both states and mobile cards reserve read
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.wire-pregame-mode \[role="group"\] \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.wire-pregame-mode button \{ min-width: 0; min-height: 48px;[^}]*white-space: normal/);
 });
+const originalKickoffContext = vm.createContext({ exports: {} });
+vm.runInContext(compile('../src/services/nflOriginalKickoff.ts'), originalKickoffContext);
+const originalKickoffModule = originalKickoffContext.exports;
+
 test('Wire toggle shows simulated scores, opens the simulation directly, and restores normal pregame/live views', () => {
   const h = hooks(), jsx = (type, props) => ({ type, props });
   let availableSnapshot = snapshot;
   const context = vm.createContext({ exports: {}, window: { scrollTo() {} }, console, require(name) {
+    if (name.endsWith('/nflOriginalKickoff')) return originalKickoffModule;
     if (name === 'react') return h.react;
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name.includes('sportsData')) return sports;
@@ -461,6 +466,7 @@ test('Opening a simulation panel after kickoff loads its saved archive on reload
     if (name === 'react') return h.react;
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name.includes('supabaseClient')) return { supabase: null };
+    if (name.endsWith('/nflOriginalKickoff')) return originalKickoffModule;
     if (name.includes('useSimulationGraphicAccess')) return { useSimulationGraphicAccess: () => ({ allowed: false, error: '' }) };
     if (name.includes('/nflSimulation')) return simulation;
     if (name.includes('gamewireBot')) return { readSavedGameSimulation: async () => null, loadGameSimulation: async received => {
