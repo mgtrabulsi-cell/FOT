@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Game } from './services/sportsData';
 import { loadGameSimulation, readSavedGameSimulation } from './services/gamewireBot';
+import { originalNFLKickoff } from './services/nflOriginalKickoff';
 import { supabase } from './services/supabaseClient';
 import { ResultsGraphicDownload } from './GamewaireResultsDownload';
 import SimulationParlayBuilder from './SimulationParlayBuilder';
@@ -100,8 +101,7 @@ function TeamEvidence({ team }: { team: SimulationTeamResult }) {
 }
 
 export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void }) {
-  const originalKickoff = game.eventId === '401873086' && game.home.id === '5' && game.away.id === '13'
-    && Date.parse(game.date) === Date.parse('2026-11-30T01:20:00Z') ? '2026-11-29T18:00:00Z' : undefined;
+  const originalKickoff = originalNFLKickoff(game);
   const graphicAccess = useSimulationGraphicAccess();
   const [response, setResponse] = useState<NFLGameSimulation | null>(initialSimulation ?? null);
   const [forecast, setForecast] = useState<NFLGameSimulation | null>(initialSimulation?.status === 'ready' ? initialSimulation : null);

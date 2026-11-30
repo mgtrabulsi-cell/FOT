@@ -5,6 +5,7 @@ import NFLGameSimulationPanel from './NFLGameSimulation';
 import { NFLSimulationResults } from './NFLSimulationAccuracy';
 import type { SimulationResultsWeek } from './NFLSimulationAccuracy';
 import { useNFLBoardSimulations } from './useNFLBoardSimulations';
+import { originalNFLKickoff } from './services/nflOriginalKickoff';
 import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
 import { useSwipeBack } from './useSwipeBack';
 import { Activity, ChevronLeft, ChevronRight, MapPin, Star, Tv } from 'lucide-react';
@@ -352,7 +353,11 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const hasLiveGames = nflGames.some(game => game.status === 'LIVE');
   const hadLiveGames = useRef(hasLiveGames);
   const [resultsOpen, setResultsOpen] = useState(false);
-  const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(nflGames, pregameView === 'simulation' && !detailOpen && !resultsOpen);
+  const forecastGames = nflGames.map(game => {
+    const kickoff = originalNFLKickoff(game);
+    return kickoff ? { ...game, date: kickoff } : game;
+  });
+  const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, pregameView === 'simulation' && !detailOpen && !resultsOpen);
   const [subTab, setSubTab] = useState<'boxscore' | 'teamStats' | 'simulation'>(() =>
     pregameView === 'simulation' && nflGames.find(game => game.id === selectedGameId)?.status !== 'LIVE' ? 'simulation' : 'boxscore'
   );
@@ -950,12 +955,13 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
       const upcoming = game.status === 'UPCOMING';
       const simulationMode = pregameView === 'simulation';
       const savedSimulation = boardSimulations[game.eventId];
-      const simulation = simulationMode && savedSimulation?.status === 'ready' && Date.parse(savedSimulation.kickoff) === Date.parse(game.date)
+      const originalKickoff = originalNFLKickoff(game);
+      const simulation = simulationMode && savedSimulation?.status === 'ready' && Date.parse(savedSimulation.kickoff) === Date.parse(originalKickoff ?? game.date)
         ? selectedSimulationScenario(savedSimulation) : undefined;
       const intl = internationalVenue(game);
       const projectedScore = projectedSimulationScore(simulation);
       const savedPick = teamPicks[`${game.eventId}:${game.away.id}`] ?? teamPicks[`${game.eventId}:${game.home.id}`];
-      const pick = savedPick?.market === 'h2h' && simulation?.away && simulation.home
+      const pick = simulationMode && originalKickoff ? undefined : savedPick?.market === 'h2h' && simulation?.away && simulation.home
         && (!projectedScore
           || teamPicks[`${game.eventId}:${projectedScore.away > projectedScore.home ? game.away.id : game.home.id}`] !== savedPick)
         ? undefined : savedPick;
@@ -977,7 +983,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 <span>{formatGameTime(game)}</span>
               )}
               {live && (game.period || game.clock) && <small>{gameClockLabel(game.period, game.clock)}</small>}
-              {simulationMode && <small>{projectedScore?.overtime ? 'PROJECTED F/OT' : simulation ? projectedScore ? 'SIM SCORE' : 'OT final unavailable' : upcoming ? 'Pending' : 'No saved forecast'}</small>}
+              {simulationMode && <small>{simulation && originalKickoff ? 'Original pregame sim · 1:00 PM ET kickoff' : projectedScore?.overtime ? 'PROJECTED F/OT' : simulation ? projectedScore ? 'SIM SCORE' : 'OT final unavailable' : upcoming ? 'Pending' : 'No saved forecast'}</small>}
             </span>
             <span className="wire-board-teams">
               {[game.away, game.home].map((team, index) => {
