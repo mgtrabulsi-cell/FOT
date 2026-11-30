@@ -364,9 +364,10 @@
 .gwb-player-breakdown p { margin: 6px 0; max-width: 70ch; font-size: 13px; line-height: 1.65; }
 .gwb-player-availability { width: fit-content; padding: 5px 9px; border-radius: 5px; background: #17364b; font-size: 12px; }
 .gwb-nba-card .gwb-player-log { border: 1px solid #28465d; border-radius: 8px; margin: 16px 0; }
-.gwb-nba-card .gwb-player-log table { min-width: 300px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gwb-nba-card .gwb-player-log table { min-width: 280px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gwb .gwb-nba-card .gwb-player-log tbody td:nth-child(n+3) { font-family: Oswald, sans-serif; font-size: 16px; font-weight: 500; }
 .gwb-nba-card .gwb-player-log caption { text-align: left; padding: 12px 10px; background: #0d2539; color: #c4d9e8; font-size: 11px; }
-.gwb .gwb-nba-card .gwb-player-log th, .gwb .gwb-nba-card .gwb-player-log td { padding: 10px 7px; text-align: right; border-bottom: 1px solid #254158; }
+.gwb .gwb-nba-card .gwb-player-log th, .gwb .gwb-nba-card .gwb-player-log td { padding: 10px clamp(4px, 1.25vw, 10px); text-align: right; border-bottom: 1px solid #254158; }
 .gwb .gwb-nba-card .gwb-player-log th:first-child, .gwb .gwb-nba-card .gwb-player-log td:nth-child(2), .gwb .gwb-nba-card .gwb-player-log th:nth-child(2) { text-align: left; }
 .gwb-nba-card .gwb-player-log thead { background: #14324a; color: #bfe3fa; }
 .gwb-nba-card .gwb-player-log tbody tr:nth-child(even) { background: #15324745; }

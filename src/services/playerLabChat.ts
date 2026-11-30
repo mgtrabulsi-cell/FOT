@@ -2,7 +2,6 @@ import { loadBotReport, loadGameSimulation, readSavedGameSimulation } from './ga
 import type { BotFormat, BotPlayer, BotReport } from './gamewireBot';
 import { loadNBAPlayerLabReport, nbaPlayerLabAnswer } from './nbaPlayerLab';
 import type { NBAPlayerLabPlayer, NBAPlayerLabReport } from './nbaPlayerLab';
-import { nbaStatValue } from './nbaStats';
 import { fetchScoreboards } from './sportsData';
 import { isHitQuestion, playerHitReport } from './playerLabResearch';
 import type { HitReport } from './playerLabResearch';
@@ -57,8 +56,6 @@ export function nbaChatAnswer(report: NBAPlayerLabReport, question: string): Lab
     : /\b(rebounds?|reb)\b/.test(lower) ? 'rebounds' : /\b(assists?|ast)\b/.test(lower) ? 'assists'
     : /\b(points?|pts)\b/.test(lower) ? 'points' : null;
   const text: string[] = [];
-  if (report.game) text.push(`Today's matchup: ${report.game.away.abbr} @ ${report.game.home.abbr} (${report.game.status}).`);
-  else text.push("No verified matchup found on today's Eastern-time slate.");
   const line = chatStatLine(question);
   if (line !== null) {
     if (!metric) return { text: ['Which NBA statistic should I compare? Ask about points, rebounds, assists, PRA or threes.'], nba: report };
@@ -70,19 +67,11 @@ export function nbaChatAnswer(report: NBAPlayerLabReport, question: string): Lab
     text.push('Historical counts are not forecast probabilities. Estimates are conditional on playing, not betting recommendations.');
   } else if (/\b(injur|hurt|status|availability|playing|out)\w*\b/.test(lower)) {
     text.push(p ? `Saved availability: ${p.status}. This is a forecast snapshot, not a live injury feed.` : 'No verified saved player availability is available. I cannot confirm that this player is playing.');
-  } else if (/\brecent|last\s+\d+|averages?|stats\b/.test(lower)) {
-    const averages = report.profile?.averages;
-    text.push(averages ? `Recorded season averages: ${(['points', 'rebounds', 'assists', 'pra', 'threePointersMade'] as const).map(key => {
-      const value = nbaStatValue(averages, key);
-      return `${value === undefined ? 'Unavailable' : value.toFixed(1)} ${key === 'threePointersMade' ? '3PM' : key.toUpperCase()}`;
-    }).join(' / ')}.` : 'Recorded season averages could not be verified.');
-    text.push('Open the recent-game details below for individual recorded stat lines.');
-  } else {
+  } else if (!/\b(?:recent|last\s+\d+|averages?|stats)\b/.test(lower)) {
     text.push(p ? `Saved matchup projection: ${Math.round(p.stats.points.mean)} points, ${Math.round(p.stats.rebounds.mean)} rebounds, ${Math.round(p.stats.assists.mean)} assists / ${Math.round(p.stats.pra.mean)} PRA / ${p.stats.threePointers ? Math.round(p.stats.threePointers.mean) : 'Unavailable'} threes.`
       : 'No supported saved matchup projection exists for this player. I will not substitute averages and call them a forecast.');
     if (p) text.push(p.matchup, `Conditional on playing / ${p.games} sampled appearances${p.limited ? ' / Limited sample' : ''}.`);
   }
-  text.push(...report.issues);
   return { text, nba: report };
 }
 export function nflChatAnswer(report: BotReport, question: string): LabAnswer {

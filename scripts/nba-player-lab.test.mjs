@@ -242,6 +242,7 @@ test('Conversational NBA stat lines ignore the 3 in 3-pointers and retain saved 
   assert.match(nbaChatAnswer(report, 'Over 30.5 PRA?').text.join(' '), /estimate: 40.*1 over \/ 1 under.*not forecast probabilities/);
   assert.match(nbaChatAnswer(report, 'Over 2.5 threes?').text.join(' '), /No verified matchup estimate.*1 recorded/);
   assert.match(nbaChatAnswer(report, 'Is he playing?').text.join(' '), /Saved availability.*not a live injury feed/);
+  assert.equal(nbaChatAnswer({ ...report, issues: ['Unrelated rotation warning'] }, 'Show his last 5 games').text.length, 0);
 });
 
 test('One real chat component keeps NFL, NBA and remembered-player follow-ups in the same conversation', async () => {
