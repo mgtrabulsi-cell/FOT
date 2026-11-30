@@ -100,6 +100,8 @@ function TeamEvidence({ team }: { team: SimulationTeamResult }) {
 }
 
 export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void }) {
+  const originalKickoff = game.eventId === '401873086' && game.home.id === '5' && game.away.id === '13'
+    && Date.parse(game.date) === Date.parse('2026-11-30T01:20:00Z') ? '2026-11-29T18:00:00Z' : undefined;
   const graphicAccess = useSimulationGraphicAccess();
   const [response, setResponse] = useState<NFLGameSimulation | null>(initialSimulation ?? null);
   const [forecast, setForecast] = useState<NFLGameSimulation | null>(initialSimulation?.status === 'ready' ? initialSimulation : null);
@@ -124,7 +126,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     setError('');
     setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
     setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
-    void readSavedGameSimulation(game).then(saved => {
+    void readSavedGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game).then(saved => {
       if (!saved || controller.signal.aborted) return;
       setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) && previous.status === 'ready' ? previous : saved);
       setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : saved);
@@ -134,16 +136,16 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
       inFlight = true;
       setLoading(true);
       try {
-        const result = await loadGameSimulation(game, controller.signal);
+        const result = await loadGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game, controller.signal);
         if (controller.signal.aborted) return;
         failures = 0;
         setError('');
         setResponse(result);
-        if (result.status === 'ready') onForecast?.(result);
+        if (result.status === 'ready' && !originalKickoff) onForecast?.(result);
         if (result.status === 'ready') setForecast(previous => previous?.eventId === result.eventId
           && Date.parse(previous.kickoff) === Date.parse(result.kickoff)
           && Date.parse(previous.forecastAt ?? '') > Date.parse(result.forecastAt ?? '') ? previous : result);
-        if (Date.parse(game.date) <= Date.now() && result.status === 'ready') return;
+        if ((originalKickoff || Date.parse(game.date) <= Date.now()) && result.status === 'ready') return;
         const delay = locked ? 60000 : ++attempts >= 60 || result.status === 'ready' && !result.refreshing ? 300000 : result.status === 'collecting' ? 30000 : 60000;
         timer = window.setTimeout(() => { void load(); }, delay);
       } catch (cause) {
@@ -165,10 +167,10 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     window.addEventListener('online', reconnect);
     void load();
     return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); window.removeEventListener('online', reconnect); };
-  }, [game.eventId, game.date, game.home.id, game.away.id, retry, locked, onForecast]);
+  }, [game.eventId, game.date, game.home.id, game.away.id, retry, locked, onForecast, originalKickoff]);
   const displayed = forecast;
   const scenario = selectedSimulationScenario(displayed ?? undefined) ?? displayed?.scenarios[0];
-  useEffect(() => { if (scenario) onScenarioChange?.(scenario.id); }, [scenario?.id, onScenarioChange]);
+  useEffect(() => { if (scenario && !originalKickoff) onScenarioChange?.(scenario.id); }, [scenario?.id, onScenarioChange, originalKickoff]);
   const [admin, setAdmin] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState(game.away.id);
   const selectedTeam = scenario?.home?.id === selectedTeamId ? scenario.home : scenario?.away;
@@ -216,6 +218,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         <p role={locked ? 'alert' : 'status'}>{locked ? error : `${forecast ? 'Your saved simulation remains available while updates reconnect.' : 'Preparing your simulation. A feed interruption is delaying updates.'} Automatic retries continue, including when your connection returns.`}</p>
       </div>}
       {error && displayed && <p className="nfl-simulation-caption" role="status">Showing the saved simulation. Updates could not connect; automatic retries continue.</p>}
+      {originalKickoff && displayed && <p className="nfl-simulation-caption">Original pregame forecast for the 1:00 PM ET kickoff. This simulation was not updated for the rescheduled game and is not used for current picks.</p>}
       {displayed?.warnings.filter(warning => warning.startsWith('Device storage could not save')).map(warning =>
         <p key={warning} className="nfl-simulation-caption" role="alert">{warning}</p>)}
       {!response && !error && <p role="status">Loading the saved GamewAIre simulation…</p>}
@@ -232,7 +235,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
                 {!projectedScore && <> · Modeled OT final unavailable. No tied final or invented winner is shown.</>}
                 {scenario.overtime && <> · Player stats cover regulation only; real NFL ties remain represented in the model probabilities.</>}</p>
               {graphicAccess.error && <p role="alert">{graphicAccess.error}</p>}
-              {graphicAccess.allowed && <div className="nfl-simulation-graphic-downloads">
+              {graphicAccess.allowed && !originalKickoff && <div className="nfl-simulation-graphic-downloads">
               <ResultsGraphicDownload key={`${game.eventId}-${scenario.id}`} label="Download game graphic" disabled={false}
                 generate={() => renderSimulationGraphic(scenario, game.date, { away: game.away.color, home: game.home.color })}
                 filename={`GameWire-Simulation-${scenario.away.abbr}-${scenario.home.abbr}-${game.eventId}.png`}
