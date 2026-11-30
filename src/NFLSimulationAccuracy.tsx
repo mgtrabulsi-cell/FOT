@@ -88,11 +88,11 @@ export default function NFLSimulationAccuracy({ games, weekly = false, exportSla
     <header><h3>{weekly ? 'This slate’s simulation accuracy' : 'Simulation vs. final results'}</h3>
       <button type="button" onClick={() => setRetry(value => value + 1)}>Refresh results</button></header>
     <p>Published pregame scores vs. verified final results. Closest first; smaller differences are better. Select a top-three card to see all comparisons. Final-stat verification normally takes up to 15 minutes.</p>
+    {downloads}
     <NFLSimulationRecapDownloads games={games} />
     {error && <p role="alert">{error} Saved results remain visible when available.</p>}
     {!report && !error && <p role="status">Loading verified results…</p>}
     {report && <>
-      {downloads}
       {report.pending > 0 && <p>{report.pending} game{report.pending === 1 ? '' : 's'} awaiting a final result or verification.</p>}
       <div className="nfl-accuracy-cards">
       <section className="nfl-accuracy-card" aria-label="Game results">
