@@ -48,6 +48,7 @@ const compiled = ts.transpileModule(statsPregameSource, {
   .replace(/import NFLGameSimulationPanel from ['"].\/NFLGameSimulation['"];/, 'const NFLGameSimulationPanel = () => null;')
   .replace(/import \{ NFLSimulationResults \} from ['"].\/NFLSimulationAccuracy['"];/, 'const NFLSimulationResults = () => null;')
   .replace(/import \{ useNFLBoardSimulations \} from ['"].\/useNFLBoardSimulations['"];/, 'const useNFLBoardSimulations = () => ({ simulations: {}, errors: {} });')
+  .replace(/import \{ originalNFLKickoff \} from ['"].\/services\/nflOriginalKickoff['"];/, 'const originalNFLKickoff = () => undefined;')
   .replace(/import \{ useSwipeBack \} from ['"].\/useSwipeBack['"];/, 'const useSwipeBack = () => ({ current: null });')
   .replace(/import \{ ScoreTicker \} from ['"].\/ScoreTicker.tsx['"];/, 'const ScoreTicker = ({ value }) => value;')
   .replace(/import \{ getInterfaceScale \} from ['"].\/uiScale['"];/, 'const getInterfaceScale = () => 1;')
