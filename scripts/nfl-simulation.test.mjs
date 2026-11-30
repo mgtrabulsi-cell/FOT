@@ -1610,6 +1610,7 @@ function simulationMarkup(data, error = '', scenarioId = '', admin = false, team
   const context = vm.createContext({ exports: {}, Date, console, require(name) {
     if (name === 'react') return { useState: () => [state[i++], () => {}], useEffect() {} };
     if (name === 'react/jsx-runtime') return jsxRuntime;
+    if (name.endsWith('/nflOriginalKickoff')) return { originalNFLKickoff: () => undefined };
     if (name === './useSimulationGraphicAccess') return { useSimulationGraphicAccess: () => ({ allowed: admin, error: '' }) };
     if (name === './GamewaireResultsDownload') return { ResultsGraphicDownload: props => jsxRuntime.jsx('button', { children: props.label }) };
     if (name === './SimulationParlayBuilder') return { default: () => null };
@@ -1847,6 +1848,7 @@ function panelRuntime(load, supabase, cached = null) {
       useEffect: effect => effects.push(effect),
     };
     if (name === 'react/jsx-runtime') return jsxRuntime;
+    if (name.endsWith('/nflOriginalKickoff')) return { originalNFLKickoff: () => undefined };
     if (name.includes('supabaseClient')) return { supabase };
     if (name.includes('useSimulationGraphicAccess')) return { useSimulationGraphicAccess: () => ({ allowed: false, error: '' }) };
     if (name.includes('nflSimulation')) return { selectedSimulationScenario, projectedSimulationScore, roundedSimulationBox, legacyNFLSimulationVersion };
