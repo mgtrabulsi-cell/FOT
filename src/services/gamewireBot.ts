@@ -4,6 +4,7 @@ import { readRankingList } from '../../supabase/functions/_shared/gamewireRankin
 import type { RankingList } from '../../supabase/functions/_shared/gamewireRankings';
 import { readNFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation';
 import { readSimulationAccuracyReport } from '../../supabase/functions/_shared/nflSimulationAccuracy';
+import { originalNFLKickoff } from './nflOriginalKickoff';
 import type { Game } from './sportsData';
 import { saveGameSimulation } from './nflSimulationCache.ts';
 export { readSavedGameSimulation } from './nflSimulationCache.ts';
@@ -38,9 +39,13 @@ export async function loadGameSimulation(game: Game, signal: AbortSignal) {
 }
 
 export async function loadSimulationAccuracy(games: Game[], signal: AbortSignal) {
-  const scope = games.map(game => ({ eventId: game.eventId, kickoff: game.date, homeTeamId: game.home.id, awayTeamId: game.away.id }));
+  const excluded = games.filter(game => originalNFLKickoff(game));
+  const issues = excluded.map(game => `${game.away.abbr} at ${game.home.abbr}: the original forecast is not graded against the rescheduled kickoff.`);
+  const scope = games.filter(game => !originalNFLKickoff(game)).map(game => ({ eventId: game.eventId, kickoff: game.date, homeTeamId: game.home.id, awayTeamId: game.away.id }));
+  if (!scope.length && issues.length) return { games: [], issues, pending: 0 };
   const value = await request<unknown>({ action: 'simulation-accuracy', games: scope }, signal);
-  return readSimulationAccuracyReport(value, scope);
+  const report = readSimulationAccuracyReport(value, scope);
+  return { ...report, issues: [...report.issues, ...issues] };
 }
 
 export async function loadBotHistory(playerId: string, season: number, format: BotFormat, signal: AbortSignal): Promise<PlayerWeekHistory> {
