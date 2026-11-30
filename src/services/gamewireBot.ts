@@ -43,8 +43,25 @@ export async function loadSimulationAccuracy(games: Game[], signal: AbortSignal)
   const issues = excluded.map(game => `${game.away.abbr} at ${game.home.abbr}: the original forecast is not graded against the rescheduled kickoff.`);
   const scope = games.filter(game => !originalNFLKickoff(game)).map(game => ({ eventId: game.eventId, kickoff: game.date, homeTeamId: game.home.id, awayTeamId: game.away.id }));
   if (!scope.length && issues.length) return { games: [], issues, pending: 0 };
-  const value = await request<unknown>({ action: 'simulation-accuracy', games: scope }, signal);
-  const report = readSimulationAccuracyReport(value, scope);
+  const loadScope = async (batch: typeof scope): Promise<ReturnType<typeof readSimulationAccuracyReport>> => {
+    let value: unknown;
+    try {
+      value = await request<unknown>({ action: 'simulation-accuracy', games: batch }, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!(error instanceof Error) || error.message !== 'An accuracy archive does not match the requested kickoff.' || !batch.length) throw error;
+      if (batch.length === 1) {
+        const game = games.find(entry => entry.eventId === batch[0].eventId);
+        return { games: [], pending: 0, issues: [`${game ? `${game.away.abbr} at ${game.home.abbr}` : batch[0].eventId}: forecast not graded because the archived kickoff differs.`] };
+      }
+      const middle = Math.floor(batch.length / 2);
+      const first = await loadScope(batch.slice(0, middle));
+      const second = await loadScope(batch.slice(middle));
+      return { games: [...first.games, ...second.games], pending: first.pending + second.pending, issues: [...first.issues, ...second.issues] };
+    }
+    return readSimulationAccuracyReport(value, batch);
+  };
+  const report = await loadScope(scope);
   return { ...report, issues: [...report.issues, ...issues] };
 }
 

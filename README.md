@@ -236,6 +236,8 @@ The NFL-style lifecycle discovers the next fourteen days every five minutes, dis
 
 Backend setup (after the existing GameWire cache, cron and vault setup): deploy `supabase/functions/nba-simulation`, then apply `supabase/nba-game-simulations.sql`. The new function reuses `GAMEWIRE_CRON_SECRET` and existing Supabase service credentials; it validates member sessions for reads and the cron secret for worker actions. Forecasts, work state and revision tables are service-role-only with RLS. Deploy with `npx supabase functions deploy nba-simulation --no-verify-jwt` (the function performs its own member/cron authorization), and apply SQL using the existing linked-project workflow. Validate with `node --test scripts/nba-simulation.test.mjs scripts/nba-board.test.mjs scripts/nfl-wire-mode.test.mjs`, `npx deno check --no-lock supabase/functions/nba-simulation/index.ts`, and `npm run build`.
 
+NFL weekly accuracy isolates kickoff mismatches to the affected matchup; its archive remains unchanged and is not graded against a different kickoff.
+
 In NFL Simulation Results, owners and admins can find the weekly Instagram graphics above the per-game recaps, even while the on-screen accuracy report is loading or unavailable. Confirmed touchdown scorer, full-slate spread, and full-slate winner exports cover the selected week even when the view is filtered to one matchup.
 
 Pregame NBA refreshes exclude players reported out and redistribute supported recent minutes to active players within regulation limits. The game table uses a dash for missing 3PM evidence; projections can use one or two verified appearances and label the small sample.
