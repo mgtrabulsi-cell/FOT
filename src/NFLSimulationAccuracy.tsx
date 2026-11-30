@@ -38,12 +38,12 @@ export function NFLSimulationResults({ games, weekSelection }: { games: Game[]; 
     {!selectedGames.some(game => game.status === 'FINAL') && <p role="status">{selectedGames.length
       ? 'Results will be available after a game finishes and final statistics are verified.'
       : 'No games are available in this selection.'}</p>}
-    <NFLSimulationAccuracy key={selectedEvent} games={selectedGames} weekly={selectedEvent === 'all'} />
+    <NFLSimulationAccuracy key={selectedEvent} games={selectedGames} weekly={selectedEvent === 'all'} exportSlate={games} />
     </>}
   </section>;
 }
 
-export default function NFLSimulationAccuracy({ games, weekly = false }: { games: Game[]; weekly?: boolean }) {
+export default function NFLSimulationAccuracy({ games, weekly = false, exportSlate }: { games: Game[]; weekly?: boolean; exportSlate?: Game[] }) {
   const [report, setReport] = useState<SimulationAccuracyReport | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -73,7 +73,10 @@ export default function NFLSimulationAccuracy({ games, weekly = false }: { games
     void load();
     return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); };
   }, [scope, hasFinished, retry]);
-  if (!hasFinished) return null;
+  const downloadGames = exportSlate ?? (weekly ? games : []);
+  const downloads = downloadGames.some(game => game.status === 'FINAL')
+    ? <NFLSimulationResultsDownloads games={downloadGames} stat={stat} /> : null;
+  if (!hasFinished) return downloads;
   const playerRows = report?.games.flatMap(game => game.players.filter(player => player.stat === stat).map(player => ({ ...player, game })))
     .sort((a, b) => a.error - b.error || a.game.eventId.localeCompare(b.game.eventId) || a.playerId.localeCompare(b.playerId)) ?? [];
   const playerHighlights = playerRows.filter(isFeaturedSimulationPlayer).slice(0, 3);
@@ -89,7 +92,7 @@ export default function NFLSimulationAccuracy({ games, weekly = false }: { games
     {error && <p role="alert">{error} Saved results remain visible when available.</p>}
     {!report && !error && <p role="status">Loading verified results…</p>}
     {report && <>
-      {weekly && <NFLSimulationResultsDownloads games={games} stat={stat} />}
+      {downloads}
       {report.pending > 0 && <p>{report.pending} game{report.pending === 1 ? '' : 's'} awaiting a final result or verification.</p>}
       <div className="nfl-accuracy-cards">
       <section className="nfl-accuracy-card" aria-label="Game results">

@@ -700,7 +700,9 @@ test('Dedicated results area selects individual games and explains games that ha
   tree.find(node => node.type === 'select').props.onChange({ target: { value: game.eventId } }); tree = render();
   assert.equal(area().props.games.length, 1); assert.equal(area().props.games[0].eventId, game.eventId);
   assert.equal(area().props.weekly, false);
+  assert.equal(area().props.exportSlate, props.games);
   tree.find(node => node.type === 'select').props.onChange({ target: { value: '456' } }); tree = render();
+  assert.equal(area().props.exportSlate, props.games);
   assert.ok(tree.some(node => node.props.role === 'status' && /after a game finishes/.test(node.props.children)));
 });
 test('Past-week results selection loads archived slates and hides graphics while the selected week is loading or failed', () => {
