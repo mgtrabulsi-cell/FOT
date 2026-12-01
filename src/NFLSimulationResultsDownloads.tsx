@@ -70,9 +70,9 @@ export default function NFLSimulationResultsDownloads({ games, stat }: { games: 
     <div>{(['longest-odds', 'highest-projection'] as const).map(kind => <ResultsGraphicDownload key={kind}
       generate={() => generate(kind)} disabled={false} filename={`GameWire-Touchdowns-${kind}.png`}
       label={kind === 'longest-odds' ? 'Download · Top 10 longest TD odds' : 'Download · Top 10 highest projected TDs'}
-      description={kind === 'longest-odds' ? 'Saved pregame anytime TD prices, longest first' : 'Combined projected rushing and receiving TDs, highest first'}
+      description={kind === 'longest-odds' ? 'Published TD scorers ranked by saved pregame anytime TD prices' : 'Published whole-number rushing and receiving TD totals, highest first'}
       alt="Ranked GameWire touchdown projections for the selected slate"
-      snapshotNote="Up to ten supported projections. Projected TD counts are not scoring probabilities." />)}</div>
+      snapshotNote="Only players assigned at least one touchdown in the published game projection qualify." />)}</div>
     <div>{(['games', 'players', 'performances', 'slate', 'winners', 'player-summary', 'touchdowns'] as const).map(kind => <ResultsGraphicDownload key={kind} generate={() => generate(kind)} disabled={false}
       filename={`GameWire-Weekly-Simulation-${kind === 'touchdowns' ? 'Touchdown-Scorers' : kind === 'player-summary' ? 'Player-Top-3-Categories' : kind === 'winners' ? 'Full-Slate-Winners' : kind === 'slate' ? 'Full-Slate-Spreads' : kind === 'games' ? 'Games' : kind === 'performances' ? 'Full-Player-Performances' : stat}.png`}
       label={kind === 'touchdowns' ? 'Download · All touchdown calls that scored' : kind === 'player-summary' ? 'Download · Player top 3 by category' : kind === 'winners' ? 'Download · Full slate winners' : kind === 'slate' ? 'Download · Full slate spreads' : kind === 'games' ? 'Download Instagram · Game results' : kind === 'performances' ? 'Download Instagram · Full Player Performances' : 'Download Instagram · Player props'}

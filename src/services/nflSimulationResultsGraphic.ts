@@ -3,7 +3,7 @@ import { featuredSimulationMinimums, fullPlayerPerformances, isFeaturedSimulatio
 import type { SimulationAccuracyGame, SimulationAccuracyReport, SimulationAccuracyPlayer } from '../../supabase/functions/_shared/nflSimulationAccuracy';
 import type { SimulationStat } from '../../supabase/functions/_shared/nflSimulation';
 import type { Game } from './sportsData';
-import { projectedSimulationScore, selectedSimulationScenario } from '../../supabase/functions/_shared/nflSimulation';
+import { projectedSimulationScore, roundedSimulationBox, selectedSimulationScenario } from '../../supabase/functions/_shared/nflSimulation';
 import type { NFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation';
 import type { NFLClosingSpread } from './nflClosingSpread';
 import { savedNFLTouchdownOdds } from '../../supabase/functions/_shared/nflTouchdownOdds';
@@ -36,16 +36,22 @@ export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlat
     if (forecast?.status !== 'ready' || forecast.eventId !== game.eventId || Date.parse(forecast.kickoff) !== kickoff
       || !(Date.parse(forecast.forecastAt ?? '') < kickoff)) return [];
     const scenario = selectedSimulationScenario(forecast);
-    return [scenario?.away, scenario?.home].flatMap(team => (team?.players ?? []).flatMap(player => {
-      const rush = player.stats.rushingTouchdowns?.mean, rec = player.stats.receivingTouchdowns?.mean;
-      if (player.issue || rush === undefined || rec === undefined || !Number.isFinite(rush + rec) || rush + rec <= 0) return [];
+    const score = projectedSimulationScore(scenario);
+    return [scenario?.away, scenario?.home].flatMap(team => {
+      if (!team?.totals) return [];
+      const box = roundedSimulationBox({ ...team, totals: team.totals }, team.id === game.home.id ? score?.home : score?.away);
+      return team.players.flatMap(player => {
+      const line = box.players[player.id];
+      const touchdowns = (line?.rushingTouchdowns ?? 0) + (line?.receivingTouchdowns ?? 0);
+      if (player.issue || touchdowns < 1) return [];
       const touchdownOdds = savedNFLTouchdownOdds(odds, game.eventId, game.date, player.name);
       if (ranking === 'longest-odds' && !touchdownOdds) return [];
       return [{ title: player.name, context: `${team?.abbr} · ${game.away.abbr} at ${game.home.abbr}`, away: game.away.abbr,
-        home: game.home.abbr, simulated: (rush + rec).toFixed(2), actual: '', difference: '', touchdownOdds,
-        projection: rush + rec, price: touchdownOdds ? (touchdownOdds.american > 0
+        home: game.home.abbr, simulated: String(touchdowns), actual: '', difference: '', touchdownOdds,
+        projection: touchdowns, price: touchdownOdds ? (touchdownOdds.american > 0
           ? touchdownOdds.american / 100 : -100 / touchdownOdds.american) : 0 }];
-    }));
+      });
+    });
   }).sort((a, b) => (ranking === 'longest-odds' ? b.price - a.price : 0) || b.projection - a.projection
     || a.title.localeCompare(b.title)).slice(0, 10);
   if (!rows.length) throw new Error(ranking === 'longest-odds' ? 'No saved pregame anytime TD odds match the selected simulations.' : 'No supported touchdown projections are available for this slate.');
