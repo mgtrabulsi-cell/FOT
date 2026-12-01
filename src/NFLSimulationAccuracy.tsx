@@ -74,7 +74,7 @@ export default function NFLSimulationAccuracy({ games, weekly = false, exportSla
     return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); };
   }, [scope, hasFinished, retry]);
   const downloadGames = exportSlate ?? (weekly ? games : []);
-  const downloads = downloadGames.some(game => game.status === 'FINAL')
+  const downloads = downloadGames.length
     ? <NFLSimulationResultsDownloads games={downloadGames} stat={stat} week={exportWeek} /> : null;
   if (!hasFinished) return downloads;
   const playerRows = report?.games.flatMap(game => game.players.filter(player => player.stat === stat).map(player => ({ ...player, game })))

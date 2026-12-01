@@ -37,7 +37,7 @@ test('Mobile slide archive contains every PNG in order and native sharing receiv
 });
 
 const now = Date.parse('2026-11-08T23:00:00Z');
-const scopes = [{ date: '2026-11-05T23:00:00Z' }, { date: '2026-11-09T23:00:00Z' }];
+const scopes = [{ date: '2026-11-05T23:00:00Z', status: 'FINAL' }, { date: '2026-11-09T23:00:00Z', status: 'FINAL' }];
 const result = (id, projectedHome, projectedAway, actualHome, actualAway, error = 0) => ({
   eventId: id, kickoff: '2026-11-08T18:00:00Z', error, home: { name: 'Home Team', abbr: 'HOM', projected: projectedHome, actual: actualHome },
   away: { name: 'Away Team', abbr: 'AWY', projected: projectedAway, actual: actualAway }, players: [],
@@ -342,6 +342,10 @@ test('Each download refreshes the entire selected week and uses the fresh winner
     { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInContext(code, context);
   const tree = context.exports.default({ games: scopes, stat: 'receptions' });
+  const pregame = context.exports.default({ games: scopes.map(game => ({ ...game, status: 'UPCOMING' })), stat: 'receptions' });
+  assert.deepEqual(Array.from(pregame.props.children.filter(node => node?.type === 'div')
+    .flatMap(node => node.props.children), node => node.props.label),
+  ['Download · Top 10 longest TD odds', 'Download · Top 10 highest projected TDs']);
   const buttons = tree.props.children.filter(node => node.type === 'div').flatMap(node => node.props.children)
     .filter(node => !node.props.label.includes('Top 10'));
   const first = JSON.parse(await (await buttons[0].props.generate()).text());

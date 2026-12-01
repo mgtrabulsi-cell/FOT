@@ -83,7 +83,7 @@ export default function NFLSimulationResultsDownloads({ games, stat, week }: { g
       description={kind === 'longest-odds' ? 'Published TD scorers ranked by saved pregame anytime TD prices' : 'Published TD totals, with ties broken by verified results from up to four prior weeks'}
       alt="Ranked GameWire touchdown projections for the selected slate"
       snapshotNote="Only players assigned at least one touchdown in the published game projection qualify." />)}</div>
-    <div>{(['games', 'players', 'performances', 'slate', 'winners', 'player-summary', 'touchdowns'] as const).map(kind => <ResultsGraphicDownload key={kind} generate={() => generate(kind)} disabled={false}
+    {games.some(game => game.status === 'FINAL') && <div>{(['games', 'players', 'performances', 'slate', 'winners', 'player-summary', 'touchdowns'] as const).map(kind => <ResultsGraphicDownload key={kind} generate={() => generate(kind)} disabled={false}
       filename={`GameWire-Weekly-Simulation-${kind === 'touchdowns' ? 'Touchdown-Scorers' : kind === 'player-summary' ? 'Player-Top-3-Categories' : kind === 'winners' ? 'Full-Slate-Winners' : kind === 'slate' ? 'Full-Slate-Spreads' : kind === 'games' ? 'Games' : kind === 'performances' ? 'Full-Player-Performances' : stat}.png`}
       label={kind === 'touchdowns' ? 'Download · All touchdown calls that scored' : kind === 'player-summary' ? 'Download · Player top 3 by category' : kind === 'winners' ? 'Download · Full slate winners' : kind === 'slate' ? 'Download · Full slate spreads' : kind === 'games' ? 'Download Instagram · Game results' : kind === 'performances' ? 'Download Instagram · Full Player Performances' : 'Download Instagram · Player props'}
       description={kind === 'touchdowns' ? '1080 x 1350 Instagram slides · 10 scorers per slide · every qualifier included · individual save links below'
@@ -98,6 +98,6 @@ export default function NFLSimulationResultsDownloads({ games, stat, week }: { g
         : `Selected-week ${kind === 'games' ? 'game-score' : kind === 'performances' ? 'full receiving performance' : 'player-projection'} simulation results and overall winner record`}
       snapshotNote={kind === 'player-summary' ? 'All four categories and the slate winner record were refreshed together. Fewer than three qualifiers are shown honestly.'
         : kind === 'slate' || kind === 'winners' ? 'A refreshed snapshot of the full slate. Download again for new finals or saved simulations.'
-        : 'Results and winner record were refreshed when this graphic was downloaded. Download again for newly verified finals.'} />)}</div>
+        : 'Results and winner record were refreshed when this graphic was downloaded. Download again for newly verified finals.'} />)}</div>}
   </section>;
 }
