@@ -342,7 +342,8 @@ test('Each download refreshes the entire selected week and uses the fresh winner
     { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInContext(code, context);
   const tree = context.exports.default({ games: scopes, stat: 'receptions' });
-  const buttons = tree.props.children.find(node => node.type === 'div').props.children;
+  const buttons = tree.props.children.filter(node => node.type === 'div').flatMap(node => node.props.children)
+    .filter(node => !node.props.label.includes('Top 10'));
   const first = JSON.parse(await (await buttons[0].props.generate()).text());
   const second = JSON.parse(await (await buttons[0].props.generate()).text());
   assert.equal(first.record.wins, 2); assert.equal(second.record.wins, 1);
@@ -356,13 +357,13 @@ test('Each download refreshes the entire selected week and uses the fresh winner
   assert.equal(calls, 4);
   selectedGames = [slateGame('1'), slateGame('2'), slateGame('pending', 0, 0, 'UPCOMING'), slateGame('missing')];
   const slateTree = context.exports.default({ games: selectedGames, stat: 'receptions' });
-  const slateButton = slateTree.props.children.find(node => node.type === 'div').props.children[3];
+  const slateButton = slateTree.props.children.flatMap(node => node.props.children).find(node => node?.props?.label === 'Download · Full slate spreads');
   const slate = JSON.parse(await (await slateButton.props.generate()).text());
   assert.equal(slate.kind, 'slate'); assert.equal(slate.rows.length, 4);
   assert.deepEqual(fetched.sort(), ['missing', 'pending']);
   assert.equal(slate.pending, 1); assert.equal(slate.excluded, 1); assert.equal(errors.length, 1);
   assert.equal(calls, 5);
-  const winnerButton = slateTree.props.children.find(node => node.type === 'div').props.children[4];
+  const winnerButton = slateTree.props.children.flatMap(node => node.props.children).find(node => node?.props?.label === 'Download · Full slate winners');
   const winners = JSON.parse(await (await winnerButton.props.generate()).text());
   assert.equal(winners.kind, 'winners');
   assert.equal(winners.rows.length, 4);
@@ -370,7 +371,7 @@ test('Each download refreshes the entire selected week and uses the fresh winner
   assert.equal(winners.record.wins, 1); assert.equal(winners.record.losses, 1);
   assert.equal(calls, 6);
   assert.match(winnerButton.props.filename, /Full-Slate-Winners\.png$/);
-  const categoryButton = slateTree.props.children.find(node => node.type === 'div').props.children[5];
+  const categoryButton = slateTree.props.children.flatMap(node => node.props.children).find(node => node?.props?.label === 'Download · Player top 3 by category');
   const categories = JSON.parse(await (await categoryButton.props.generate()).text());
   assert.equal(categories.kind, 'player-summary');
   assert.equal(categories.sections.length, 4);
@@ -379,7 +380,7 @@ test('Each download refreshes the entire selected week and uses the fresh winner
   assert.equal(calls, 7);
   assert.match(categoryButton.props.filename, /Player-Top-3-Categories\.png$/);
   const before = fetched.length;
-  const touchdownSlides = await slateTree.props.children.find(node => node.type === 'div').props.children[6].props.generate();
+  const touchdownSlides = await slateTree.props.children.flatMap(node => node.props.children).find(node => node?.props?.label === 'Download · All touchdown calls that scored').props.generate();
   const touchdown = JSON.parse(await touchdownSlides[0].text());
   assert.equal(touchdown.kind, 'touchdowns');
   assert.equal(fetched.length, before, 'Scorer-only slides do not fetch extra archives for a removed record');

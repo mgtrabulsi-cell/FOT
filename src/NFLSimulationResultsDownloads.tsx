@@ -8,16 +8,33 @@ import type { SimulationStat } from '../supabase/functions/_shared/nflSimulation
 import { fetchNFLClosingSpread } from './services/nflClosingSpread';
 import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { loadSavedNFLTouchdownOdds } from './services/nflTouchdownOdds';
+import { rankedTouchdownSnapshot } from './services/nflSimulationResultsGraphic';
 
 export default function NFLSimulationResultsDownloads({ games, stat }: { games: Game[]; stat: keyof SimulationStat }) {
   const access = useSimulationGraphicAccess();
   const requests = useRef(new Set<AbortController>());
   useEffect(() => () => { for (const controller of requests.current) controller.abort(); }, [access.allowed]);
-  const generate = async (kind: SimulationResultsGraphicKind) => {
+  const generate = async (kind: SimulationResultsGraphicKind | 'longest-odds' | 'highest-projection') => {
     if (!access.allowed) throw new Error('Simulation graphics are restricted to the owner and admins.');
     const controller = new AbortController();
     requests.current.add(controller);
     try {
+      if (kind === 'longest-odds' || kind === 'highest-projection') {
+        const signal = controller.signal;
+        const odds = kind === 'longest-odds' ? await loadSavedNFLTouchdownOdds(games, signal) : [];
+        const forecasts = [];
+        for (const game of games) {
+          signal.throwIfAborted();
+          try { forecasts.push({ eventId: game.eventId, forecast: await loadGameSimulation(game, signal) }); }
+          catch (cause) {
+            signal.throwIfAborted();
+            console.error('NFL touchdown graphic forecast unavailable', game.eventId, cause);
+          }
+        }
+        const blob = await renderSimulationResultsGraphic(rankedTouchdownSnapshot(games, forecasts, kind, odds));
+        signal.throwIfAborted();
+        return blob;
+      }
       const report = await loadSimulationAccuracy(games, controller.signal);
       if (controller.signal.aborted) throw new Error('The simulation graphic download was cancelled.');
       const fullSlate = kind === 'slate' || kind === 'winners';
@@ -50,6 +67,12 @@ export default function NFLSimulationResultsDownloads({ games, stat }: { games: 
   if (!access.allowed) return access.error ? <p role="alert">{access.error}</p> : null;
   return <section className="nfl-simulation-results-downloads" aria-label="Instagram simulation results graphics">
     <h4>Instagram graphics</h4>
+    <div>{(['longest-odds', 'highest-projection'] as const).map(kind => <ResultsGraphicDownload key={kind}
+      generate={() => generate(kind)} disabled={false} filename={`GameWire-Touchdowns-${kind}.png`}
+      label={kind === 'longest-odds' ? 'Download · Top 10 longest TD odds' : 'Download · Top 10 highest projected TDs'}
+      description={kind === 'longest-odds' ? 'Saved pregame anytime TD prices, longest first' : 'Combined projected rushing and receiving TDs, highest first'}
+      alt="Ranked GameWire touchdown projections for the selected slate"
+      snapshotNote="Up to ten supported projections. Projected TD counts are not scoring probabilities." />)}</div>
     <div>{(['games', 'players', 'performances', 'slate', 'winners', 'player-summary', 'touchdowns'] as const).map(kind => <ResultsGraphicDownload key={kind} generate={() => generate(kind)} disabled={false}
       filename={`GameWire-Weekly-Simulation-${kind === 'touchdowns' ? 'Touchdown-Scorers' : kind === 'player-summary' ? 'Player-Top-3-Categories' : kind === 'winners' ? 'Full-Slate-Winners' : kind === 'slate' ? 'Full-Slate-Spreads' : kind === 'games' ? 'Games' : kind === 'performances' ? 'Full-Player-Performances' : stat}.png`}
       label={kind === 'touchdowns' ? 'Download · All touchdown calls that scored' : kind === 'player-summary' ? 'Download · Player top 3 by category' : kind === 'winners' ? 'Download · Full slate winners' : kind === 'slate' ? 'Download · Full slate spreads' : kind === 'games' ? 'Download Instagram · Game results' : kind === 'performances' ? 'Download Instagram · Full Player Performances' : 'Download Instagram · Player props'}

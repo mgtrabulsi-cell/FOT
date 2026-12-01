@@ -238,6 +238,8 @@ Backend setup (after the existing GameWire cache, cron and vault setup): deploy 
 
 NFL weekly accuracy isolates kickoff mismatches to the affected matchup; its archive remains unchanged and is not graded against a different kickoff.
 
+NFL Simulation Results also exports up to ten projected touchdown scorers ranked by saved pregame anytime TD odds or by combined projected rushing and receiving TD counts. The projection ranking is not a probability ranking.
+
 In NFL Simulation Results, owners and admins can find the weekly Instagram graphics above the per-game recaps, even while the on-screen accuracy report is loading or unavailable. Confirmed touchdown scorer, full-slate spread, and full-slate winner exports cover the selected week even when the view is filtered to one matchup.
 
 Pregame NBA refreshes exclude players reported out and redistribute supported recent minutes to active players within regulation limits. The game table uses a dash for missing 3PM evidence; projections can use one or two verified appearances and label the small sample.
