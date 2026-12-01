@@ -38,12 +38,12 @@ export function NFLSimulationResults({ games, weekSelection }: { games: Game[]; 
     {!selectedGames.some(game => game.status === 'FINAL') && <p role="status">{selectedGames.length
       ? 'Results will be available after a game finishes and final statistics are verified.'
       : 'No games are available in this selection.'}</p>}
-    <NFLSimulationAccuracy key={selectedEvent} games={selectedGames} weekly={selectedEvent === 'all'} exportSlate={games} />
+    <NFLSimulationAccuracy key={selectedEvent} games={selectedGames} weekly={selectedEvent === 'all'} exportSlate={games} exportWeek={weekSelection?.selected ?? weekSelection?.current ?? undefined} />
     </>}
   </section>;
 }
 
-export default function NFLSimulationAccuracy({ games, weekly = false, exportSlate }: { games: Game[]; weekly?: boolean; exportSlate?: Game[] }) {
+export default function NFLSimulationAccuracy({ games, weekly = false, exportSlate, exportWeek }: { games: Game[]; weekly?: boolean; exportSlate?: Game[]; exportWeek?: number }) {
   const [report, setReport] = useState<SimulationAccuracyReport | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -75,7 +75,7 @@ export default function NFLSimulationAccuracy({ games, weekly = false, exportSla
   }, [scope, hasFinished, retry]);
   const downloadGames = exportSlate ?? (weekly ? games : []);
   const downloads = downloadGames.some(game => game.status === 'FINAL')
-    ? <NFLSimulationResultsDownloads games={downloadGames} stat={stat} /> : null;
+    ? <NFLSimulationResultsDownloads games={downloadGames} stat={stat} week={exportWeek} /> : null;
   if (!hasFinished) return downloads;
   const playerRows = report?.games.flatMap(game => game.players.filter(player => player.stat === stat).map(player => ({ ...player, game })))
     .sort((a, b) => a.error - b.error || a.game.eventId.localeCompare(b.game.eventId) || a.playerId.localeCompare(b.playerId)) ?? [];

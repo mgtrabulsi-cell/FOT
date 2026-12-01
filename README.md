@@ -238,6 +238,8 @@ Backend setup (after the existing GameWire cache, cron and vault setup): deploy 
 
 NFL weekly accuracy isolates kickoff mismatches to the affected matchup; its archive remains unchanged and is not graded against a different kickoff.
 
+To evaluate a candidate touchdown ranking without changing live predictions, run `node scripts/nfl-td-ranking-backtest.mjs settled-slates.json`. Supply chronological slates with numeric epoch-millisecond `cutoff` and `settledAt` and `candidates` containing `playerId`, `name`, published whole-number `publishedTDs`, and `scored` (true, false, or null if unverified). Include all published scorers, not just verified hits. The candidate uses only outcomes settled before the slate cutoff as a tiebreaker; unknown results are reported separately.
+
 NFL Simulation Results exports up to ten players assigned at least one rushing or receiving TD in the published game box score, ranked by saved pregame anytime TD odds or by the published whole-number TD total.
 
 In NFL Simulation Results, owners and admins can find the weekly Instagram graphics above the per-game recaps, even while the on-screen accuracy report is loading or unavailable. Confirmed touchdown scorer, full-slate spread, and full-slate winner exports cover the selected week even when the view is filtered to one matchup.

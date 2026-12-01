@@ -29,7 +29,26 @@ export type SimulationResultsGraphicSnapshot = {
 export type SimulationSlateForecast = { eventId: string; forecast?: NFLGameSimulation; error?: string };
 
 export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlateForecast[],
-  ranking: NonNullable<SimulationResultsGraphicSnapshot['touchdownRanking']>, odds: NFLTouchdownOdds[], now = Date.now()): SimulationResultsGraphicSnapshot {
+  ranking: NonNullable<SimulationResultsGraphicSnapshot['touchdownRanking']>, odds: NFLTouchdownOdds[], now = Date.now(),
+  history: SimulationAccuracyReport['games'] = []): SimulationResultsGraphicSnapshot {
+  const cutoff = Math.min(...games.map(game => Date.parse(game.date)), now);
+  const rates = new Map<string, { hits: number; games: number }>();
+  const seen = new Set<string>();
+  for (const game of ranking === 'highest-projection' ? history : []) {
+    if (!(Date.parse(game.settledAt) < cutoff) || seen.has(game.eventId)) continue;
+    seen.add(game.eventId);
+    for (const playerId of new Set(game.players.map(row => row.playerId))) {
+      const rows = game.players.filter(row => row.playerId === playerId
+        && (row.stat === 'rushingTouchdowns' || row.stat === 'receivingTouchdowns'));
+      if (!rows.some(row => (row.displayed ?? 0) >= 1)) continue;
+      const hit = rows.some(row => row.actual >= 1);
+      if (!hit && !['rushingTouchdowns', 'receivingTouchdowns'].every(stat => rows.some(row => row.stat === stat))) continue;
+      const rate = rates.get(playerId) ?? { hits: 0, games: 0 };
+      rate.games++;
+      if (hit) rate.hits++;
+      rates.set(playerId, rate);
+    }
+  }
   const rows = games.flatMap(game => {
     const forecast = forecasts.find(entry => entry.eventId === game.eventId)?.forecast;
     const kickoff = Date.parse(game.date);
@@ -48,11 +67,13 @@ export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlat
       if (ranking === 'longest-odds' && !touchdownOdds) return [];
       return [{ title: player.name, context: `${team?.abbr} · ${game.away.abbr} at ${game.home.abbr}`, away: game.away.abbr,
         home: game.home.abbr, simulated: String(touchdowns), actual: '', difference: '', touchdownOdds,
-        projection: touchdowns, price: touchdownOdds ? (touchdownOdds.american > 0
+        projection: touchdowns, historyRate: ((rates.get(player.id)?.hits ?? 0) + 5) / ((rates.get(player.id)?.games ?? 0) + 10),
+        price: touchdownOdds ? (touchdownOdds.american > 0
           ? touchdownOdds.american / 100 : -100 / touchdownOdds.american) : 0 }];
       });
     });
   }).sort((a, b) => (ranking === 'longest-odds' ? b.price - a.price : 0) || b.projection - a.projection
+    || (ranking === 'highest-projection' ? b.historyRate - a.historyRate : 0)
     || a.title.localeCompare(b.title)).slice(0, 10);
   if (!rows.length) throw new Error(ranking === 'longest-odds' ? 'No saved pregame anytime TD odds match the selected simulations.' : 'No supported touchdown projections are available for this slate.');
   const dates = games.map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b);
