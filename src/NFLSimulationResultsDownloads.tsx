@@ -22,7 +22,7 @@ export default function NFLSimulationResultsDownloads({ games, stat, week }: { g
     try {
       if (kind === 'longest-odds' || kind === 'highest-projection') {
         const signal = controller.signal;
-        const odds = kind === 'longest-odds' ? await loadSavedNFLTouchdownOdds(games, signal) : [];
+        const odds = await loadSavedNFLTouchdownOdds(games, signal);
         const forecasts = [];
         for (const game of games) {
           signal.throwIfAborted();
@@ -80,7 +80,7 @@ export default function NFLSimulationResultsDownloads({ games, stat, week }: { g
     <div>{(['longest-odds', 'highest-projection'] as const).map(kind => <ResultsGraphicDownload key={kind}
       generate={() => generate(kind)} disabled={false} filename={`GameWire-Touchdowns-${kind}.png`}
       label={kind === 'longest-odds' ? 'Download · Top 10 longest TD odds' : 'Download · Top 10 highest projected TDs'}
-      description={kind === 'longest-odds' ? 'Published TD scorers ranked by saved pregame anytime TD prices' : 'Published TD totals, with ties broken by verified results from up to four prior weeks'}
+      description={kind === 'longest-odds' ? 'Published TD scorers ranked by saved pregame anytime TD prices' : 'Skips the six highest-ranked scorers; saved anytime TD odds must be -150 or longer. Prior verified results break ties.'}
       alt="Ranked GameWire touchdown projections for the selected slate"
       snapshotNote="Only players assigned at least one touchdown in the published game projection qualify." />)}</div>
     {games.some(game => game.status === 'FINAL') && <div>{(['games', 'players', 'performances', 'slate', 'winners', 'player-summary', 'touchdowns'] as const).map(kind => <ResultsGraphicDownload key={kind} generate={() => generate(kind)} disabled={false}

@@ -242,6 +242,7 @@ To evaluate a candidate touchdown ranking without changing live predictions, run
 
 NFL Simulation Results exports up to ten players assigned at least one rushing or receiving TD in the published game box score, ranked by saved pregame anytime TD odds or by the published whole-number TD total.
 Both ranked TD exports are available before kickoff once the selected slate has eligible saved simulations. Results-only graphics still require a final game.
+Highest Projected TDs skips the first six scorers in the slate ranking and requires saved anytime TD odds of -150 or longer, including plus-money prices. Longest TD Odds is unchanged.
 
 In NFL Simulation Results, owners and admins can find the weekly Instagram graphics above the per-game recaps, even while the on-screen accuracy report is loading or unavailable. Confirmed touchdown scorer, full-slate spread, and full-slate winner exports cover the selected week even when the view is filtered to one matchup.
 

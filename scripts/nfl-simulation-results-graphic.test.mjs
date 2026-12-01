@@ -47,7 +47,7 @@ const report = () => ({
   games: [result('1', 28, 21, 28, 21, 0), result('2', 21, 24, 21, 24, 0),
     result('3', 28, 24, 21, 24, 3.5), result('4', 24, 21, 24, 24, 1.5), result('5', 22.4, 22.2, 20, 17, 3.5)],
 });
-function graphicHarness() {
+function graphicHarness(overrides = {}) {
   const drawn = [], fontSizes = [], panels = [], scales = [], coloredText = [], accents = [], circles = [], labels = [];
   const gradient = { addColorStop() {} };
   const ctx = new Proxy({
@@ -72,7 +72,7 @@ function graphicHarness() {
       if (name.includes('gamewaireResultsGraphic')) return { loadGamewireGraphicAssets: async () => ({ naturalWidth: 400, naturalHeight: 400 }) };
       if (name.includes('nflSimulationAccuracy')) return accuracy;
       if (name.includes('nflTouchdownOdds')) return touchdownOdds;
-        if (name.includes('nflSimulation')) return simulation;
+        if (name.includes('nflSimulation')) return { ...simulation, ...overrides };
       return {};
     } });
   const code = ts.transpileModule(readFileSync(new URL('../src/services/nflSimulationResultsGraphic.ts', import.meta.url), 'utf8'),
@@ -406,6 +406,21 @@ const savedForecast = (game, home, away) => ({
   eventId: game.eventId, kickoff: game.date, status: 'ready', qbMatchup: { scenarioId: 'published' },
   scenarios: [{ id: 'alternative', home: { score: { mean: 99 } }, away: { score: { mean: 0 } } },
     { id: 'published', home: { score: { mean: home } }, away: { score: { mean: away } } }],
+});
+test('Highest projected TDs skips six before applying the inclusive -150 floor', () => {
+  const h = graphicHarness({ roundedSimulationBox: () => ({ players: Object.fromEntries(
+    Array.from({ length: 10 }, (_, i) => [String(i), { rushingTouchdowns: 1 }])) }) });
+  const game = slateGame('1'), forecast = savedForecast(game, 27, 20);
+  forecast.forecastAt = new Date(Date.parse(game.date) - 60000).toISOString();
+  Object.assign(forecast.scenarios[1].home, { id: game.home.id, totals: {}, players:
+    Array.from({ length: 10 }, (_, i) => ({ id: String(i), name: `Player ${i}` })) });
+  const odds = [500, 300, 300, 300, 300, 300, -151, -150, 125].map((american, i) => ({
+    eventId: game.eventId, kickoff: game.date, player: `Player ${i}`, american, updatedAt: forecast.forecastAt, capturedAt: forecast.forecastAt, provider: 'DraftKings',
+  }));
+  const forecasts = [{ eventId: game.eventId, forecast }];
+  const highest = h.rankedTouchdownSnapshot([game], forecasts, 'highest-projection', odds);
+  assert.deepEqual(Array.from(highest.rows, row => row.touchdownOdds.american), [-150, 125]);
+  assert.equal(h.rankedTouchdownSnapshot([game], forecasts, 'longest-odds', odds).rows[0].title, 'Player 0');
 });
 test('Full slate grades closing ATS lines, including losses, exact pushes, away picks and pending/unavailable games', () => {
   const h = graphicHarness();

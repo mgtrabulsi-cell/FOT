@@ -49,7 +49,7 @@ export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlat
       rates.set(playerId, rate);
     }
   }
-  const rows = games.flatMap(game => {
+  const ranked = games.flatMap(game => {
     const forecast = forecasts.find(entry => entry.eventId === game.eventId)?.forecast;
     const kickoff = Date.parse(game.date);
     if (forecast?.status !== 'ready' || forecast.eventId !== game.eventId || Date.parse(forecast.kickoff) !== kickoff
@@ -74,8 +74,9 @@ export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlat
     });
   }).sort((a, b) => (ranking === 'longest-odds' ? b.price - a.price : 0) || b.projection - a.projection
     || (ranking === 'highest-projection' ? b.historyRate - a.historyRate : 0)
-    || a.title.localeCompare(b.title)).slice(0, 10);
-  if (!rows.length) throw new Error(ranking === 'longest-odds' ? 'No saved pregame anytime TD odds match the selected simulations.' : 'No supported touchdown projections are available for this slate.');
+    || a.title.localeCompare(b.title));
+  const rows = (ranking === 'highest-projection' ? ranked.slice(6).filter(row => row.touchdownOdds && row.touchdownOdds.american >= -150) : ranked).slice(0, 10);
+  if (!rows.length) throw new Error(ranking === 'longest-odds' ? 'No saved pregame anytime TD odds match the selected simulations.' : 'No published scorers outside the top six have saved anytime TD odds of -150 or longer.');
   const dates = games.map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b);
   const date = (value: number) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).format(value);
   const slate = dates[0] === dates[dates.length - 1] ? `${date(dates[0])} ET` : `${date(dates[0])} - ${date(dates[dates.length - 1])} ET`;
