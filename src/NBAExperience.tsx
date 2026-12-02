@@ -441,6 +441,9 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
   const team = allTeams.find((entry) => entry.id === teamId) ?? (game ? allTeams.find((entry) => entry.id === game.away.id) : undefined) ?? allTeams[0];
   const visibleGames = nbaGames.filter((item) => !query.trim() || `${item.away.name} ${item.away.abbr} ${item.home.name} ${item.home.abbr}`.toLowerCase().includes(query.trim().toLowerCase()));
   const upcoming = game?.status === 'UPCOMING' && currentSummary?.status !== 'in' && currentSummary?.status !== 'post';
+  const matchupForecast = game ? simulationFor(game) : undefined;
+  const matchupProjection = matchupForecast?.status === 'ready' && matchupForecast.away && matchupForecast.home
+    ? `${Math.round(matchupForecast.away.score.mean)} – ${Math.round(matchupForecast.home.score.mean)}` : null;
   const finalScore = currentSummary?.status === 'post' || game?.status === 'FINAL';
   const liveScore = game ? nbaLiveScore(game, currentSummary, summary.loading) : null;
   const awayScore = liveScore?.awayScore;
@@ -513,7 +516,12 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
         <div className="matchup-identity"><strong>{onOpenTeamLog ? <button type="button" className="team-game-log-link" aria-label={`View ${game.away.name} game log`} onClick={() => onOpenTeamLog(game.away, game.seasonYear)}>{game.away.name}</button> : game.away.name}</strong><small>{game.away.record || 'Away'}</small><BackToBackBadge game={game} team={game.away} previousGames={previousGames} /></div>
         <FavoriteButton target={nbaTeamFavorite(game.away)} favorites={favorites} toggle={onToggleFavorite} />
       </div>
-      <div className="nba-score matchup-score" aria-live="polite"><b>{upcoming ? 'vs' : <><span className={awayLost ? 'is-loser' : undefined}>{awayScore}</span>{' – '}<span className={homeLost ? 'is-loser' : undefined}>{homeScore}</span></>}</b><small>{finalScore ? 'FINAL' : upcoming ? gameDate(game.date, true) : gameClockLabel(liveScore?.period || game.period, liveScore?.clock || game.clock)}</small></div>
+      <div className="nba-score matchup-score" aria-live="polite">
+        <b>{upcoming ? matchupProjection ?? 'vs' : <><span className={awayLost ? 'is-loser' : undefined}>{awayScore}</span>{' – '}<span className={homeLost ? 'is-loser' : undefined}>{homeScore}</span></>}</b>
+        {upcoming && matchupProjection && <small>Projected score</small>}
+        <small>{finalScore ? 'FINAL' : upcoming ? gameDate(game.date, true) : gameClockLabel(liveScore?.period || game.period, liveScore?.clock || game.clock)}</small>
+        {!upcoming && matchupProjection && <small>Pregame sim: {matchupProjection}</small>}
+      </div>
       <div className={`matchup-side matchup-home${homeLost ? ' is-loser' : ''}`}>
         <div className="matchup-identity"><strong>{onOpenTeamLog ? <button type="button" className="team-game-log-link" aria-label={`View ${game.home.name} game log`} onClick={() => onOpenTeamLog(game.home, game.seasonYear)}>{game.home.name}</button> : game.home.name}</strong><small>{game.home.record || 'Home'}</small><BackToBackBadge game={game} team={game.home} previousGames={previousGames} /></div>
         <TeamAbbrMark large abbr={game.home.abbr} color={game.home.color} name={game.home.name} />
@@ -528,7 +536,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
       <ResourceMessage {...summary} />
       {currentSummary?.plays.length ? <LatestPlay play={currentSummary.plays[currentSummary.plays.length - 1]} game={game} /> : <p className="nba-note" role="status">{upcoming ? 'Latest play will appear when the game starts.' : summary.loading ? 'Loading data…' : 'No recent play is available yet.'}</p>}
       <div className="nba-segments" role="group" aria-label="NBA game detail views">{([{ key: 'players', label: 'Player Box Score' }, { key: 'teams', label: 'Team Comparison' }, { key: 'plays', label: 'Play-by-Play' }, { key: 'simulation', label: 'GamewAIre Simulation' }] as const).map((item) => <button type="button" key={item.key} aria-pressed={tab === item.key} onClick={() => setTab(item.key)}>{item.label}</button>)}</div>
-      {tab === 'simulation' && <NBAGameSimulation key={game.eventId} game={game} forecast={simulationFor(game)} error={simulations.errors[game.eventId]} />}
+      {tab === 'simulation' && <NBAGameSimulation key={game.eventId} game={game} forecast={matchupForecast} error={simulations.errors[game.eventId]} />}
       {tab === 'players' && boxTeam && <><div className="nba-segments nba-team-toggle" role="group" aria-label="Box score team">{[game.away, game.home].map((side) => <button type="button" key={side.id} style={{ '--team-bar-color': side.color ? `#${side.color.replace(/^#/, '')}` : '#4a6385' } as CSSProperties} aria-pressed={boxTeam.id === side.id} onClick={() => setBoxTeamId(side.id)}><TeamAbbrMark abbr={side.abbr} color={side.color} name={side.name} />{side.name}</button>)}</div>
         {upcoming ? <><p className="nba-note">Pregame rosters · open a player for actual season statistics. Starters are not confirmed.</p><Roster key={`${boxTeam.id}:${game.seasonYear}`} team={boxTeam} season={game.seasonYear} query={query} favorites={favorites} toggle={onToggleFavorite} open={openPlayer} /></> : <PlayerBox key={boxTeam.id} team={boxTeam} box={currentSummary?.teams.find((item) => item.id === boxTeam.id)} favorites={favorites} toggle={onToggleFavorite} open={openPlayer} live={game.status === 'LIVE'} />}
       </>}

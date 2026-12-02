@@ -214,6 +214,8 @@ Simulation results graphics share a consistent 14px italic **GamewAIre Sim** cap
 
 ### NBA GamewAIre simulations
 
+The NBA matchup header shows the saved projected score before tipoff when a forecast is ready. Live and final scores remain primary, with the pregame projection shown separately when available.
+
 The NBA Wire has **Matchups**, **GamewAIre simulations**, and **Simulation Results** views. Like the NFL board, live slates start in Matchups and automatically switch there at tipoff; explicit simulation viewing remains available. Simulation cards open team scores, player points/rebounds/assists/PRA, sampled P10-P90 ranges, availability and source notes. Names and team-abbreviation marks are used, never player photos or provider logos. Account sign-in is required for forecasts and results; graphic exports retain the owner/admin gate.
 
 **The Daily Triple** ranks three distinct players across the selected Eastern day's slate by estimated **points + rebounds + assists**, not odds or EV. It displays the P/R/A breakdown, minutes, matchup context, limited-sample labels, and the number of games ready. An incomplete slate is explicitly provisional; fewer than three supported players are shown honestly. Rankings stay based on saved pregame forecasts even after games begin. Daily Triple, individual-game forecasts and verified results each have refresh-before-download, adaptive-height PNG exports.

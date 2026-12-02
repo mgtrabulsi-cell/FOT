@@ -40,7 +40,12 @@ test('NBA simulations keep projected and actual scores separate, expose daily le
   assert.ok(app.nodes().some(node => node.type === 'NBADailyPerformers'));
   app.nodes().find(node => node.props?.['data-game-id']).props.onClick(); app.render();
   assert.ok(app.nodes().some(node => node.type === 'NBASimulationPanel'), 'Pregame simulation cards open their forecasts');
+  const scoreboard = () => app.nodes().find(node => node.props?.className === 'nba-score matchup-score');
+  assert.equal(scoreboard().props.children[0].props.children, '114 – 121');
+  assert.equal(scoreboard().props.children[1].props.children, 'Projected score');
   app.props.games = [game]; app.render();
+  assert.notEqual(scoreboard().props.children[0].props.children, '114 – 121');
+  assert.equal(scoreboard().props.children[3].props.children.join(''), 'Pregame sim: 114 – 121');
   assert.equal(button('Matchups').props['aria-pressed'], true);
   assert.ok(!app.nodes().some(node => node.type === 'NBASimulationPanel'), 'Tipoff restores actual player box scores');
   button('GamewAIre simulations').props.onClick(); app.render();
