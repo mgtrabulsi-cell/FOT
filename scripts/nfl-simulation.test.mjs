@@ -1664,7 +1664,7 @@ test('Projected receiver names open game logs and rows sort by displayed catches
     { ...structuredClone(receiver), id: '995', name: 'Unavailable receiver', issue: 'Unavailable', stats: {} });
   const originalOrder = team.players.map(player => player.id);
   const box = roundedSimulationBox(team);
-  const expected = team.players.filter(player => ['WR', 'TE'].includes(player.position)).sort((a, b) =>
+  const expected = team.players.filter(player => ['WR', 'TE', 'RB'].includes(player.position)).sort((a, b) =>
     (box.players[b.id].receptions ?? -1) - (box.players[a.id].receptions ?? -1)
     || (box.players[b.id].receivingYards ?? -1) - (box.players[a.id].receivingYards ?? -1)
     || a.name.localeCompare(b.name)).map(player => player.name);

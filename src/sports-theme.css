@@ -461,8 +461,11 @@
 .nfl-simulation button:disabled { opacity: .5; }
 .nfl-simulation-scenario { display: grid; gap: 8px; margin: 18px 0; font-size: 13px; }
 .nfl-simulation-scenario select { width: 100%; min-width: 0; min-height: 48px; padding: 10px; border: 1px solid #8eacd4; border-radius: 8px; background: #172d49; color: #fff; font: inherit; }
-.nfl-simulation-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.nfl-simulation-scores > div { display: grid; justify-items: center; gap: 6px; padding: 16px 8px; border-radius: 12px; background: #14243b; text-align: center; }
+.nfl-simulation-scoreboard { border: 1px solid #526b90; border-radius: 12px; background: #14243b; overflow: hidden; }
+.nfl-simulation-scoreboard > p { margin: 0; padding: 10px 8px; text-align: center; color: #b5c6dd; font-size: 13px; }
+.nfl-simulation-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nfl-simulation-scores > div { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 5px; padding: 8px clamp(6px, 2vw, 20px) 14px; text-align: center; overflow-wrap: anywhere; }
+.nfl-simulation-scores > div + div { border-inline-start: 1px solid #526b90; }
 .nfl-simulation-scores strong { font-size: clamp(36px, 5vw, 56px); line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
 .nfl-simulation-scores span { font-size: 13px; }
 .nfl-simulation-caption, .nfl-simulation-remainder { font-size: 12px; }

@@ -19,13 +19,13 @@ const statLabels: Record<keyof SimulationStat, string> = {
 };
 const groups: Array<{ title: string; positions: string[]; columns: Array<keyof SimulationStat> }> = [
   { title: 'Quarterbacks', positions: ['QB'], columns: ['passingYards', 'passingTouchdowns', 'rushingYards', 'rushingTouchdowns', 'completions', 'passingAttempts'] },
-  { title: 'Backfield', positions: ['RB'], columns: ['rushingAttempts', 'rushingYards', 'rushingTouchdowns', 'receptions', 'receivingYards', 'receivingTouchdowns'] },
-  { title: 'Receiving', positions: ['WR', 'TE'], columns: ['receptions', 'receivingYards', 'receivingTouchdowns'] },
+  { title: 'Backfield', positions: ['RB'], columns: ['rushingAttempts', 'rushingYards', 'rushingTouchdowns'] },
+  { title: 'Receiving', positions: ['WR', 'TE', 'RB'], columns: ['receptions', 'receivingYards', 'receivingTouchdowns'] },
 ];
 
 function TeamSimulation({ team, game, projectedScore }: { team: SimulationTeamResult; game: Game; projectedScore?: number }) {
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
-  const selectedPlayer = team.players.find(player => player.id === selectedPlayerId);
+  const [selectedLog, setSelectedLog] = useState<{ playerId: string; group: string } | null>(null);
+  const selectedPlayer = team.players.find(player => player.id === selectedLog?.playerId);
   if (team.totals === null) return null;
   const box = roundedSimulationBox({ ...team, totals: team.totals }, projectedScore);
   return (
@@ -45,16 +45,16 @@ function TeamSimulation({ team, game, projectedScore }: { team: SimulationTeamRe
             <thead><tr><th scope="col">Player</th>{group.columns.map(key => <th scope="col" key={key}>{statLabels[key]}</th>)}</tr></thead>
             <tbody>{players.map(player => <tr key={player.id} className={player.issue ? 'nfl-simulation-unavailable' : undefined}>
               <th scope="row"><button type="button" className="nfl-simulation-player-link"
-                aria-label={`View ${player.name} game log`} aria-expanded={selectedPlayerId === player.id}
-                onClick={() => setSelectedPlayerId(current => current === player.id ? null : player.id)}>{player.name}</button>
+                aria-label={`View ${player.name} game log`} aria-expanded={selectedLog?.playerId === player.id && selectedLog.group === group.title}
+                onClick={() => setSelectedLog(current => current?.playerId === player.id && current.group === group.title ? null : { playerId: player.id, group: group.title })}>{player.name}</button>
                 <small>{player.position}{player.estimate ? ' · Team-position estimate' : ''}{player.issue ? ' · Unavailable' : ''}</small></th>
               {group.columns.map(key => <td key={key}>{box.players[player.id][key] !== undefined
                 ? <b>{box.players[player.id][key]}</b> : <span aria-label="No supported projection">—</span>}</td>)}
             </tr>)}</tbody>
           </table>
         </div>
-          {selectedPlayer && group.positions.includes(selectedPlayer.position) && <NFLSimulationPlayerLog key={`${game.eventId}:${game.date}:${selectedPlayer.id}`}
-            player={selectedPlayer} game={game} onClose={() => setSelectedPlayerId(null)} />}
+          {selectedPlayer && selectedLog?.group === group.title && <NFLSimulationPlayerLog key={`${game.eventId}:${game.date}:${selectedPlayer.id}`}
+            player={selectedPlayer} game={game} onClose={() => setSelectedLog(null)} />}
         </div>;
       })}
       <details className="nfl-simulation-accounting" aria-label={`${team.name} projected team totals and score accounting`}>
@@ -195,10 +195,21 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
   }, []);
   return (
     <section className="nfl-simulation" aria-labelledby="nfl-simulation-heading">
-      {game.status === 'FINAL' && <NFLSimulationAccuracy key={`${game.eventId}:${game.date}`} games={[game]} />}
-      {scenario?.home && scenario.away && <div className="nfl-simulation-scores" aria-label="Projected final score">
-        {[scenario.away, scenario.home].map(team => <div key={team.id}><b>{team.abbr}</b><strong>{projectedScore ? team.id === scenario.home!.id ? projectedScore.home : projectedScore.away : '—'}</strong><span>{team.name}</span></div>)}
+      {scenario?.home && scenario.away && <div className="nfl-simulation-scoreboard" role="group" aria-label="Projected final score">
+        <p>Projected final score{projectedScore?.overtime ? ' · F/OT' : ''}</p>
+        <div className="nfl-simulation-scores">
+          {[scenario.away, scenario.home].map((team, index) => <div key={team.id}>
+            <b>{team.abbr}</b><span>{team.name}</span><strong>{(index === 0 ? projectedScore?.away : projectedScore?.home) ?? '—'}</strong>
+          </div>)}
+        </div>
       </div>}
+      {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' &&
+        <div className="nfl-simulation-team-switch" role="group" aria-label="Projected box score team">
+          {[scenario.away, scenario.home].map(team => <button key={team.id} type="button"
+            aria-pressed={selectedTeam.id === team.id} onClick={() => setSelectedTeamId(team.id)}>
+            <span>{team.abbr}</span><b>{team.name}</b>
+          </button>)}
+        </div>}
       {projectedScore?.overtime && <p className="nfl-simulation-caption"><strong>Projected F/OT</strong>{projectedScore.archiveExtension ? ' · Pregame-evidence OT extension; original historical forecast remains unchanged.' : ''}</p>}
       <header className="nfl-simulation-header">
         <div><h2 id="nfl-simulation-heading">GamewAIre Game Simulation</h2><p>Experimental · Production across teams · Not a betting recommendation</p></div>
@@ -259,12 +270,6 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
               </details>
               {displayed.evidenceMode === 'team-only' ? <p className="nfl-simulation-caption">Player stat lines, touchdown accounting and numerical starter/injury adjustments are not supported by the available evidence. No missing player production is filled with zeros.</p>
                 : selectedTeam && <div className="nfl-simulation-teams">
-                    <div className="nfl-simulation-team-switch" role="group" aria-label="Projected box score team">
-                      {[scenario.away, scenario.home].map(team => <button key={team.id} type="button"
-                        aria-pressed={selectedTeam.id === team.id} onClick={() => setSelectedTeamId(team.id)}>
-                        <span>{team.abbr}</span><b>{team.name}</b>
-                      </button>)}
-                    </div>
                     <div role="region" aria-label={`${selectedTeam.name} projected box score`}>
                       <TeamSimulation key={`${game.eventId}:${selectedTeam.id}`} team={selectedTeam} game={game} projectedScore={projectedScore ? selectedTeam.id === scenario.home.id ? projectedScore.home : projectedScore.away : undefined} />
                     </div>
@@ -273,6 +278,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
           )}
         </>
       )}
+      {game.status === 'FINAL' && <NFLSimulationAccuracy key={`${game.eventId}:${game.date}`} games={[game]} />}
       {admin && (response || error) && <details className="nfl-simulation-method"><summary>Admin: preparation, history &amp; evidence</summary>
           {error && <p className="nfl-simulation-issue" role="status">Update issue: {error}. Saved projections remain available; automatic retries continue.</p>}
           {response && <div className="nfl-simulation-progress">

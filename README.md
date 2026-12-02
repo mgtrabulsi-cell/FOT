@@ -241,6 +241,8 @@ NFL weekly accuracy isolates kickoff mismatches to the affected matchup; its arc
 To evaluate a candidate touchdown ranking without changing live predictions, run `node scripts/nfl-td-ranking-backtest.mjs settled-slates.json`. Supply chronological slates with numeric epoch-millisecond `cutoff` and `settledAt` and `candidates` containing `playerId`, `name`, published whole-number `publishedTDs`, and `scored` (true, false, or null if unverified). Include all published scorers, not just verified hits. The candidate uses only outcomes settled before the slate cutoff as a tiebreaker; unknown results are reported separately.
 
 NFL Simulation Results exports up to ten players assigned at least one rushing or receiving TD in the published game box score, ranked by saved pregame anytime TD odds or by the published whole-number TD total.
+
+The NFL matchup simulation places the team selector directly below the projected scoreboard. Running back receiving stats appear under Receiving; Backfield shows rushing stats only.
 Both ranked TD exports are available before kickoff once the selected slate has eligible saved simulations. Results-only graphics still require a final game.
 Highest Projected TDs skips the first six scorers in the slate ranking and requires saved anytime TD odds of -150 or longer, including plus-money prices. Longest TD Odds is unchanged.
 
