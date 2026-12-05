@@ -214,6 +214,8 @@ Simulation results graphics share a consistent 14px italic **GamewAIre Sim** cap
 
 ### NBA GamewAIre simulations
 
+Soccer analyses that request player props target four distinct players. When verified sportsbook props fall short, the report can fill remaining slots with same-competition shot estimates labeled as projections, not bets. Missing evidence is never replaced with invented stats or odds.
+
 The Wire only displays an automatic NFL or NBA moneyline pick when its team wins the published default simulation score for the same matchup and kickoff. Missing or tied projections do not display a moneyline pick. Spread picks are separate from outright winners.
 
 The NBA matchup header shows the saved projected score before tipoff when a forecast is ready. Live and final scores remain primary, with the pregame projection shown separately when available.

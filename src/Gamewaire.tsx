@@ -608,6 +608,16 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
           </section>}
           {report.sport === 'NFL' && !report.settings.markets.some((market) => market.startsWith('player_')) && <p className="gai-note">This saved report checked team markets only; no player props were requested. Run the full NFL analysis below to request player candidates.</p>}
           {report.payload.playerPropMinimum && !(report.payload.picks ?? []).some((pick) => pick.market.startsWith('player_')) ? <p role="status" className="feed-warning">No eligible player props were returned. Markets may not be posted yet, or prices/data failed the checks. See Data notes &amp; excluded markets for the exact reasons; refreshing cannot create unavailable lines.</p> : null}
+          {!!report.payload.soccerPlayerProjections?.length && <section aria-label="Player projections without odds">
+            <h4>Player projections · not bets</h4>
+            <p className="gai-note">Shot estimates use recent verified appearances in this competition. No odds or betting lines; availability for this match is not confirmed.</p>
+            <ul>{report.payload.soccerPlayerProjections.map(row => <li key={`${row.team}:${row.player}`}><strong>{row.player}</strong> ({row.team}): {row.shots.toFixed(1)} projected shots · {row.appearances} appearances</li>)}</ul>
+          </section>}
+          {report.payload.soccerPlayerProjections && (() => {
+            const missing = 4 - report.payload.soccerPlayerProjections.length
+              - (report.payload.picks ?? []).filter(pick => pick.market.startsWith('player_')).length;
+            return missing > 0 && <p className="gai-note">{missing} of 4 player slots unavailable: not enough verified lines or appearance data.</p>;
+          })()}
           <ReviewGameLean key={`lean:${report.id}`} report={report} refresh={refreshHistory} onFreshReport={openReport} />
           {report.status === 'completed' && !!report.payload.picks?.length && <details className="gai-top-pick-tools"><summary>Prop &amp; total candidates · select &amp; publish</summary><PublishPicks key={report.id} report={report} refresh={refreshHistory} onFreshReport={openReport} /></details>}
           {report.status !== 'in_progress' && (!report.payload.picks?.length || (report.payload.picks ?? []).filter((pick) => pick.market.startsWith('player_')).length < 4) && Date.parse(report.event_start) > Date.now() && <button disabled={busy} onClick={() => {

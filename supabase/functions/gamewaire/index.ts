@@ -296,7 +296,7 @@ export async function handleGamewaire(request: Request, env: Environment, fetche
       && (sport !== 'NFL' || !settings.markets.some(market => market.startsWith('player_'))
         || object(cached.data.payload).anytimeTouchdownOddsVersion === 'pregame-v1')
       && (cachedAlignmentCurrent || cachedAbstention)
-      && (!isSoccer(sport) || !playerAnalysis || object(cached.data.payload).soccerPropCoverageVersion === 'single-sided-v1')
+      && (!isSoccer(sport) || !playerAnalysis || object(cached.data.payload).soccerPropCoverageVersion === 'projections-v2')
       && (!minimumPlayerPicks || object(cached.data.payload).playerPropMinimum === minimumPlayerPicks)
       && (!minimumPlayerPicks || object(cached.data.payload).pickLayoutVersion === 'one-lean-four-props-v1')
       && (!scheduledJob || Date.now() < Date.parse(cached.data.event_start) - 3_600_000
@@ -347,6 +347,7 @@ export async function handleGamewaire(request: Request, env: Environment, fetche
     if (created.error) throw new Error('Could not start the analysis record.');
     runId = created.data.id;
     let report, forecast: NFLGameSimulation | undefined;
+    let soccerPlayerProjections: import('../_shared/gamewaireSoccer.ts').SoccerPlayerProjection[] = [];
     let anytimeTouchdownOdds: NFLTouchdownOdds[] = [];
     if (!quotes.length) report = { status: allQuotes.length ? 'no_qualifying' : 'insufficient_data', picks: [], rejected: [],
       warnings: [allQuotes.length ? 'No sportsbook player markets match the selected player.' : 'No supported sportsbook markets were returned. Check provider market entitlements.'] };
@@ -368,6 +369,22 @@ export async function handleGamewaire(request: Request, env: Environment, fetche
     if (minimumPlayerPicks && report.picks.filter((pick: Candidate) => pick.market.startsWith('player_')).length < minimumPlayerPicks) {
       report.warnings.push(`Fewer than ${minimumPlayerPicks} distinct players have verified, fresh, complete markets and sufficient projection-supported data. Missing or unsafe player props were not invented.`);
     }
+    if (isSoccer(sport) && playerAnalysis && report.picks.filter((pick: Candidate) => pick.market.startsWith('player_')).length < 4) {
+      try {
+        const matchup = await resolveSoccerMatchup({ sport, start, home: text(event.home_team), away: text(event.away_team) }, fetcher);
+        const data = await collectSoccerEvidence([], matchup, Date.now(), fetcher, { sport, start, player: settings.player });
+        const used = new Set(report.picks.filter((pick: Candidate) => pick.market.startsWith('player_')).map((pick: Candidate) => normalize(pick.subject)));
+        for (const projection of data.playerProjections.sort((a, b) => b.shots - a.shots || a.player.localeCompare(b.player))) {
+          if (used.size >= 4) break;
+          if (used.has(normalize(projection.player))) continue;
+          used.add(normalize(projection.player));
+          soccerPlayerProjections.push(projection);
+        }
+        report.warnings.push(...data.warnings.filter(warning => !report.warnings.includes(warning)));
+      } catch (cause) {
+        report.warnings.push(`Player projections unavailable: ${cause instanceof Error ? cause.message : String(cause)}`);
+      }
+    }
     const availableMarkets = new Set(allQuotes.map((quote) => quote.market));
     if (anytimeTouchdownOdds.length) availableMarkets.add('player_anytime_td');
     const missingMarkets = requestedMarkets.filter((market) => !availableMarkets.has(market));
@@ -376,7 +393,7 @@ export async function handleGamewaire(request: Request, env: Environment, fetche
       ...(sport === 'NFL' ? { anytimeTouchdownOdds, anytimeTouchdownOddsVersion: 'pregame-v1' } : {}),
       ...(minimumPlayerPicks ? { pickLayoutVersion: 'one-lean-four-props-v1' } : {}),
       ...(sport === 'NFL' ? { simulationAlignment: simulationAlignmentStamp(forecast) } : {}),
-      ...(isSoccer(sport) && playerAnalysis ? { soccerPropCoverageVersion: 'single-sided-v1' } : {}),
+      ...(isSoccer(sport) && playerAnalysis ? { soccerPropCoverageVersion: 'projections-v2', soccerPlayerProjections } : {}),
       ...(scheduledJob ? { scheduled: { jobId: scheduledJob.id, selectionNote: scheduledJob.selection_note } } : {}) };
     const finished = await admin.rpc('gamewaire_finish', { target_run: runId, final_status: report.status, report, candidates: report.picks });
     if (finished.error) {

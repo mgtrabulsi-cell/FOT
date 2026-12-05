@@ -28,7 +28,7 @@ const aliases: Record<string, string> = {
   slaviapraha: 'slaviaprague', slaviaprague: 'slaviaprague', sportinglisbon: 'sportingcp', sportingcp: 'sportingcp',
 };
 export const soccerName = (name: string) => aliases[normalize(name)] ?? normalize(name);
-export async function resolveSoccerMatchup(quote: Quote, fetcher: typeof fetch = fetch): Promise<Matchup> {
+export async function resolveSoccerMatchup(quote: Pick<Quote, 'sport' | 'start' | 'home' | 'away'>, fetcher: typeof fetch = fetch): Promise<Matchup> {
   if (!isSoccer(quote.sport)) throw new Error('A supported soccer league is required.');
   const date = new Date(quote.start).toISOString().slice(0, 10).replace(/-/g, '');
   const board = object(await publicJSON(`https://site.api.espn.com/apis/site/v2/sports/${soccerPaths[quote.sport]}/scoreboard?dates=${date}&limit=100`, fetcher));
@@ -66,7 +66,7 @@ export function soccerTeamSamples(value: unknown, teamId: string, sport: SoccerS
   }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 20);
 }
 const statNames: Record<string, string> = { player_shots: 'totalShots', player_shots_on_target: 'shotsOnTarget', player_assists: 'goalAssists' };
-export function soccerPlayerObservation(value: unknown, quote: Quote, game: Observation, teamId: string): (Observation & { playerId: string }) | undefined {
+export function soccerPlayerObservation(value: unknown, quote: Pick<Quote, 'subject' | 'market'>, game: Observation, teamId: string): (Observation & { playerId: string }) | undefined {
   const data = object(value), header = object(data.header), competition = object(array(header.competitions)[0]);
   const eventDate = text(header.date) || text(competition.date);
   if (text(header.id) !== game.eventId || !Number.isFinite(Date.parse(eventDate))
@@ -83,10 +83,12 @@ export function soccerPlayerObservation(value: unknown, quote: Quote, game: Obse
   if (valueStat === undefined || !Number.isInteger(valueStat) || valueStat < 0) return;
   return { eventId: game.eventId, date: game.date, season: game.season, value: valueStat, playerId };
 }
-export async function collectSoccerEvidence(quotes: Quote[], matchup: Matchup, now: number, fetcher: typeof fetch = fetch) {
-  const sport = quotes[0].sport;
-  if (!isSoccer(sport) || quotes.some(row => row.sport !== sport)) throw new Error('Soccer league evidence cannot be mixed.');
-  const cutoff = Math.min(now, Date.parse(quotes[0].start)), path = soccerPaths[sport];
+export type SoccerPlayerProjection = { player: string; team: string; shots: number; appearances: number };
+export async function collectSoccerEvidence(quotes: Quote[], matchup: Matchup, now: number, fetcher: typeof fetch = fetch,
+  projectionContext?: { sport: Quote['sport']; start: string; player?: string }) {
+  const sport = projectionContext?.sport ?? quotes[0]?.sport;
+  if (!sport || !isSoccer(sport) || quotes.some(row => row.sport !== sport)) throw new Error('Soccer league evidence cannot be mixed.');
+  const cutoff = Math.min(now, Date.parse(projectionContext?.start ?? quotes[0].start)), path = soccerPaths[sport];
   const minimumGames = soccerSampleMinimum(sport);
   const seasons = sport === 'Champions League' ? [matchup.season, matchup.season - 1, matchup.season - 2] : [matchup.season];
   const warnings: string[] = ['Experimental soccer analysis; probabilities are not calibrated guarantees. Only the selected competition is used. Regulation time (90 minutes plus stoppage time) only; extra time and shootouts excluded.'];
@@ -109,13 +111,27 @@ export async function collectSoccerEvidence(quotes: Quote[], matchup: Matchup, n
   const offered = [...new Set(quotes.filter(row => row.market.startsWith('player_')).map(row => row.subject))];
   if (quotes.some(row => row.priceCoverage === 'single-sided')) warnings.push('Some player markets provide only one side. These use actual offered prices and verified appearance statistics; opposite odds and no-vig comparisons remain unavailable.');
   if (offered.length > 24) warnings.push('Only the first 24 offered player identities are checked; other props are explicitly excluded.');
-  if (offered.length) {
+  if (offered.length || projectionContext) {
     const games = [...new Map(teams.flatMap(row => row.games.slice(0, 12)).map(game => [game.eventId!, game])).values()];
     for (let index = 0; index < games.length; index += 4) await Promise.all(games.slice(index, index + 4).map(async game => {
       try { summaries.set(game.eventId!, await publicJSON(`https://site.api.espn.com/apis/site/v2/sports/${path}/summary?event=${game.eventId}`, fetcher)); }
       catch { warnings.push(`Individual completed-game statistics unavailable for ${game.eventId}; no zero was substituted.`); }
     }));
   }
+  const playerProjections: SoccerPlayerProjection[] = projectionContext ? teams.flatMap(({ team, games }) => {
+    const roster = array(object(summaries.get(games[0]?.eventId ?? '')).rosters).map(object)
+      .find(row => text(object(row.team).id) === team.id);
+    return array(roster?.roster).flatMap(raw => {
+      const athlete = object(object(raw).athlete), player = text(athlete.displayName), id = text(athlete.id);
+      if (!id || !player || (projectionContext.player && !normalize(player).includes(normalize(projectionContext.player)))) return [];
+      const samples = games.slice(0, 12).flatMap(game => {
+        const sample = soccerPlayerObservation(summaries.get(game.eventId!), { subject: player, market: 'player_shots' }, game, team.id);
+        return sample?.playerId === id ? [sample] : [];
+      });
+      if (samples.length < minimumGames || now - Date.parse(samples[0].date) > 21 * 86_400_000) return [];
+      return [{ player, team: team.name, shots: samples.reduce((sum, sample) => sum + sample.value, 0) / samples.length, appearances: samples.length }];
+    });
+  }) : [];
   const evidence = new Map<string, Evidence>();
   for (const quote of quotes) {
     let samples: Observation[] = [], playerId: string | undefined;
@@ -143,7 +159,7 @@ export async function collectSoccerEvidence(quotes: Quote[], matchup: Matchup, n
       }, recent: row.games })),
     });
   }
-  return { evidence, warnings, coverage: { league: sport, season: matchup.season, seasons, minimumGames, teamGames: teams.map(row => ({ team: row.team.name, games: row.games.length,
+  return { evidence, warnings, playerProjections, coverage: { league: sport, season: matchup.season, seasons, minimumGames, teamGames: teams.map(row => ({ team: row.team.name, games: row.games.length,
     currentSeasonGames: row.games.filter(game => game.season === matchup.season).length })),
     playerCount: offered.length, playerLimit: 24, supportedMarkets: ['h2h', 'totals', ...Object.keys(statNames)], settlement: '90 minutes plus stoppage time' } };
 }
