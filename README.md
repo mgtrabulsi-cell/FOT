@@ -214,6 +214,8 @@ Simulation results graphics share a consistent 14px italic **GamewAIre Sim** cap
 
 ### NBA GamewAIre simulations
 
+The Wire only displays an automatic NFL or NBA moneyline pick when its team wins the published default simulation score for the same matchup and kickoff. Missing or tied projections do not display a moneyline pick. Spread picks are separate from outright winners.
+
 The NBA matchup header shows the saved projected score before tipoff when a forecast is ready. Live and final scores remain primary, with the pregame projection shown separately when available.
 
 The NBA Wire has **Matchups**, **GamewAIre simulations**, and **Simulation Results** views. Like the NFL board, live slates start in Matchups and automatically switch there at tipoff; explicit simulation viewing remains available. Simulation cards open team scores, player points/rebounds/assists/PRA, sampled P10-P90 ranges, availability and source notes. Names and team-abbreviation marks are used, never player photos or provider logos. Account sign-in is required for forecasts and results; graphic exports retain the owner/admin gate.

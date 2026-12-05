@@ -6,6 +6,10 @@ import type { Game } from './sportsData.ts';
 
 export type WireTeamPick = ScoreboardPick;
 export type WireTeamPicks = Record<string, WireTeamPick>;
+export function wireMoneylineMatchesScore(isAway: boolean, score?: { away: number; home: number }) {
+  return !!score && Number.isFinite(score.away) && Number.isFinite(score.home)
+    && (isAway ? score.away > score.home : score.home > score.away);
+}
 export type WireAnalysisCoverage = { analyzedGames: number; upcomingAnalyzedGames: number; pendingGames: number; failedGames: number; failedRefreshGames?: number; dailyTarget?: number; selectionCount?: number };
 export function wireAnalysisNotice(coverage: WireAnalysisCoverage, games: Game[]) {
   const refreshNotice = coverage.failedRefreshGames

@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fetchNBAScoreboard, nbaCalendarDate, readNBAScoreboard, shiftNBACalendarDate } from '../src/services/sportsData.ts';
-import { matchWirePicks } from '../src/services/wireTeamPicks.ts';
+import { matchWirePicks, wireMoneylineMatchesScore } from '../src/services/wireTeamPicks.ts';
+
+test('Wire moneyline labels require a strict win in the displayed projection', () => {
+  assert.equal(wireMoneylineMatchesScore(true, { away: 109, home: 110 }), false);
+  assert.equal(wireMoneylineMatchesScore(false, { away: 109, home: 110 }), true);
+  assert.equal(wireMoneylineMatchesScore(true, { away: 111, home: 110 }), true);
+  assert.equal(wireMoneylineMatchesScore(false, { away: 110, home: 110 }), false);
+  assert.equal(wireMoneylineMatchesScore(true), false);
+});
 
 test('NBA sport switches do not restart schedule reads and saved schedules do not wait for live overlays', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');

@@ -6,6 +6,10 @@ import { matchWirePicks, wireAnalysisNotice } from './services/wireTeamPicks';
 import type { WireAnalysisCoverage, WireTeamPick } from './services/wireTeamPicks';
 import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import { subscribePickOrderRefresh } from './services/gamewaireOrderRefresh';
+import { useBoardSimulations, useNFLBoardSimulations } from './useNFLBoardSimulations';
+import { loadNBASimulation, readSavedNBASimulation } from './services/nbaSimulation';
+import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
+import { wireMoneylineMatchesScore } from './services/wireTeamPicks';
 
 export function useWireTeamPicks(games: Game[], sport: Sport, userId?: string, enabled = true) {
   const [candidates, setCandidates] = useState<{ scope: string; picks: WireTeamPick[]; coverage: WireAnalysisCoverage }>({
@@ -44,7 +48,28 @@ export function useWireTeamPicks(games: Game[], sport: Sport, userId?: string, e
     }, 60_000);
     return () => { active = false; controller.abort(); window.clearTimeout(timeout); window.clearInterval(timer); };
   }, [scope, ids, sport, userId, enabled, revision, firstDate, lastDate, games.length]);
-  const badges = useMemo(() => matchWirePicks(games, enabled && userId && candidates.scope === scope ? candidates.picks : []), [games, candidates, scope, enabled, userId]);
+  const matched = useMemo(() => matchWirePicks(games, enabled && userId && candidates.scope === scope ? candidates.picks : []), [games, candidates, scope, enabled, userId]);
+  const moneylineGames = games.filter(game => [game.away, game.home].some(team => matched[`${game.eventId}:${team.id}`]?.market === 'h2h'));
+  const nfl = useNFLBoardSimulations(moneylineGames, sport === 'NFL' && enabled && !!userId);
+  const nba = useBoardSimulations(moneylineGames, sport === 'NBA' && enabled && !!userId, loadNBASimulation, readSavedNBASimulation);
+  const badges = { ...matched };
+  for (const game of moneylineGames) {
+    const forecast = sport === 'NFL' ? nfl.simulations[game.eventId] : nba.simulations[game.eventId];
+    let score: { away: number; home: number } | undefined;
+    if (forecast?.status === 'ready' && Date.parse(forecast.kickoff) === Date.parse(game.date)) {
+      if ('scenarios' in forecast) {
+        const scenario = selectedSimulationScenario(forecast);
+        if (scenario?.away?.id === game.away.id && scenario.home?.id === game.home.id)
+          score = projectedSimulationScore(scenario) ?? undefined;
+      } else if (forecast.awayTeamId === game.away.id && forecast.homeTeamId === game.home.id && forecast.away && forecast.home) {
+        score = { away: Math.round(forecast.away.score.mean), home: Math.round(forecast.home.score.mean) };
+      }
+    }
+    for (const team of [game.away, game.home]) {
+      const key = `${game.eventId}:${team.id}`;
+      if (badges[key]?.market === 'h2h' && !wireMoneylineMatchesScore(team.id === game.away.id, score)) delete badges[key];
+    }
+  }
   const notice = enabled && userId && candidates.scope === scope ? wireAnalysisNotice(candidates.coverage, games) : '';
   return { badges, error, notice };
 }
