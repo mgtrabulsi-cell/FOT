@@ -189,19 +189,26 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
         {messages.map(message => <article key={message.id} className={`gwb-chat-message is-${message.role}`}>
           <strong>{message.role === 'user' ? 'You' : message.player ? `GamewAIre / ${message.player.sport} / ${message.player.player.name}` : 'GamewAIre'}</strong>
           {message.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
-          {!!message.comparison?.rows.length && <section aria-label="Start/sit projections">
+          {!!message.comparison?.rows.length && !message.reports?.length && <section aria-label="Start/sit projections">
             <div className="gwb-chat-comparison">{message.comparison.rows.map((row, index) => <div key={index}>
               <strong>{row.name}</strong>
               <p><b>{row.score.toFixed(1)}</b> {message.comparison?.unit}</p>
             </div>)}</div>
             <p className="gwb-muted">Conditional on playing. Verify availability and your league scoring before setting your lineup.</p>
           </section>}
-          {message.reports?.map(({ entry, response }) => <details key={labPlayerKey(entry)} open>
-            <summary>{entry.player.name}: full report</summary>
+          {!!message.reports?.length && <section className={`gwb-chat-comparison${message.reports.length === 2 ? ' gwb-chat-comparison-pair' : ''}`} aria-label="Start/sit player comparison">{message.reports.map(({ entry, response }) => <div key={labPlayerKey(entry)}>
+            <strong>{entry.player.name}</strong>
+            {message.reports!.length === message.comparison?.rows.length && message.reports!.length > 1
+              && 'recommendedName' in message.comparison && message.comparison.recommendedName === entry.player.name
+              && <span className="gwb-start-pick">GamewAIre Pick</span>}
+            <p>{message.comparison?.rows.find(row => row.name === entry.player.name)?.score.toFixed(1) ?? '—'} {message.comparison?.unit || 'Projection unavailable'}</p>
+            <details>
+            <summary>Full report</summary>
             {response.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
             {response.nfl && renderNFL(response.nfl, () => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row)))}
             {response.nba && <NBAPlayerCard report={response.nba} onClear={() => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row))} />}
-          </details>)}
+            </details>
+          </div>)}</section>}
           {message.answer?.teamRecords && <section className="gwb-hit-results" aria-label={`${message.answer.teamRecords.scope.team.name} team records`}>
             <div className="gwb-chat-table"><table>
               <caption>Current season + previous two · Regular season only</caption>

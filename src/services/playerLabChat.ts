@@ -152,18 +152,20 @@ export async function startComparison(answers: LabAnswer[], format: BotFormat, s
   signal.throwIfAborted();
   ranked.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   const text: string[] = [];
+  let recommendedName: string | undefined;
   if (unavailable.length || ranked.length !== answers.length) text.push(`Cannot fairly rank every named player. Missing, locked or ineligible projections: ${unavailable.join(', ') || 'one or more players'}. No definitive start recommendation.`);
   else if (ranked.length > 1) {
     const [first, second] = ranked;
+    if (Math.abs(first.score - second.score) >= .05) recommendedName = first.name;
     const metric = nfl.length ? `${format.toUpperCase()} points before turnovers` : 'combined points, rebounds and assists';
     const projection = `Our sim has ${first.name} at ${first.score.toFixed(1)} ${metric}, compared with ${second.score.toFixed(1)} for ${second.name}.`;
-    text.push(Math.abs(first.score - second.score) < .05
+    text.push(!recommendedName
       ? `${projection} That's effectively a tie, so I wouldn't pick a starter on this projection alone.`
       : `I'd start ${first.name}. ${projection} That gives ${first.name} the edge, assuming both play.`);
   }
   text.push(nfl.length ? `NFL ${format.toUpperCase()} projected scoring subtotal, BEFORE interception/fumble deductions; no bonuses or two-point conversions.`
     : 'NBA comparison uses projected PRA, not a configured fantasy-league scoring system.');
-  return { text, rows: ranked, unit: nfl.length ? 'projected points before turnovers' : 'projected PRA' };
+  return { text, rows: ranked, recommendedName, unit: nfl.length ? 'projected points before turnovers' : 'projected PRA' };
 }
 
 export async function startOpinion(answers: LabAnswer[], format: BotFormat, signal: AbortSignal): Promise<string[]> {

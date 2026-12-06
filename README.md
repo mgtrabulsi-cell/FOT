@@ -384,6 +384,8 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 
 ### GamewAIre Player Lab
 
+Two-player start/sit results show compact side-by-side projections with expandable full reports. The red GamewAIre Pick badge only appears for a definitive simulation recommendation.
+
 Start/sit chat retains the verified comparison and player cards if the optional analyst AI write-up is unavailable. The write-up uses comparison facts only and does not determine the ranking.
 
 The shared NFL/NBA player search accepts first names, surnames and partial names (at least two characters). First-name matches remain visible even when the query also matches another player's surname; optional NFL/NBA qualifiers narrow results.
