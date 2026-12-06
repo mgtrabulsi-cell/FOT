@@ -384,7 +384,9 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 
 ### GamewAIre Player Lab
 
-Two-player start/sit results show compact side-by-side projections with expandable full reports. The red GamewAIre Pick badge only appears for a definitive simulation recommendation.
+Two-player start/sit results show side-by-side projections and open both full reports automatically. The red GamewAIre Pick badge marks the simulator's head-to-head preference among the named players, not a weekly start designation.
+
+On mobile, the NFL simulation scoreboard shows one compact row per team, with the projected score beside the team name. Team selectors sit below the score with a small gap; routine forecast notes are collapsed and graphic downloads remain available.
 
 Start/sit chat retains the verified comparison and player cards if the optional analyst AI write-up is unavailable. The write-up uses comparison facts only and does not determine the ranking.
 

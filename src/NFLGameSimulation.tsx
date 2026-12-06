@@ -212,10 +212,13 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         </div>}
       {projectedScore?.overtime && <p className="nfl-simulation-caption"><strong>Projected F/OT</strong>{projectedScore.archiveExtension ? ' · Pregame-evidence OT extension; original historical forecast remains unchanged.' : ''}</p>}
       <header className="nfl-simulation-header">
-        <div><h2 id="nfl-simulation-heading">GamewAIre Game Simulation</h2><p>Experimental · Production across teams · Not a betting recommendation</p></div>
+        <div><h2 id="nfl-simulation-heading">GamewAIre Game Simulation</h2></div>
         {(!locked || error) && <button type="button" disabled={loading} onClick={() => setRetry(value => value + 1)}>{error ? locked ? 'Retry saved forecast' : 'Retry' : 'Refresh'}</button>}
       </header>
-      {locked && <p role="status">{Date.parse(game.date) <= Date.now()
+      <details className="nfl-simulation-caption">
+      <summary>Forecast details</summary>
+      <p>Experimental · Production across teams · Not a betting recommendation</p>
+      {locked && <p>{Date.parse(game.date) <= Date.now()
         ? 'Kickoff has passed. Only saved pregame simulations can be viewed; projections are not regenerated or replaced with live statistics.'
         : 'The 30-minute lock deadline has passed. Scores stay frozen unless a confirmed pregame QB change requires a clearly marked revision.'}</p>}
       {displayed?.qbMatchup && <div className="nfl-simulation-caption" aria-label="Automatic QB matchup">
@@ -225,6 +228,9 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         {displayed.qbMatchup.revision > 0 && <p>Revision {displayed.qbMatchup.revision} · {displayed.qbMatchup.revisionReason}. Original locked simulation retained.</p>}
         {!displayed.qbMatchup.home.confirmed || !displayed.qbMatchup.away.confirmed ? <p>No explicit starting-QB declaration was available for both teams. Depth/usage candidates are projected choices, not confirmed starters.</p> : null}
       </div>}
+      {!displayed?.qbMatchup && scenario && displayed?.evidenceMode !== 'team-only' && <p>Archived projected QB matchup: {scenario.quarterbacks.away} vs. {scenario.quarterbacks.home}. Starting QBs were not explicitly confirmed in this archive.</p>}
+      {displayed && scenario?.home && scenario.away && <p>{displayed.evidenceMode === 'team-only' ? 'Verified score history' : 'Rounded stat lines'} · {displayed.runs.toLocaleString()} joint draws. {scenario.overtime && 'Player stats cover regulation only; real NFL ties remain represented in the model probabilities.'}</p>}
+      </details>
       {error && !displayed && <div className="nfl-simulation-caption">
         <p role={locked ? 'alert' : 'status'}>{locked ? error : `${forecast ? 'Your saved simulation remains available while updates reconnect.' : 'Preparing your simulation. A feed interruption is delaying updates.'} Automatic retries continue, including when your connection returns.`}</p>
       </div>}
@@ -236,15 +242,10 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
       {!displayed && response && !error && !locked && <p role="status">Preparing your GamewAIre simulation. Updates load automatically.</p>}
       {displayed && (
         <>
-          {!displayed.qbMatchup && scenario && displayed.evidenceMode !== 'team-only' && <p className="nfl-simulation-caption">Archived projected QB matchup: {scenario.quarterbacks.away} vs. {scenario.quarterbacks.home}. Starting QBs were not explicitly confirmed in this archive.</p>}
           {scenario?.issue && <p role="status">This quarterback scenario is not available yet.</p>}
           {scenario?.home && scenario.away && (
             <>
-              <p className="nfl-simulation-caption">Projected final score · {displayed.evidenceMode === 'team-only' ? 'Verified score history' : 'Rounded stat lines'} · {displayed.runs.toLocaleString()} joint draws
-                {projectedScore?.overtime && <> · Projected F/OT: modeled empirical-possession continuation of the tied rounded estimate.</>}
-                {projectedScore?.archiveExtension && <> Added from original pregame evidence after kickoff; not the originally published score and not used to regrade historical accuracy.</>}
-                {!projectedScore && <> · Modeled OT final unavailable. No tied final or invented winner is shown.</>}
-                {scenario.overtime && <> · Player stats cover regulation only; real NFL ties remain represented in the model probabilities.</>}</p>
+              {!projectedScore && <p role="status">Projected final unavailable.</p>}
               {graphicAccess.error && <p role="alert">{graphicAccess.error}</p>}
               {graphicAccess.allowed && !originalKickoff && <div className="nfl-simulation-graphic-downloads">
               <ResultsGraphicDownload key={`${game.eventId}-${scenario.id}`} label="Download game graphic" disabled={false}

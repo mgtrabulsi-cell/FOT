@@ -23,7 +23,7 @@ const initialPlayers = (): LabPlayer[] => {
   return [...(nfl?.players.map(player => ({ sport: 'NFL' as const, player })) ?? []),
     ...(nba ? nba.players.map(player => ({ sport: 'NBA' as const, player, season: nba.season })) : [])];
 };
-export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { renderNFL: (report: BotReport, remove: () => void) => ReactNode; initiallyOpen?: boolean }) {
+export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { renderNFL: (report: BotReport, remove: () => void, comparison?: boolean) => ReactNode; initiallyOpen?: boolean }) {
   const [open, setOpen] = useState(initiallyOpen), [input, setInput] = useState(''), [players, setPlayers] = useState(initialPlayers);
   const [messages, setMessages] = useState<Message[]>([]);
   const [selected, setSelected] = useState<LabPlayer | null>(null), [format, setFormat] = useState<BotFormat>('ppr');
@@ -196,16 +196,18 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
             </div>)}</div>
             <p className="gwb-muted">Conditional on playing. Verify availability and your league scoring before setting your lineup.</p>
           </section>}
-          {!!message.reports?.length && <section className={`gwb-chat-comparison${message.reports.length === 2 ? ' gwb-chat-comparison-pair' : ''}`} aria-label="Start/sit player comparison">{message.reports.map(({ entry, response }) => <div key={labPlayerKey(entry)}>
+          {!!message.reports?.length && <section className={`gwb-chat-comparison${message.reports.length === 2 ? ' gwb-chat-comparison-pair' : ''}`} aria-label="Head-to-head player comparison">{message.reports.map(({ entry, response }) => <div key={labPlayerKey(entry)}>
             <strong>{entry.player.name}</strong>
             {message.reports!.length === message.comparison?.rows.length && message.reports!.length > 1
               && 'recommendedName' in message.comparison && message.comparison.recommendedName === entry.player.name
               && <span className="gwb-start-pick">GamewAIre Pick</span>}
-            <p>{message.comparison?.rows.find(row => row.name === entry.player.name)?.score.toFixed(1) ?? '—'} {message.comparison?.unit || 'Projection unavailable'}</p>
-            <details>
+            <p>{message.comparison?.rows.some(row => row.name === entry.player.name)
+              ? `${message.comparison.rows.find(row => row.name === entry.player.name)?.score.toFixed(1)} ${message.comparison.unit}`
+              : 'Projection unavailable'}</p>
+            {response.nfl && <><p>{response.nfl.summary}</p><p>{response.nfl.matchupText}</p></>}
+            <details open={message.reports?.length === 2}>
             <summary>Full report</summary>
-            {response.text.filter(Boolean).map((text, index) => <p key={index}>{text}</p>)}
-            {response.nfl && renderNFL(response.nfl, () => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row)))}
+            {response.nfl && renderNFL(response.nfl, () => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row)), true)}
             {response.nba && <NBAPlayerCard report={response.nba} onClear={() => setMessages(previous => previous.map(row => row.id === message.id ? { ...row, reports: row.reports?.filter(report => report.entry !== entry) } : row))} />}
             </details>
           </div>)}</section>}

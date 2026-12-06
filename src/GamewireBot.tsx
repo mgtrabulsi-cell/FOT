@@ -114,13 +114,13 @@ function Verdict({ report }: { report: BotReport }) {
     {editorial.ranking && <p className="gwb-muted">This weekly ranking matches your selected scoring format. Editorial lineup context does not alter independent statistical projections.</p>}
   </section>;
 }
-function Breakdown({ report, onClear, busy }: { report: BotReport; onClear: () => void; busy: boolean }) {
+function Breakdown({ report, onClear, busy, comparison = false }: { report: BotReport; onClear: () => void; busy: boolean; comparison?: boolean }) {
   return <article className="gwb-answer">
     <button className="gwb-clear-player" type="button" disabled={busy} aria-label={`Clear ${report.player.name}`} title="Clear player" onClick={onClear}><X size={18} aria-hidden="true" /></button>
     <header><BotMark compact /><div><b>Gamew<span className="gwb-ai">AI</span>re</b><span>PLAYER ANALYSIS · Week {report.week} · {report.season} · {formats.find((row) => row.value === report.format)?.label}</span></div></header>
     <div className="gwb-player-line"><PlayerPortrait key={report.player.id} player={report.player} /><div><h4>{report.player.name}</h4><span>{report.player.position} · {report.player.team}</span>
       <div className="gwb-tags"><span>PLAYER ANALYSIS</span><span>FANTASY</span></div></div></div>
-    <Guidance report={report} />
+    {!comparison && <Guidance report={report} />}
     <Snapshot report={report} />
     <WeeklyTracker key={`${report.player.id}:${report.season}:${report.week}:${report.format}`} report={report} />
     <>
@@ -128,10 +128,9 @@ function Breakdown({ report, onClear, busy }: { report: BotReport; onClear: () =
       {report.fantasyAverage !== null ? <p className="gwb-muted">Historical scoring average: {report.fantasyAverage.toFixed(1)} points/game. Not a projection.</p>
         : <p className="gwb-muted">A complete fantasy scoring average is unavailable; unreported stats are not treated as zero.</p>}
     </>
-    <Matchup report={report} />
+    {!comparison && <Matchup report={report} />}
     <PropLab report={report} />
-    <Verdict report={report} />
-    <Method report={report} />
+    {!comparison && <><Verdict report={report} /><Method report={report} /></>}
   </article>;
 }
 function Method({ report }: { report: BotReport }) {
@@ -490,5 +489,5 @@ import GamewaireBreakdown from './GamewaireBreakdown';
 import PlayerLabChat from './PlayerLabChat';
 import GamewirePercentage from './GamewirePercentage';
 export default function GamewireBot() {
-  return <PlayerLabChat initiallyOpen renderNFL={(report, remove) => <Breakdown report={report} onClear={remove} busy={false} />} />;
+  return <PlayerLabChat initiallyOpen renderNFL={(report, remove, comparison) => <Breakdown report={report} onClear={remove} busy={false} comparison={comparison} />} />;
 }
