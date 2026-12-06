@@ -259,6 +259,7 @@ test('One real chat component keeps NFL, NBA and remembered-player follow-ups in
       useRef(initial) { return refs[refIndex++] ??= { current: initial }; }, useEffect() {},
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
+    './services/gamewaire': { engineRequest: async () => ({ writeup: 'Simulation-based explanation.' }) },
     './services/gamewireBot': { readDirectorySnapshot: () => ({ players: [nfl] }) },
     './services/nbaPlayerLab': { readNBAPlayerLabDirectory: () => ({ season: 2027, players: [nba] }) },
     './services/playerLabChat': { ...chat(), async loadLabAnswer(entry, question, format) {

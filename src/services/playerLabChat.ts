@@ -18,7 +18,8 @@ export function findLabPlayers(question: string, players: LabPlayer[]): LabPlaye
   const pool = players.filter(entry => !league || entry.sport === league);
   const complete = pool.filter(entry => query.includes(` ${normalized(entry.player.name)} `));
   if (complete.length) return complete;
-  const short = normalized(question).replace(/\b(nfl|nba)\b/g, '').trim();
+  const short = normalized(question).replace(/^(?:(?:who|which|should|do|would|i|you|start|sit|bench|compare)\s+)+/, '')
+    .replace(/\b(nfl|nba)\b/g, '').trim();
   if (short.length >= 2 && short.split(' ').length <= 2) {
     const matches = pool.filter(entry => normalized(entry.player.name).includes(short));
     if (matches.length) return matches;

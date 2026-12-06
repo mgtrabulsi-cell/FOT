@@ -384,6 +384,8 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 
 ### GamewAIre Player Lab
 
+Start/sit chat retains the verified comparison and player cards if the optional analyst AI write-up is unavailable. The write-up uses comparison facts only and does not determine the ranking.
+
 The shared NFL/NBA player search accepts first names, surnames and partial names (at least two characters). First-name matches remain visible even when the query also matches another player's surname; optional NFL/NBA qualifiers narrow results.
 
 **Probability-only engine (v12):** All GamewAIre selections, including NBA/NFL full and lean-only analyses, soccer, scheduled analyses and automatic Wire picks, rank supported options only by exact estimated unconditional win probability. Ties use a stable selection key, never EV, odds value, payout, value class or value/quality score. There is no fixed probability floor or -200 prop-price cap. Projection agreement, Over-only totals/props, verified identities, availability, real market lines, completeness, sample size and freshness remain mandatory. NBA/NFL estimates replace the sportsbook no-vig prior with a neutral 50% four-observation prior; changing a valid price or no-vig probability cannot change the modeled estimate at the same line and evidence. Duplicate quotes may still display the best valid price for the identical selection, without affecting its probability or rank. Value metrics remain private diagnostics, not selection gates. The new `probability-evidence-v12` learning cohort excludes older odds-influenced estimates; past predictions and published records are not rewritten. Experimental probabilities are not calibrated accuracy claims or promises of profitability.

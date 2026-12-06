@@ -5,6 +5,7 @@ import { loadBotDirectory, readDirectorySnapshot } from './services/gamewireBot'
 import type { BotFormat, BotReport } from './services/gamewireBot';
 import { loadNBAPlayerLabDirectory, readNBAPlayerLabDirectory } from './services/nbaPlayerLab';
 import { findLabPlayers, labFollowup, labPlayerKey, loadLabAnswer, startComparison } from './services/playerLabChat';
+import { engineRequest } from './services/gamewaire';
 import { isHitQuestion, isStartQuestion, teamHitReport } from './services/playerLabResearch';
 import type { LabAnswer, LabPlayer } from './services/playerLabChat';
 import { NBAPlayerCard } from './PlayerLabCards';
@@ -102,10 +103,24 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
         setSelected(null);
         const reports = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
         const missing = entries.filter((_, index) => results[index].status === 'rejected').map(entry => entry.player.name);
-        const comparison = reports.length ? await startComparison(reports.map(report => report.response), format, controller.signal) : undefined;
+        const comparison = reports.length ? await startComparison(reports.map(report => report.response), format, controller.signal).catch((cause: unknown) => {
+          console.error('Player Lab simulation comparison unavailable', cause);
+          return { rows: [], unit: '', text: ['The simulation comparison could not load. Available player reports are shown below; no start recommendation was made.'] };
+        }) : undefined;
+        let writeup = '';
+        if (!missing.length && comparison && comparison.rows.length === entries.length) {
+          try {
+            const result = await engineRequest<{ writeup: string }>({ action: 'startSitWriteup',
+              facts: JSON.stringify({ summary: comparison.text, unit: comparison.unit, players: comparison.rows }).slice(0, 4000) },
+            AbortSignal.any([controller.signal, AbortSignal.timeout(9500)]));
+            writeup = result.writeup;
+          } catch (cause) {
+            if (!controller.signal.aborted) console.warn('Using the verified simulation summary without an AI write-up', cause);
+          }
+        }
         if (!controller.signal.aborted) append({ role: 'assistant', comparison, reports, text: missing.length
           ? [`Could not load a report for ${missing.join(', ')}. No start recommendation without every named player.`, ...(comparison?.text.slice(-1).filter(() => comparison.rows.length > 0) ?? [])]
-          : comparison?.text ?? [] });
+          : [...(comparison?.text ?? []), ...(writeup ? [writeup] : [])] });
         return;
       }
       for (let index = 0; index < results.length; index++) {
@@ -133,12 +148,15 @@ export default function PlayerLabChat({ renderNFL, initiallyOpen = false }: { re
       void answer(question, []); return;
     }
     if (isStartQuestion(question) || /\b(?:compare|vs|versus)\b/i.test(question)) {
-      const names = question.split(/\s*(?:,|\bor\b|\band\b|\bvs\.?\b|\bversus\b)\s*/i).filter(name => name.trim());
+      const names = question.replace(/,\s*(?:or|and)\b/gi, ',').split(/\s*(?:,|\bor\b|\band\b|\bvs\.?\b|\bversus\b)\s*/i).filter(name => name.trim());
       const groups = names.map(name => findLabPlayers(name, players));
       const entries = [...new Map(groups.flat().map(player => [labPlayerKey(player), player])).values()];
       if (isStartQuestion(question) && groups.length === 1 && entries.length === 1) { void answer(question, entries); return; }
       if (groups.some(group => group.length !== 1) || entries.length < 2) {
-        append({ role: 'assistant', text: ['Name each player clearly, separated by “or” or commas—for example, “Should I start Tee Higgins, Ja’Marr Chase or A.J. Brown?” Ambiguous or unmatched names are not skipped.'] }); return;
+        const unresolved = names.filter((_, index) => groups[index].length !== 1);
+        append({ role: 'assistant', text: [loadingDirectory ? 'Player names are still loading. Retry once the roster refresh finishes.' : unresolved.length
+          ? `I couldn't uniquely match: ${unresolved.join('; ')}. Try full names separated by “or” or commas.`
+          : 'Name two different players to compare.'] }); return;
       }
       void answer(question, entries); return;
     }
