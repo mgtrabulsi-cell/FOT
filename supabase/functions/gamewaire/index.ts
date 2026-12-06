@@ -396,7 +396,8 @@ export async function handleGamewaire(request: Request, env: Environment, fetche
           used.add(normalize(projection.player));
           soccerPlayerProjections.push(projection);
         }
-        report.warnings.push(...data.warnings.filter(warning => !report.warnings.includes(warning)));
+        const warnings = report.warnings;
+        warnings.push(...data.warnings.filter(warning => !warnings.includes(warning)));
       } catch (cause) {
         report.warnings.push(`Player projections unavailable: ${cause instanceof Error ? cause.message : String(cause)}`);
       }
