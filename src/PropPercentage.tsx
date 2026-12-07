@@ -13,13 +13,34 @@ const markets = [
 ] as const;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
+function AnimatedChance({ chance }: { chance: number }) {
+  const [display, setDisplay] = useState(chance);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(chance);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / 550);
+      setDisplay(chance * (1 - (1 - progress) ** 3));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [chance]);
+  return <strong className={chance > .5 ? 'gai-prop-above' : chance < .5 ? 'gai-prop-below' : undefined}
+    aria-label={percent(chance)}><span aria-hidden="true">{percent(display)}</span></strong>;
+}
+
 export default function PropPercentage() {
   const [directory, setDirectory] = useState(readDirectorySnapshot);
   const [query, setQuery] = useState(''), [team, setTeam] = useState(''), [player, setPlayer] = useState('');
   const [market, setMarket] = useState<string>(markets[0][0]), [line, setLine] = useState('');
   const [side, setSide] = useState('atLeast'), [retry, setRetry] = useState(0);
   const [rosterError, setRosterError] = useState('');
-  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; error?: string }>();
+  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; touchdownChance?: number; error?: string }>();
   const [submitted, setSubmitted] = useState<{ player: string; market: string; line: string; side: string }>();
   const [suggest, setSuggest] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -46,6 +67,7 @@ export default function PropPercentage() {
     try {
       const data = await loadBotReport(player, 'ppr', controller.signal);
       let touchdowns: number | undefined;
+      let touchdownChance: number | undefined;
       if (anytime && data.matchup) {
         const board = await fetchScoreboards(controller.signal, data.week);
         const game = board.games.find(row => row.league === 'NFL' && row.eventId === data.matchup?.eventId
@@ -61,10 +83,13 @@ export default function PropPercentage() {
             const box = roundedSimulationBox({ ...team, totals: team.totals }, team.id === game.home.id ? score?.home : score?.away);
             const row = box.players[player];
             if (row) touchdowns = (row.rushingTouchdowns ?? 0) + (row.receivingTouchdowns ?? 0);
+            const mean = (simulated.stats.rushingTouchdowns?.mean ?? 0) + (simulated.stats.receivingTouchdowns?.mean ?? 0);
+            if (data.eligibleForGuidance && game.status === 'UPCOMING' && Date.parse(game.date) > Date.now()
+              && !simulated.estimate && Number.isFinite(mean) && mean >= 0) touchdownChance = -Math.expm1(-mean);
           }
         }
       }
-      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns });
+      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns, touchdownChance });
     } catch (error) {
       if (request.current === controller && (!controller.signal.aborted || timedOut))
         setReport({ id: player, error: timedOut ? 'Projection request timed out. Try Search again.' : error instanceof Error ? error.message : 'Player projections could not load.' });
@@ -96,7 +121,18 @@ export default function PropPercentage() {
   const anytime = market === 'player_anytime_td';
   const distribution = validLine && current?.data?.eligibleForGuidance && projection?.distribution
     ? distributionAtLine(projection.distribution, Number(line)) : null;
-  const chance = distribution ? side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push : null;
+  const threshold = Number(line);
+  const cutoff = Date.parse(current?.data?.matchup?.start ?? '');
+  const history = [...new Map((projection?.evidence?.observations ?? [])
+    .filter(row => row.eventId && Number.isFinite(row.value) && Date.parse(row.date) < Math.min(cutoff, Date.now()))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .map(row => [row.eventId, row])).values()].slice(0, 12);
+  const weight = history.length >= 8 && projection?.simulation ? .2 : 0;
+  const blend = (modeled: number, hit: (value: number) => boolean) => weight
+    ? (1 - weight) * modeled + weight * history.filter(row => hit(row.value)).length / history.length : modeled;
+  const chance = anytime ? current?.touchdownChance ?? null
+    : distribution ? blend(side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push,
+      value => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold) : null;
   return <section className="gai-prop-calculator" aria-label="NFL prop percentage calculator">
     <h2>Prop Percentage</h2>
     <p className="gai-note">Explore modeled NFL player prop chances at your own threshold.</p>
@@ -131,13 +167,15 @@ export default function PropPercentage() {
     </form>
     {rosterError && <p role="status">{rosterError} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry roster</button></p>}
     <div className="gai-prop-result" aria-live="polite">
-      {chance !== null && distribution && current?.data ? <>
-        <span className="eyebrow">MODELED HIT CHANCE</span>
-        <strong>{percent(chance)}</strong>
-        <p>{current.data.player.name} · {side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} {Number(line)} {projection?.label.toLowerCase()}</p>
-        {side !== 'atLeast' && <p>Push: {percent(distribution.push)}</p>}
-        <small>{projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
-      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || (anytime ? 'Hit chance unavailable: the saved simulation does not provide combined touchdown outcomes.' : 'No supported pregame distribution is available for this prop.')}</p>}
+      {chance !== null && current?.data ? <>
+        <span className="eyebrow">GAMEWIRE MODEL · HIT CHANCE</span>
+        <AnimatedChance chance={chance} />
+        <p>{current.data.player.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${projection?.label.toLowerCase()}`}</p>
+        {!anytime && distribution && side !== 'atLeast' && <p>Push: {percent(blend(distribution.push, value => value === threshold))}</p>}
+        {!anytime && weight > 0 && <p>GameWire matchup model (80%) + exact-line results from {history.length} recent appearances (20%).</p>}
+        <small>{anytime ? 'Poisson estimate from the GameWire matchup simulation’s expected rushing and receiving TDs, not a direct count of simulation outcomes'
+          : projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
+      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || (anytime ? 'No supported pregame touchdown estimate is available.' : 'No supported pregame distribution is available for this prop.')}</p>}
       {current?.data && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
         <dd>{anytime ? current.touchdowns === undefined ? 'Unavailable for this player' : `${current.touchdowns} rushing + receiving TDs` : projection?.simulation && projection.estimate != null

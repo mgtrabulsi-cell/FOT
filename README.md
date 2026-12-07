@@ -385,8 +385,9 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 ### GamewAIre Player Lab
 
 The Prop Percentage result card shows the saved GameWire simulation projection alongside the modeled hit chance. A standalone player estimate is never labeled as a simulation projection.
+For simulation-aligned calculator lines with at least eight verified prior appearances, 20% of the estimate comes from exact-line results across up to twelve recent appearances. This can raise or lower the estimate; it is not a calibrated probability or a player-specific override.
 
-Anytime touchdown uses the published simulation's combined rushing and receiving touchdown count, excluding passing touchdowns. The count is not a hit probability; saved simulations do not contain the combined outcome distribution needed for that percentage.
+Anytime touchdown shows the published rushing plus receiving TD count and, for eligible pregame players with personal simulation evidence, an experimental Poisson chance of at least one TD using the simulation's combined expected TDs. Passing TDs are excluded. This is not a direct joint simulation frequency. Percentages animate unless reduced motion is requested; values above 50% are green, below 50% red, and exactly 50% neutral.
 
 Open **GamewAIre → Prop Percentage**, select a player from the search suggestions or the position-grouped roster, set a threshold, and press **Search**. Suggestions fill in the team, player, and a position-appropriate prop. Within each position, players with saved Stat Hub usage are ordered by workload; players without usage sort alphabetically. Results distinguish simulation-aligned from standalone player distributions and never substitute historical hit rates for a missing forecast.
 
