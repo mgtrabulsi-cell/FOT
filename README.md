@@ -384,7 +384,7 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 
 ### GamewAIre Player Lab
 
-Open **GamewAIre → Prop Percentage** to filter NFL players by team or name and calculate a modeled chance for a supported player prop at a custom threshold. The result distinguishes simulation-aligned from standalone player distributions and never substitutes historical hit rates for a missing forecast.
+Open **GamewAIre → Prop Percentage**, select a player from the search suggestions or the position-grouped roster, set a threshold, and press **Search**. Suggestions fill in the team, player, and a position-appropriate prop. Within each position, players with saved Stat Hub usage are ordered by workload; players without usage sort alphabetically. Results distinguish simulation-aligned from standalone player distributions and never substitute historical hit rates for a missing forecast.
 
 NFL player probability prompts use supported pregame player distributions for receptions and passing, rushing, or receiving yards. Plain thresholds mean “at least”; explicit over/under excludes pushes. Simulation-aligned distributions are distinguished from standalone player models. The NFL simulation scoreboard shows saved win and tie shares.
 
