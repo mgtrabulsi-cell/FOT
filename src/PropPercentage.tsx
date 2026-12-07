@@ -210,9 +210,9 @@ export default function PropPercentage() {
       {current ? <>
         <span className="eyebrow">GameWire Simulation Confidence</span>
         <AnimatedChance chance={displayedConfidence} />
-        <p>{confidence !== undefined ? 'Based on simulation evidence.' : fallback.length
+        {confidence === undefined && <p>{fallback.length
           ? `Verified history fallback · ${fallback.length} recorded appearances; small samples receive less weight.`
-          : 'No supporting data.'} This is not the probability of hitting this prop.</p>
+          : 'No supporting data.'} This is not the probability of hitting this prop.</p>}
         {current.error && <p>{current.error}</p>}
         <p>{current.data?.player.name ?? players.find(row => row.id === player)?.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${markets.find(([key]) => key === market)?.[1].toLowerCase()}`}</p>
       </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : 'Loading player projections…'}</p>}
