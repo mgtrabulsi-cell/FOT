@@ -389,6 +389,8 @@ Prop Percentage shows GameWire Simulation Confidence as its only percentage when
 The Prop Percentage result card shows the saved GameWire simulation projection when one exists. Without simulation confidence, it uses verified recent appearances for the selected outcome, reducing the score for samples smaller than eight games. If no supporting observations exist, it displays 0% with “No supporting data”; this does not mean a zero chance of hitting.
 
 Prop Percentage is the first GamewAIre tab; select a player through the name suggestions. Rushing + Receiving Yards sums the two published stats from the same simulation and assesses the selected line using projection margin and available paired game logs. It does not combine separate hit probabilities.
+
+NFL and NBA share the player search. Selecting an NBA player switches the prop menu to points, rebounds, assists, PRA, and made threes. NBA confidence uses the pregame projection margin and recorded exact-line results, with the same history-only and no-data fallbacks as NFL.
 For simulation-aligned calculator lines with at least eight verified prior appearances, 20% of the estimate comes from exact-line results across up to twelve recent appearances. This can raise or lower the estimate; it is not a calibrated probability or a player-specific override.
 
 Anytime touchdown shows the published rushing plus receiving TD count and, for eligible pregame players with personal simulation evidence, an experimental Poisson chance of at least one TD using the simulation's combined expected TDs. Passing TDs are excluded. This is not a direct joint simulation frequency. Percentages animate unless reduced motion is requested; values above 50% are green, below 50% red, and exactly 50% neutral.
