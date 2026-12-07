@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadBotDirectory, loadBotReport, readDirectorySnapshot } from './services/gamewireBot';
+import { loadBotDirectory, loadBotReport, readDirectorySnapshot, readSavedGameSimulation, loadGameSimulation } from './services/gamewireBot';
+import { fetchScoreboards } from './services/sportsData';
+import { projectedSimulationScore, roundedSimulationBox, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
 import type { BotPlayer, BotReport } from './services/gamewireBot';
 import { readStatHubGroups } from './services/statHubLibrary';
 import { distributionAtLine } from '../supabase/functions/_shared/gamewireBotIntelligence';
@@ -7,6 +9,7 @@ import { distributionAtLine } from '../supabase/functions/_shared/gamewireBotInt
 const markets = [
   ['player_reception_yds', 'Receiving yards'], ['player_receptions', 'Receptions'],
   ['player_rush_yds', 'Rushing yards'], ['player_pass_yds', 'Passing yards'],
+  ['player_anytime_td', 'Anytime touchdown'],
 ] as const;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
@@ -16,7 +19,7 @@ export default function PropPercentage() {
   const [market, setMarket] = useState<string>(markets[0][0]), [line, setLine] = useState('');
   const [side, setSide] = useState('atLeast'), [retry, setRetry] = useState(0);
   const [rosterError, setRosterError] = useState('');
-  const [report, setReport] = useState<{ id: string; data?: BotReport; error?: string }>();
+  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; error?: string }>();
   const [submitted, setSubmitted] = useState<{ player: string; market: string; line: string; side: string }>();
   const [suggest, setSuggest] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -32,7 +35,7 @@ export default function PropPercentage() {
     return () => { active = false; clearTimeout(timer); controller.abort(); };
   }, [retry]);
   async function calculate() {
-    if (!player || !validLine) return;
+    if (!player || (!anytime && !validLine)) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -42,7 +45,26 @@ export default function PropPercentage() {
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 70000);
     try {
       const data = await loadBotReport(player, 'ppr', controller.signal);
-      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data });
+      let touchdowns: number | undefined;
+      if (anytime && data.matchup) {
+        const board = await fetchScoreboards(controller.signal, data.week);
+        const game = board.games.find(row => row.league === 'NFL' && row.eventId === data.matchup?.eventId
+          && Date.parse(row.date) === Date.parse(data.matchup.start));
+        if (game) {
+          const forecast = await readSavedGameSimulation(game) ?? await loadGameSimulation(game, controller.signal);
+          const scenario = selectedSimulationScenario(forecast);
+          const team = [scenario?.away, scenario?.home].find(row => row?.id === data.player.teamId);
+          const simulated = team?.players.find(row => row.id === player);
+          const score = projectedSimulationScore(scenario);
+          if (forecast.status === 'ready' && team?.totals && simulated && !simulated.issue
+            && (simulated.stats.rushingTouchdowns || simulated.stats.receivingTouchdowns)) {
+            const box = roundedSimulationBox({ ...team, totals: team.totals }, team.id === game.home.id ? score?.home : score?.away);
+            const row = box.players[player];
+            if (row) touchdowns = (row.rushingTouchdowns ?? 0) + (row.receivingTouchdowns ?? 0);
+          }
+        }
+      }
+      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns });
     } catch (error) {
       if (request.current === controller && (!controller.signal.aborted || timedOut))
         setReport({ id: player, error: timedOut ? 'Projection request timed out. Try Search again.' : error instanceof Error ? error.message : 'Player projections could not load.' });
@@ -71,6 +93,7 @@ export default function PropPercentage() {
   const current = searched && report?.id === player ? report : undefined;
   const projection = current?.data?.projections.find(row => row.market === market);
   const validLine = line.trim() !== '' && Number.isFinite(Number(line)) && Number(line) >= 0;
+  const anytime = market === 'player_anytime_td';
   const distribution = validLine && current?.data?.eligibleForGuidance && projection?.distribution
     ? distributionAtLine(projection.distribution, Number(line)) : null;
   const chance = distribution ? side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push : null;
@@ -95,15 +118,16 @@ export default function PropPercentage() {
       <label>Prop<select value={market} onChange={event => setMarket(event.target.value)}>
         {markets.filter(([key]) => {
           const position = players.find(row => row.id === player)?.position;
-          return !position || (position === 'QB' ? ['player_pass_yds', 'player_rush_yds'].includes(key)
+          return key === 'player_anytime_td' || !position || (position === 'QB' ? ['player_pass_yds', 'player_rush_yds'].includes(key)
             : key !== 'player_pass_yds' && (position === 'RB' || key !== 'player_rush_yds'));
         }).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
-      <label>Outcome<select value={side} onChange={event => setSide(event.target.value)}>
+      {!anytime && <><label>Outcome<select value={side} onChange={event => setSide(event.target.value)}>
         <option value="atLeast">At least</option><option value="over">Over</option><option value="under">Under</option>
       </select></label>
-      <label>Threshold<input type="number" min="0" step="any" value={line} onChange={event => setLine(event.target.value)} /></label>
-      <button type="submit" disabled={!player || !validLine || (searched && !current)}>Search</button>
+      <label>Threshold<input type="number" min="0" step="any" value={line} onChange={event => setLine(event.target.value)} /></label></>}
+      {anytime && <p>At least 1 rushing or receiving touchdown</p>}
+      <button type="submit" disabled={!player || (!anytime && !validLine) || (searched && !current)}>Search</button>
     </form>
     {rosterError && <p role="status">{rosterError} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry roster</button></p>}
     <div className="gai-prop-result" aria-live="polite">
@@ -113,10 +137,10 @@ export default function PropPercentage() {
         <p>{current.data.player.name} · {side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} {Number(line)} {projection?.label.toLowerCase()}</p>
         {side !== 'atLeast' && <p>Push: {percent(distribution.push)}</p>}
         <small>{projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
-      </> : <p>{!player ? 'Choose a player to begin.' : !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || 'No supported pregame distribution is available for this prop.'}</p>}
+      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || (anytime ? 'Hit chance unavailable: the saved simulation does not provide combined touchdown outcomes.' : 'No supported pregame distribution is available for this prop.')}</p>}
       {current?.data && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
-        <dd>{projection?.simulation && projection.estimate != null
+        <dd>{anytime ? current.touchdowns === undefined ? 'Unavailable for this player' : `${current.touchdowns} rushing + receiving TDs` : projection?.simulation && projection.estimate != null
           ? `${projection.estimate} ${projection.label.toLowerCase()}`
           : 'Unavailable for this prop'}</dd>
       </dl>}
