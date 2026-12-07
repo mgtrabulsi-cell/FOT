@@ -248,7 +248,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
   const [orders, setOrders] = useState<PickOrder[]>([]);
   const [stretches, setStretches] = useState<StretchPick[]>([]);
   const [resultsView, setResultsView] = useState<'top' | 'leans' | 'automatic' | 'all'>('all');
-  const [section, setSection] = useState<'bot' | 'bets' | 'percentage'>('bot');
+  const [section, setSection] = useState<'bot' | 'bets' | 'percentage'>('percentage');
   const [memberWeek, setMemberWeek] = useState<number | null>(null);
   const [weekSchedule, setWeekSchedule] = useState<Awaited<ReturnType<typeof loadPublishedNFLWeek>> | null>(null);
   const [weekError, setWeekError] = useState(''), [weekLoading, setWeekLoading] = useState(false);
@@ -396,7 +396,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
         tabs[next].focus();
         tabs[next].click();
       }}>
-      {([['bot', 'GamewAIre Bot'], ['bets', 'GamewAIre Best Bets and Leans'], ['percentage', 'Prop Percentage']] as const).map(([key, label]) =>
+      {([['percentage', 'Prop Percentage'], ['bets', 'GamewAIre Best Bets and Leans'], ['bot', 'GamewAIre Bot']] as const).map(([key, label]) =>
         <button key={key} type="button" id={`gai-${key}-tab`} role="tab" aria-selected={section === key}
           aria-controls={`gai-${key}-panel`} tabIndex={section === key ? 0 : -1}
           onClick={() => setSection(key)}>{label}</button>)}

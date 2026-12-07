@@ -737,12 +737,13 @@ test('GamewAIre renders provider setup, real reports and complete metrics withou
   fixture([status, [], [], true]);
   const empty = renderToStaticMarkup(createElement(Page));
   assert.match(empty, /role="tablist" aria-label="GamewAIre sections"/);
-  assert.match(empty, /id="gai-bot-tab" role="tab" aria-selected="true" aria-controls="gai-bot-panel" tabindex="0"/);
+  assert.match(empty, /id="gai-percentage-tab" role="tab" aria-selected="true" aria-controls="gai-percentage-panel" tabindex="0"/);
   assert.match(empty, /id="gai-bets-tab" role="tab" aria-selected="false" aria-controls="gai-bets-panel" tabindex="-1"/);
   assert.match(empty, /GamewAIre Best Bets and Leans/);
-  assert.match(empty, /id="gai-bot-panel"[^>]*role="tabpanel"[^>]*tabindex="0">GameWire player analysis/);
+  assert.match(empty, /id="gai-bot-panel"[^>]*hidden=""/);
   assert.match(empty, /id="gai-bets-panel"[^>]*hidden=""/);
-  assert.ok(empty.indexOf('GameWire player analysis') < empty.indexOf('ANALYSIS ENGINE'), 'Player Lab is the first section');
+  assert.match(empty, /id="gai-percentage-tab".*id="gai-bets-tab".*id="gai-bot-tab"/);
+  assert.match(empty, /Prop percentage calculator/);
   const betsState = [status, [], [], true];
   betsState[34] = 'bets';
   fixture(betsState);

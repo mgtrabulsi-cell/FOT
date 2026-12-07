@@ -11,6 +11,7 @@ const markets = [
   ['player_reception_yds', 'Receiving yards'], ['player_receptions', 'Receptions'],
   ['player_rush_yds', 'Rushing yards'], ['player_pass_yds', 'Passing yards'],
   ['player_anytime_td', 'Anytime touchdown'],
+  ['player_rush_rec_yds', 'Rushing + Receiving Yards'],
 ] as const;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
@@ -37,11 +38,11 @@ function AnimatedChance({ chance }: { chance: number }) {
 
 export default function PropPercentage() {
   const [directory, setDirectory] = useState(readDirectorySnapshot);
-  const [query, setQuery] = useState(''), [team, setTeam] = useState(''), [player, setPlayer] = useState('');
+  const [query, setQuery] = useState(''), [player, setPlayer] = useState('');
   const [market, setMarket] = useState<string>(markets[0][0]), [line, setLine] = useState('');
   const [side, setSide] = useState('atLeast'), [retry, setRetry] = useState(0);
   const [rosterError, setRosterError] = useState('');
-  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; touchdownChance?: number; tdConfidence?: number; error?: string }>();
+  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; touchdownChance?: number; tdConfidence?: number; combinedYards?: number; error?: string }>();
   const [submitted, setSubmitted] = useState<{ player: string; market: string; line: string; side: string }>();
   const [suggest, setSuggest] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -70,7 +71,8 @@ export default function PropPercentage() {
       let touchdowns: number | undefined;
       let touchdownChance: number | undefined;
       let tdConfidence: number | undefined;
-      if (anytime && data.matchup) {
+      let combinedYards: number | undefined;
+      if ((anytime || combined) && data.matchup) {
         const board = await fetchScoreboards(controller.signal, data.week);
         const game = board.games.find(row => row.league === 'NFL' && row.eventId === data.matchup?.eventId
           && Date.parse(row.date) === Date.parse(data.matchup.start));
@@ -80,6 +82,11 @@ export default function PropPercentage() {
           const team = [scenario?.away, scenario?.home].find(row => row?.id === data.player.teamId);
           const simulated = team?.players.find(row => row.id === player);
           const score = projectedSimulationScore(scenario);
+          if (combined && forecast.status === 'ready' && team?.totals && simulated && !simulated.issue && !simulated.estimate
+            && simulated.stats.rushingYards && simulated.stats.receivingYards) {
+            const row = roundedSimulationBox({ ...team, totals: team.totals }, team.id === game.home.id ? score?.home : score?.away).players[player];
+            if (row?.rushingYards != null && row.receivingYards != null) combinedYards = row.rushingYards + row.receivingYards;
+          }
           if (forecast.status === 'ready' && team?.totals && simulated && !simulated.issue
             && (simulated.stats.rushingTouchdowns || simulated.stats.receivingTouchdowns)) {
             const box = roundedSimulationBox({ ...team, totals: team.totals }, team.id === game.home.id ? score?.home : score?.away);
@@ -99,14 +106,13 @@ export default function PropPercentage() {
           }
         }
       }
-      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns, touchdownChance, tdConfidence });
+      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns, touchdownChance, tdConfidence, combinedYards });
     } catch (error) {
       if (request.current === controller && (!controller.signal.aborted || timedOut))
         setReport({ id: player, error: timedOut ? 'Projection request timed out. Try Search again.' : error instanceof Error ? error.message : 'Player projections could not load.' });
     } finally { clearTimeout(timer); }
   }
   const players = directory?.players ?? [];
-  const teams = [...new Map(players.map(row => [row.teamId, row.team])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
   const usage = new Map<string, number>();
   const groups = readStatHubGroups('NFL');
@@ -116,13 +122,13 @@ export default function PropPercentage() {
     }
   }
   const positionOrder = ['WR', 'RB', 'QB', 'TE'];
-  const matches = players.filter(row => !team || row.teamId === team).sort((a, b) =>
+  const matches = [...players].sort((a, b) =>
     positionOrder.indexOf(a.position) - positionOrder.indexOf(b.position)
     || (usage.get(`${b.teamId}:${b.id}`) ?? -1) - (usage.get(`${a.teamId}:${a.id}`) ?? -1)
     || a.name.localeCompare(b.name));
-  const suggestions = normalize(query) ? players.filter(row => normalize(row.name).includes(normalize(query))).slice(0, 10) : [];
+  const suggestions = normalize(query) ? matches.filter(row => normalize(row.name).includes(normalize(query))).slice(0, 10) : [];
   function selectPlayer(row: BotPlayer) {
-    setPlayer(row.id); setTeam(row.teamId); setQuery(row.name); setSuggest(false);
+    setPlayer(row.id); setQuery(row.name); setSuggest(false);
     setMarket(row.position === 'QB' ? 'player_pass_yds' : row.position === 'RB' ? 'player_rush_yds' : 'player_reception_yds');
   }
   const searched = submitted?.player === player && submitted.market === market && submitted.line === line && submitted.side === side;
@@ -130,6 +136,7 @@ export default function PropPercentage() {
   const projection = current?.data?.projections.find(row => row.market === market);
   const validLine = line.trim() !== '' && Number.isFinite(Number(line)) && Number(line) >= 0;
   const anytime = market === 'player_anytime_td';
+  const combined = market === 'player_rush_rec_yds';
   const distribution = validLine && current?.data?.eligibleForGuidance && projection?.distribution
     ? distributionAtLine(projection.distribution, Number(line)) : null;
   const threshold = Number(line);
@@ -167,12 +174,21 @@ export default function PropPercentage() {
         ? stats.rushingTouchdowns !== undefined && stats.receivingTouchdowns !== undefined
           ? stats.rushingTouchdowns + stats.receivingTouchdowns
           : (stats.rushingTouchdowns ?? 0) + (stats.receivingTouchdowns ?? 0) > 0 ? 1 : undefined
+        : combined ? stats.rushingYards != null && stats.receivingYards != null ? stats.rushingYards + stats.receivingYards : undefined
         : market === 'player_receptions' ? stats.receptions : market === 'player_reception_yds' ? stats.receivingYards
           : market === 'player_rush_yds' ? stats.rushingYards : stats.passingYards;
       return value === undefined ? [] : [{ eventId: game.gameId, date: game.date, value }];
     })))) : [];
   const fallback = history.length ? history : cachedHistory;
-  const displayedConfidence = confidence ?? (fallback.length ? rate(fallback) * Math.min(1, fallback.length / 8) : 0);
+  const combinedEstimate = current?.combinedYards;
+  const combinedConfidence = combinedEstimate === undefined || !current?.data?.eligibleForGuidance ? undefined
+    : propConfidence(.5, [
+      [.5 + direction * (combinedEstimate - threshold) / Math.max(1, threshold, Math.abs(combinedEstimate)), .65],
+      [fallback.length >= 3 ? rate(fallback) : undefined, .25],
+      [fallback.length >= 5 ? rate(fallback.slice(0, 5)) : undefined, .10],
+    ]);
+  const simulationConfidence = confidence ?? combinedConfidence;
+  const displayedConfidence = simulationConfidence ?? (fallback.length ? rate(fallback) * Math.min(1, fallback.length / 8) : 0);
   return <section className="gai-prop-calculator" aria-label="NFL prop percentage calculator">
     <h2>Prop Percentage</h2>
     <p className="gai-note">Explore GameWire simulation confidence for NFL player props at your own threshold.</p>
@@ -182,19 +198,10 @@ export default function PropPercentage() {
           {suggestions.map(row => <button key={row.id} type="button" onClick={() => selectPlayer(row)}>{row.name} · {row.teamAbbr} · {row.position}</button>)}
         </div>}
       </div>
-      <label>Team<select value={team} onChange={event => { setTeam(event.target.value); setPlayer(''); }}>
-        <option value="">All NFL teams</option>{teams.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select></label>
-      <label>Player<select value={player} onChange={event => { const row = players.find(item => item.id === event.target.value); if (row) selectPlayer(row); else { setPlayer(''); setQuery(''); } }}>
-        <option value="">{matches.length ? 'Select a player' : directory ? 'No matching players' : 'Loading players'}</option>
-        {positionOrder.filter(position => matches.some(row => row.position === position)).map(position => <optgroup key={position} label={position}>
-          {matches.filter(row => row.position === position).map(row => <option key={row.id} value={row.id}>{row.name} · {row.teamAbbr}</option>)}
-        </optgroup>)}
-      </select></label>
       <label>Prop<select value={market} onChange={event => setMarket(event.target.value)}>
         {markets.filter(([key]) => {
           const position = players.find(row => row.id === player)?.position;
-          return key === 'player_anytime_td' || !position || (position === 'QB' ? ['player_pass_yds', 'player_rush_yds'].includes(key)
+          return key === 'player_anytime_td' || key === 'player_rush_rec_yds' || !position || (position === 'QB' ? ['player_pass_yds', 'player_rush_yds'].includes(key)
             : key !== 'player_pass_yds' && (position === 'RB' || key !== 'player_rush_yds'));
         }).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
@@ -210,15 +217,15 @@ export default function PropPercentage() {
       {current ? <>
         <span className="eyebrow">GameWire Simulation Confidence</span>
         <AnimatedChance chance={displayedConfidence} />
-        {confidence === undefined && <p>{fallback.length
+        {simulationConfidence === undefined && <p>{fallback.length
           ? `Verified history fallback · ${fallback.length} recorded appearances; small samples receive less weight.`
           : 'No supporting data.'} This is not the probability of hitting this prop.</p>}
         {current.error && <p>{current.error}</p>}
         <p>{current.data?.player.name ?? players.find(row => row.id === player)?.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${markets.find(([key]) => key === market)?.[1].toLowerCase()}`}</p>
       </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : 'Loading player projections…'}</p>}
-      {current?.data && (anytime ? current.touchdowns !== undefined : projection?.simulation && projection.estimate != null) && <dl className="gai-prop-sim-projection">
+      {current?.data && (anytime ? current.touchdowns !== undefined : combined ? combinedEstimate !== undefined : projection?.simulation && projection.estimate != null) && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
-        <dd>{anytime ? `${current.touchdowns} Anytime TDs` : `${projection?.estimate} ${projection?.label.toLowerCase()}`}</dd>
+        <dd>{anytime ? `${current.touchdowns} Anytime TDs` : combined ? `${combinedEstimate} rushing + receiving yards` : `${projection?.estimate} ${projection?.label.toLowerCase()}`}</dd>
       </dl>}
     </div>
   </section>;
