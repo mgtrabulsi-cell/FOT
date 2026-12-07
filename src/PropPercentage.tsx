@@ -143,9 +143,6 @@ export default function PropPercentage() {
   const chance = anytime ? current?.touchdownChance ?? null
     : distribution ? blend(side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push,
       value => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold) : null;
-  const rawChance = distribution && !anytime
-    ? side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push
-    : chance;
   const hits = (value: number) => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold;
   const rate = (rows: typeof history) => rows.filter(row => hits(row.value)).length / rows.length;
   const evidence = projection?.evidence;
@@ -162,7 +159,7 @@ export default function PropPercentage() {
     ]) : undefined;
   return <section className="gai-prop-calculator" aria-label="NFL prop percentage calculator">
     <h2>Prop Percentage</h2>
-    <p className="gai-note">Explore modeled NFL player prop chances at your own threshold.</p>
+    <p className="gai-note">Explore GameWire simulation confidence for NFL player props at your own threshold.</p>
     <form className="gai-prop-fields" onSubmit={event => { event.preventDefault(); void calculate(); }}>
       <div><label>Search players<input type="search" value={query} placeholder="e.g. CeeDee Lamb" aria-controls={suggest && suggestions.length ? 'gai-prop-suggestions' : undefined} onChange={event => { setQuery(event.target.value); setSuggest(true); setPlayer(''); }} /></label>
         {suggest && suggestions.length > 0 && <div id="gai-prop-suggestions" className="gai-ranking-matches" role="group" aria-label="Matching players">
@@ -194,27 +191,18 @@ export default function PropPercentage() {
     </form>
     {rosterError && <p role="status">{rosterError} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry roster</button></p>}
     <div className="gai-prop-result" aria-live="polite">
-      {chance !== null && current?.data ? <>
-        <span className="eyebrow">{confidence === undefined ? 'GAMEWIRE MODEL · HIT CHANCE' : 'GameWire Simulation Confidence'}</span>
-        <AnimatedChance chance={confidence ?? chance} />
-        {confidence !== undefined && <p>Relative strength of the simulation evidence, not the probability of hitting this prop.</p>}
+      {confidence !== undefined && current?.data ? <>
+        <span className="eyebrow">GameWire Simulation Confidence</span>
+        <AnimatedChance chance={confidence} />
+        <p>Relative strength of the simulation evidence, not the probability of hitting this prop.</p>
         <p>{current.data.player.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${projection?.label.toLowerCase()}`}</p>
-        {!anytime && distribution && side !== 'atLeast' && <p>Push: {percent(blend(distribution.push, value => value === threshold))}</p>}
-        {!anytime && weight > 0 && <p>GameWire matchup model (80%) + exact-line results from {history.length} recent appearances (20%).</p>}
-        <details><summary>Model hit chance and sources</summary>
-          <p>Modeled hit chance: {percent(chance)}</p>
-          {rawChance !== null && weight > 0 && !anytime && <p>Unblended model hit chance: {percent(rawChance)}</p>}
-          <small>{anytime ? 'Poisson estimate from expected rushing and receiving TDs, not a direct count of simulation outcomes'
-            : projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
-        </details>
-      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || (anytime ? 'No supported pregame touchdown estimate is available.' : 'No supported pregame distribution is available for this prop.')}</p>}
+      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || 'GameWire Simulation Confidence is unavailable for this prop.'}</p>}
       {current?.data && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
         <dd>{anytime ? current.touchdowns === undefined ? 'Unavailable for this player' : `${current.touchdowns} rushing + receiving TDs` : projection?.simulation && projection.estimate != null
           ? `${projection.estimate} ${projection.label.toLowerCase()}`
           : 'Unavailable for this prop'}</dd>
       </dl>}
-      {chance !== null && projection?.simulation && <p className="gai-note">The projection is a single estimate. The hit chance reflects the range of modeled outcomes around it.</p>}
     </div>
   </section>;
 }
