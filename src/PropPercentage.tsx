@@ -109,7 +109,8 @@ export default function PropPercentage() {
   const teams = [...new Map(players.map(row => [row.teamId, row.team])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
   const usage = new Map<string, number>();
-  for (const group of readStatHubGroups('NFL')) if (group.league === 'NFL') {
+  const groups = readStatHubGroups('NFL');
+  for (const group of groups) if (group.league === 'NFL') {
     for (const row of group.players) if (row.gamesWithUsage > 0) {
       usage.set(`${group.team.id}:${row.id}`, row.position === 'QB' ? row.passingAttempts : row.position === 'RB' ? row.carries + row.targets : row.targets);
     }
@@ -132,18 +133,20 @@ export default function PropPercentage() {
   const distribution = validLine && current?.data?.eligibleForGuidance && projection?.distribution
     ? distributionAtLine(projection.distribution, Number(line)) : null;
   const threshold = Number(line);
-  const cutoff = Date.parse(current?.data?.matchup?.start ?? '');
-  const history = [...new Map((projection?.evidence?.observations ?? [])
-    .filter(row => row.eventId && Number.isFinite(row.value) && Date.parse(row.date) < Math.min(cutoff, Date.now()))
+  const kickoff = Date.parse(current?.data?.matchup?.start ?? '');
+  const cutoff = Number.isFinite(kickoff) ? Math.min(kickoff, Date.now()) : Date.now();
+  const recentHistory = (rows: readonly { eventId: string; date: string; value: number }[]) => [...new Map([...rows]
+    .filter(row => row.eventId && Number.isFinite(row.value) && Date.parse(row.date) < cutoff)
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .map(row => [row.eventId, row])).values()].slice(0, 12);
+  const history = recentHistory(projection?.evidence?.observations ?? []);
   const weight = history.length >= 8 && projection?.simulation ? .2 : 0;
   const blend = (modeled: number, hit: (value: number) => boolean) => weight
     ? (1 - weight) * modeled + weight * history.filter(row => hit(row.value)).length / history.length : modeled;
   const chance = anytime ? current?.touchdownChance ?? null
     : distribution ? blend(side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push,
       value => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold) : null;
-  const hits = (value: number) => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold;
+  const hits = (value: number) => anytime ? value >= 1 : side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold;
   const rate = (rows: typeof history) => rows.filter(row => hits(row.value)).length / rows.length;
   const evidence = projection?.evidence;
   const direction = side === 'under' ? -1 : 1;
@@ -157,6 +160,19 @@ export default function PropPercentage() {
         ? .5 + direction * (evidence.usage.recent / evidence.usage.season - 1) : undefined, .08],
       [projection.defenseRank != null ? .5 + direction * (projection.defenseRank - 16.5) / 32 : undefined, .07],
     ]) : undefined;
+  const cachedHistory = confidence === undefined && current ? recentHistory(groups.flatMap(group => group.league !== 'NFL' ? [] :
+    group.players.filter(row => row.id === player).flatMap(row => row.recentGames.flatMap(game => {
+      const stats = game.stats;
+      const value = anytime
+        ? stats.rushingTouchdowns !== undefined && stats.receivingTouchdowns !== undefined
+          ? stats.rushingTouchdowns + stats.receivingTouchdowns
+          : (stats.rushingTouchdowns ?? 0) + (stats.receivingTouchdowns ?? 0) > 0 ? 1 : undefined
+        : market === 'player_receptions' ? stats.receptions : market === 'player_reception_yds' ? stats.receivingYards
+          : market === 'player_rush_yds' ? stats.rushingYards : stats.passingYards;
+      return value === undefined ? [] : [{ eventId: game.gameId, date: game.date, value }];
+    })))) : [];
+  const fallback = history.length ? history : cachedHistory;
+  const displayedConfidence = confidence ?? (fallback.length ? rate(fallback) * Math.min(1, fallback.length / 8) : 0);
   return <section className="gai-prop-calculator" aria-label="NFL prop percentage calculator">
     <h2>Prop Percentage</h2>
     <p className="gai-note">Explore GameWire simulation confidence for NFL player props at your own threshold.</p>
@@ -191,17 +207,18 @@ export default function PropPercentage() {
     </form>
     {rosterError && <p role="status">{rosterError} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry roster</button></p>}
     <div className="gai-prop-result" aria-live="polite">
-      {confidence !== undefined && current?.data ? <>
+      {current ? <>
         <span className="eyebrow">GameWire Simulation Confidence</span>
-        <AnimatedChance chance={confidence} />
-        <p>Relative strength of the simulation evidence, not the probability of hitting this prop.</p>
-        <p>{current.data.player.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${projection?.label.toLowerCase()}`}</p>
-      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || 'GameWire Simulation Confidence is unavailable for this prop.'}</p>}
-      {current?.data && <dl className="gai-prop-sim-projection">
+        <AnimatedChance chance={displayedConfidence} />
+        <p>{confidence !== undefined ? 'Based on simulation evidence.' : fallback.length
+          ? `Verified history fallback · ${fallback.length} recorded appearances; small samples receive less weight.`
+          : 'No supporting data.'} This is not the probability of hitting this prop.</p>
+        {current.error && <p>{current.error}</p>}
+        <p>{current.data?.player.name ?? players.find(row => row.id === player)?.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${markets.find(([key]) => key === market)?.[1].toLowerCase()}`}</p>
+      </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : 'Loading player projections…'}</p>}
+      {current?.data && (anytime ? current.touchdowns !== undefined : projection?.simulation && projection.estimate != null) && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
-        <dd>{anytime ? current.touchdowns === undefined ? 'Unavailable for this player' : `${current.touchdowns} rushing + receiving TDs` : projection?.simulation && projection.estimate != null
-          ? `${projection.estimate} ${projection.label.toLowerCase()}`
-          : 'Unavailable for this prop'}</dd>
+        <dd>{anytime ? `${current.touchdowns} rushing + receiving TDs` : `${projection?.estimate} ${projection?.label.toLowerCase()}`}</dd>
       </dl>}
     </div>
   </section>;
