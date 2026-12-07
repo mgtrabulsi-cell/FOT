@@ -114,6 +114,13 @@ export default function PropPercentage() {
         {side !== 'atLeast' && <p>Push: {percent(distribution.push)}</p>}
         <small>{projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
       </> : <p>{!player ? 'Choose a player to begin.' : !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || 'No supported pregame distribution is available for this prop.'}</p>}
+      {current?.data && <dl className="gai-prop-sim-projection">
+        <dt>GameWire simulation projection</dt>
+        <dd>{projection?.simulation && projection.estimate != null
+          ? `${projection.estimate} ${projection.label.toLowerCase()}`
+          : 'Unavailable for this prop'}</dd>
+      </dl>}
+      {chance !== null && projection?.simulation && <p className="gai-note">The projection is a single estimate. The hit chance reflects the range of modeled outcomes around it.</p>}
     </div>
   </section>;
 }
