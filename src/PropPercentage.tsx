@@ -170,6 +170,11 @@ export default function PropPercentage() {
       {chance !== null && current?.data ? <>
         <span className="eyebrow">GAMEWIRE MODEL · HIT CHANCE</span>
         <AnimatedChance chance={chance} />
+        {anytime && (current.touchdowns ?? 0) > 0 && <div className="gai-prop-td-support">
+          <span className="eyebrow">FAVORABLE · TD PROJECTION SCORE</span>
+          <AnimatedChance chance={Math.max(.51, chance)} />
+          <small>Published sim projects a TD. This score has a 51% floor and is not the hit chance.</small>
+        </div>}
         <p>{current.data.player.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${projection?.label.toLowerCase()}`}</p>
         {!anytime && distribution && side !== 'atLeast' && <p>Push: {percent(blend(distribution.push, value => value === threshold))}</p>}
         {!anytime && weight > 0 && <p>GameWire matchup model (80%) + exact-line results from {history.length} recent appearances (20%).</p>}
