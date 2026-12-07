@@ -218,7 +218,7 @@ export default function PropPercentage() {
       </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : 'Loading player projections…'}</p>}
       {current?.data && (anytime ? current.touchdowns !== undefined : projection?.simulation && projection.estimate != null) && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
-        <dd>{anytime ? `${current.touchdowns} rushing + receiving TDs` : `${projection?.estimate} ${projection?.label.toLowerCase()}`}</dd>
+        <dd>{anytime ? `${current.touchdowns} Anytime TDs` : `${projection?.estimate} ${projection?.label.toLowerCase()}`}</dd>
       </dl>}
     </div>
   </section>;
