@@ -98,6 +98,25 @@ export function nflChatAnswer(report: BotReport, question: string): LabAnswer {
   return { text, nfl: report };
 }
 export async function loadLabAnswer(entry: LabPlayer, question: string, format: BotFormat, signal: AbortSignal): Promise<LabAnswer> {
+  if (entry.sport === 'NFL' && /\b(?:chance|probability|percentage)\b/i.test(question) && !/\b(?:last|historical|recorded)\b/i.test(question)) {
+    const report = await loadBotReport(entry.player.id, format, signal);
+    const line = question.match(/\b(\d+(?:\.\d+)?)\s*(?:\+\s*)?(?:(?:receiving|rushing|passing)\s+)?(?:yards?|receptions?|catches?)\b/i);
+    const market = /\b(?:receptions?|catches?)\b/i.test(question) ? 'player_receptions'
+      : /\bpassing\b/i.test(question) ? 'player_pass_yds' : /\brushing\b/i.test(question) ? 'player_rush_yds'
+        : /\breceiving\b/i.test(question) || report.player.position === 'WR' || report.player.position === 'TE' ? 'player_reception_yds' : '';
+    const projection = report.projections.find(row => row.market === market);
+    const outcomes = projection?.distribution?.outcomes;
+    if (!line || !market) return { nfl: report, text: ['Specify a threshold and stat, such as “80 receiving yards chance to hit.” Touchdown probabilities are not available through this calculator yet.'] };
+    if (!projection || !report.eligibleForGuidance || !outcomes?.length || !outcomes.every(Number.isFinite))
+      return { nfl: report, text: ['No supported pregame distribution is available for that line. Recorded hit rates are not a substitute.'] };
+    const threshold = Number(line[1]);
+    const over = /\bover\b/i.test(question), under = /\bunder\b/i.test(question);
+    const hits = outcomes.filter(value => under ? value < threshold : over ? value > threshold : value >= threshold).length;
+    const push = (over || under) ? outcomes.filter(value => value === threshold).length : 0;
+    const percent = (count: number) => `${(100 * count / outcomes.length).toFixed(1)}%`;
+    return { nfl: report, text: [`${report.player.name}: ${percent(hits)} modeled chance of ${under ? 'under' : over ? 'over' : 'at least'} ${threshold} ${projection.label.toLowerCase()}${over || under ? ` · ${percent(push)} push` : ''}.`,
+      `${projection.simulation ? 'Game simulation-aligned player distribution' : 'Saved GameWire player model, not direct game-simulation draws'}. Experimental estimate, conditional on playing.`] };
+  }
   if (isHitQuestion(question)) {
     const hitRates = await playerHitReport(entry, question, signal);
     return { text: [`${hitRates.name}: ${hitRates.metric}, last ${hitRates.request.games} recorded appearances. Historical hit rates are not forecast probabilities.`], hitRates };

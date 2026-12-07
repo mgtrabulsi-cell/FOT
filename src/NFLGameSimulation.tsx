@@ -200,8 +200,10 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         <div className="nfl-simulation-scores">
           {[scenario.away, scenario.home].map((team, index) => <div key={team.id}>
             <b>{team.abbr}</b><span>{team.name}</span><strong>{(index === 0 ? projectedScore?.away : projectedScore?.home) ?? '—'}</strong>
+            <small className="nfl-simulation-win-share">{(team.winProbability * 100).toFixed(1)}% simulated win chance</small>
           </div>)}
         </div>
+        {scenario.tieProbability != null && scenario.tieProbability > 0 && <p>{(scenario.tieProbability * 100).toFixed(1)}% simulated tie chance</p>}
       </div>}
       {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' &&
         <div className="nfl-simulation-team-switch" role="group" aria-label="Projected box score team">

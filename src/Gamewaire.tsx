@@ -16,6 +16,7 @@ import type { PickOrder } from './services/gamewaireOrder';
 import GamewaireResultsDownload from './GamewaireResultsDownload';
 import GamewaireBestBetsDownload from './GamewaireBestBetsDownload';
 import GamewireBot from './GamewireBot';
+import PropPercentage from './PropPercentage';
 import GamewireRankings from './GamewireRankings';
 import { gamewaireMarketLabels as marketLabels, gamewairePickTitle as pickTitle } from './services/gamewairePresentation';
 const currentModel = (pick: Candidate) => pick.modelVersion.startsWith(isSoccer(pick.sport) ? soccerModelVersion : modelVersion);
@@ -247,7 +248,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
   const [orders, setOrders] = useState<PickOrder[]>([]);
   const [stretches, setStretches] = useState<StretchPick[]>([]);
   const [resultsView, setResultsView] = useState<'top' | 'leans' | 'automatic' | 'all'>('all');
-  const [section, setSection] = useState<'bot' | 'bets'>('bot');
+  const [section, setSection] = useState<'bot' | 'bets' | 'percentage'>('bot');
   const [memberWeek, setMemberWeek] = useState<number | null>(null);
   const [weekSchedule, setWeekSchedule] = useState<Awaited<ReturnType<typeof loadPublishedNFLWeek>> | null>(null);
   const [weekError, setWeekError] = useState(''), [weekLoading, setWeekLoading] = useState(false);
@@ -395,7 +396,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
         tabs[next].focus();
         tabs[next].click();
       }}>
-      {([['bot', 'GamewAIre Bot'], ['bets', 'GamewAIre Best Bets and Leans']] as const).map(([key, label]) =>
+      {([['bot', 'GamewAIre Bot'], ['bets', 'GamewAIre Best Bets and Leans'], ['percentage', 'Prop Percentage']] as const).map(([key, label]) =>
         <button key={key} type="button" id={`gai-${key}-tab`} role="tab" aria-selected={section === key}
           aria-controls={`gai-${key}-panel`} tabIndex={section === key ? 0 : -1}
           onClick={() => setSection(key)}>{label}</button>)}
@@ -404,6 +405,9 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
       hidden={section !== 'bot'} tabIndex={0}>
       <GamewireBot />
       <GamewireRankings />
+    </div>
+    <div id="gai-percentage-panel" className="gai-section-panel" role="tabpanel" aria-labelledby="gai-percentage-tab" hidden={section !== 'percentage'} tabIndex={0}>
+      {section === 'percentage' && <PropPercentage />}
     </div>
     <div id="gai-bets-panel" className="gai-section-panel" role="tabpanel" aria-labelledby="gai-bets-tab"
       hidden={section !== 'bets'} tabIndex={0}>

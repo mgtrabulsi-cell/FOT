@@ -384,6 +384,10 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 
 ### GamewAIre Player Lab
 
+Open **GamewAIre → Prop Percentage** to filter NFL players by team or name and calculate a modeled chance for a supported player prop at a custom threshold. The result distinguishes simulation-aligned from standalone player distributions and never substitutes historical hit rates for a missing forecast.
+
+NFL player probability prompts use supported pregame player distributions for receptions and passing, rushing, or receiving yards. Plain thresholds mean “at least”; explicit over/under excludes pushes. Simulation-aligned distributions are distinguished from standalone player models. The NFL simulation scoreboard shows saved win and tie shares.
+
 Two-player start/sit results show side-by-side projections and open both full reports automatically. The red GamewAIre Pick badge marks the simulator's head-to-head preference among the named players, not a weekly start designation.
 
 On mobile, the NFL simulation scoreboard shows one compact row per team, with the projected score beside the team name. Team selectors sit below the score with a small gap; routine forecast notes are collapsed and graphic downloads remain available.

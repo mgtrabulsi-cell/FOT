@@ -38,6 +38,12 @@
 .gwb-chat-comparison-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gwb-chat-comparison-pair > div { overflow-wrap: anywhere; }
 .gwb-start-pick { display: block; width: fit-content; margin-block: 5px; padding: 3px 6px; border-radius: 4px; background: #a61d35; color: #fff; font-weight: 700; }
+.gai-prop-calculator { padding: clamp(12px, 3vw, 24px); }
+.gai-prop-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.gai-prop-fields label { display: grid; gap: 5px; min-width: 0; }
+.gai-prop-fields :is(input, select) { width: 100%; min-width: 0; min-height: 44px; padding: 8px; background: #14243b; color: #fff; border: 1px solid #526b90; border-radius: 8px; font-size: 16px; }
+.gai-prop-result { margin-top: 16px; padding: 18px; text-align: center; border: 1px solid #526b90; border-radius: 12px; background: #14243b; color: #fff; }
+.gai-prop-result > strong { display: block; font-size: clamp(38px, 9vw, 76px); font-variant-numeric: tabular-nums; }
 .gwb-chat-panel .gwb-chat-options { margin: 0; }
 .gwb-chat-options > summary { width: fit-content; color: #a8bdd5; font-size: 13px; }
 .gwb-chat-composer textarea { min-width: 0; font-size: 16px; }
