@@ -384,7 +384,7 @@ Validation: `node --test scripts/nfl-simulation.test.mjs scripts/gamewire-bot.te
 
 ### GamewAIre Player Lab
 
-In Prop Percentage only, published anytime TD scorers with a supported hit estimate also show a favorable projection score with a 51% floor. This display score does not change the modeled hit chance or the simulation.
+Prop Percentage shows GameWire Simulation Confidence when supported by a saved simulation. This heuristic strength score has no minimum floor and is not a probability. Threshold props incorporate projection margin, exact-line history, recent consistency, workload trend and available defense rank; anytime TDs use matchup-sim expected touchdowns, published allocation and projected touches. Missing inputs do not receive invented values. The modeled hit chance remains available separately.
 
 The Prop Percentage result card shows the saved GameWire simulation projection alongside the modeled hit chance. A standalone player estimate is never labeled as a simulation projection.
 For simulation-aligned calculator lines with at least eight verified prior appearances, 20% of the estimate comes from exact-line results across up to twelve recent appearances. This can raise or lower the estimate; it is not a calibrated probability or a player-specific override.

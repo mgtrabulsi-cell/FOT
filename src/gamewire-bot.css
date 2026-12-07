@@ -45,8 +45,6 @@
 .gai-prop-result { margin-top: 16px; padding: 18px; text-align: center; border: 1px solid #526b90; border-radius: 12px; background: #14243b; color: #fff; }
 .gai-prop-result > strong { display: block; font-size: clamp(38px, 9vw, 76px); font-variant-numeric: tabular-nums; }
 .gai-prop-result .gai-prop-above { color: #86efac; }
-.gai-prop-td-support { margin-block: 12px; }
-.gai-prop-td-support strong { display: block; font-size: 30px; }
 .gai-prop-result > .gai-prop-below { color: #fda4af; }
 .gai-prop-sim-projection { margin: 16px 0 0; padding: 12px; border-top: 1px solid #526b90; }
 .gai-prop-sim-projection dd { margin: 4px 0 0; font-size: 20px; font-weight: 700; }

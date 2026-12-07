@@ -5,6 +5,7 @@ import { projectedSimulationScore, roundedSimulationBox, selectedSimulationScena
 import type { BotPlayer, BotReport } from './services/gamewireBot';
 import { readStatHubGroups } from './services/statHubLibrary';
 import { distributionAtLine } from '../supabase/functions/_shared/gamewireBotIntelligence';
+import { propConfidence } from './services/propConfidence';
 
 const markets = [
   ['player_reception_yds', 'Receiving yards'], ['player_receptions', 'Receptions'],
@@ -40,7 +41,7 @@ export default function PropPercentage() {
   const [market, setMarket] = useState<string>(markets[0][0]), [line, setLine] = useState('');
   const [side, setSide] = useState('atLeast'), [retry, setRetry] = useState(0);
   const [rosterError, setRosterError] = useState('');
-  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; touchdownChance?: number; error?: string }>();
+  const [report, setReport] = useState<{ id: string; data?: BotReport; touchdowns?: number; touchdownChance?: number; tdConfidence?: number; error?: string }>();
   const [submitted, setSubmitted] = useState<{ player: string; market: string; line: string; side: string }>();
   const [suggest, setSuggest] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -68,6 +69,7 @@ export default function PropPercentage() {
       const data = await loadBotReport(player, 'ppr', controller.signal);
       let touchdowns: number | undefined;
       let touchdownChance: number | undefined;
+      let tdConfidence: number | undefined;
       if (anytime && data.matchup) {
         const board = await fetchScoreboards(controller.signal, data.week);
         const game = board.games.find(row => row.league === 'NFL' && row.eventId === data.matchup?.eventId
@@ -85,11 +87,19 @@ export default function PropPercentage() {
             if (row) touchdowns = (row.rushingTouchdowns ?? 0) + (row.receivingTouchdowns ?? 0);
             const mean = (simulated.stats.rushingTouchdowns?.mean ?? 0) + (simulated.stats.receivingTouchdowns?.mean ?? 0);
             if (data.eligibleForGuidance && game.status === 'UPCOMING' && Date.parse(game.date) > Date.now()
-              && !simulated.estimate && Number.isFinite(mean) && mean >= 0) touchdownChance = -Math.expm1(-mean);
+              && !simulated.estimate && Number.isFinite(mean) && mean >= 0) {
+              touchdownChance = -Math.expm1(-mean);
+              const opportunities = (simulated.stats.rushingAttempts?.mean ?? 0) + (simulated.stats.receptions?.mean ?? 0);
+              tdConfidence = propConfidence(touchdownChance, [
+                [mean, .35],
+                [touchdowns === undefined ? undefined : Math.min(1, touchdowns), .20],
+                [Math.min(1, opportunities / 18) * Math.min(1, mean * 2), .15],
+              ]);
+            }
           }
         }
       }
-      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns, touchdownChance });
+      if (request.current === controller && !controller.signal.aborted) setReport({ id: player, data, touchdowns, touchdownChance, tdConfidence });
     } catch (error) {
       if (request.current === controller && (!controller.signal.aborted || timedOut))
         setReport({ id: player, error: timedOut ? 'Projection request timed out. Try Search again.' : error instanceof Error ? error.message : 'Player projections could not load.' });
@@ -133,6 +143,23 @@ export default function PropPercentage() {
   const chance = anytime ? current?.touchdownChance ?? null
     : distribution ? blend(side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push,
       value => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold) : null;
+  const rawChance = distribution && !anytime
+    ? side === 'under' ? distribution.under : side === 'over' ? distribution.over : distribution.over + distribution.push
+    : chance;
+  const hits = (value: number) => side === 'under' ? value < threshold : side === 'over' ? value > threshold : value >= threshold;
+  const rate = (rows: typeof history) => rows.filter(row => hits(row.value)).length / rows.length;
+  const evidence = projection?.evidence;
+  const direction = side === 'under' ? -1 : 1;
+  const margin = projection?.estimate != null ? direction * (projection.estimate - threshold) / Math.max(1, threshold, projection.estimate) : undefined;
+  const confidence = anytime ? current?.tdConfidence : chance !== null && projection?.simulation
+    ? propConfidence(chance, [
+      [margin === undefined ? undefined : .5 + margin, .20],
+      [history.length >= 8 ? rate(history) : undefined, .15],
+      [history.length >= 8 ? rate(history.slice(0, 5)) : undefined, .10],
+      [evidence?.usage?.season && evidence.usage.recentGames >= 3
+        ? .5 + direction * (evidence.usage.recent / evidence.usage.season - 1) : undefined, .08],
+      [projection.defenseRank != null ? .5 + direction * (projection.defenseRank - 16.5) / 32 : undefined, .07],
+    ]) : undefined;
   return <section className="gai-prop-calculator" aria-label="NFL prop percentage calculator">
     <h2>Prop Percentage</h2>
     <p className="gai-note">Explore modeled NFL player prop chances at your own threshold.</p>
@@ -168,18 +195,18 @@ export default function PropPercentage() {
     {rosterError && <p role="status">{rosterError} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry roster</button></p>}
     <div className="gai-prop-result" aria-live="polite">
       {chance !== null && current?.data ? <>
-        <span className="eyebrow">GAMEWIRE MODEL · HIT CHANCE</span>
-        <AnimatedChance chance={chance} />
-        {anytime && (current.touchdowns ?? 0) > 0 && <div className="gai-prop-td-support">
-          <span className="eyebrow">FAVORABLE · TD PROJECTION SCORE</span>
-          <AnimatedChance chance={Math.max(.51, chance)} />
-          <small>Published sim projects a TD. This score has a 51% floor and is not the hit chance.</small>
-        </div>}
+        <span className="eyebrow">{confidence === undefined ? 'GAMEWIRE MODEL · HIT CHANCE' : 'GameWire Simulation Confidence'}</span>
+        <AnimatedChance chance={confidence ?? chance} />
+        {confidence !== undefined && <p>Relative strength of the simulation evidence, not the probability of hitting this prop.</p>}
         <p>{current.data.player.name} · {anytime ? 'At least 1 rushing or receiving TD' : `${side === 'atLeast' ? 'At least' : side === 'over' ? 'Over' : 'Under'} ${Number(line)} ${projection?.label.toLowerCase()}`}</p>
         {!anytime && distribution && side !== 'atLeast' && <p>Push: {percent(blend(distribution.push, value => value === threshold))}</p>}
         {!anytime && weight > 0 && <p>GameWire matchup model (80%) + exact-line results from {history.length} recent appearances (20%).</p>}
-        <small>{anytime ? 'Poisson estimate from the GameWire matchup simulation’s expected rushing and receiving TDs, not a direct count of simulation outcomes'
-          : projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
+        <details><summary>Model hit chance and sources</summary>
+          <p>Modeled hit chance: {percent(chance)}</p>
+          {rawChance !== null && weight > 0 && !anytime && <p>Unblended model hit chance: {percent(rawChance)}</p>}
+          <small>{anytime ? 'Poisson estimate from expected rushing and receiving TDs, not a direct count of simulation outcomes'
+            : projection?.simulation ? 'Game simulation-aligned player distribution' : 'GameWire player model, not direct game-simulation draws'}. Experimental; conditional on playing.</small>
+        </details>
       </> : <p>{!player ? 'Choose a player to begin.' : !anytime && !validLine ? 'Enter a nonnegative threshold.' : !searched ? 'Press Search to calculate.' : !current ? 'Loading player projections…' : current.error || (anytime ? 'No supported pregame touchdown estimate is available.' : 'No supported pregame distribution is available for this prop.')}</p>}
       {current?.data && <dl className="gai-prop-sim-projection">
         <dt>GameWire simulation projection</dt>
