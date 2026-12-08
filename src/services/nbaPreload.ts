@@ -5,7 +5,7 @@ import type { NBASummary } from './nbaData.ts';
 import { gameSnapshotKey, readRenderSnapshot, saveRenderSnapshot } from './renderSnapshots.ts';
 
 const warmedTeams = new Map<string, number>();
-export async function preloadNBAPregame(games: Game[], signal: AbortSignal): Promise<string[]> {
+export async function preloadNBAPregame(games: Game[], signal: AbortSignal, mode: 'all' | 'rosters' = 'all'): Promise<string[]> {
   const failed: string[] = [];
   const unique = [...new Map(games.flatMap((game) => [game.away, game.home].map((team) =>
     [`${team.id}:${game.seasonYear}`, { team, season: game.seasonYear }] as const))).values()];
@@ -13,14 +13,14 @@ export async function preloadNBAPregame(games: Game[], signal: AbortSignal): Pro
     signal.throwIfAborted();
     await Promise.all(unique.slice(start, start + 2).map(async ({ team, season }) => {
       const key = `${team.id}:${season}`;
-      if (Date.now() - (warmedTeams.get(key) ?? 0) < 300_000
+      if (mode === 'all' && Date.now() - (warmedTeams.get(key) ?? 0) < 300_000
         && readRenderSnapshot('nbaRoster', `roster:${key}`) && readRenderSnapshot('nbaTeamSeason', `season:${key}`)) return;
       try {
         await Promise.all([
           fetchNBARoster(team.id, season, signal),
-          fetchNBATeamSeason(team.id, season, signal),
+          mode === 'all' ? fetchNBATeamSeason(team.id, season, signal) : undefined,
         ]);
-        warmedTeams.set(key, Date.now());
+        if (mode === 'all') warmedTeams.set(key, Date.now());
       } catch (error) {
         if (signal.aborted) throw error;
         console.error(`Could not preload NBA team ${key}`, error);
@@ -103,7 +103,7 @@ export async function preloadNBABoxes(games: Game[], signal: AbortSignal, mode: 
 
 export async function preloadNBADates(date: string, signal: AbortSignal): Promise<string[]> {
   const failed: string[] = [];
-  for (const next of nbaNearbyDates(date)) {
+  for (const next of nbaNearbyDates(date).slice(2)) {
     signal.throwIfAborted();
     try {
       await fetchNBAScoreboard(next, signal);
@@ -112,6 +112,7 @@ export async function preloadNBADates(date: string, signal: AbortSignal): Promis
       console.error(`Could not preload NBA schedule ${next}`, error);
       failed.push(next);
     }
+
   }
   return failed;
 }

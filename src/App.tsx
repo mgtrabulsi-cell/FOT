@@ -610,6 +610,17 @@ function App() {
     return () => { active = false; controller.abort(); window.clearInterval(timer); };
   }, [selectedNBADate, nbaDateOverride, nbaRetry]);
   useEffect(() => {
+    if (!warmNBA || !online) return;
+    const controller = new AbortController();
+    const tomorrow = shiftNBACalendarDate(selectedNBADate, 1);
+    void fetchNBAScoreboard(tomorrow, controller.signal).then(games =>
+      preloadNBAPregame(games.filter(game => game.status === 'UPCOMING'), controller.signal, 'rosters')
+    ).catch((error: unknown) => {
+      if (!controller.signal.aborted) console.error('Could not preload tomorrow’s NBA schedule and rosters', error);
+    });
+    return () => controller.abort();
+  }, [warmNBA, online, selectedNBADate, nbaRetry]);
+  useEffect(() => {
     if (!warmNBA || nbaWarmReadyKey !== nbaWarmKey) return;
     const controller = new AbortController();
     const games = readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`)?.games ?? [];

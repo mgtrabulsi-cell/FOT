@@ -1,5 +1,7 @@
 # GameWire
 
+NBA browsing preloads the next day's schedule without waiting for the current day's box scores. It then warms the upcoming teams' pregame player rosters, two teams at a time. Live and final box scores still use recorded game data.
+
 Account requests now have a 15-second transport/body deadline, and sign-in, signup and password operations have a 20-second UI deadline. Failed operations release “Please wait” and offer “Reload sign-in connection,” preserving saved credentials and favorites. Monitoring submits synthetic credentials only inside an isolated browser whose auth requests are intercepted, verifying blocked sign-in releases its button and offers recovery without contacting the account service with those credentials.
 
 Startup deadlines: a stalled HTML startup retries once with a fresh URL after 15 seconds; a pending saved-account restoration leaves the splash screen after 18 seconds and exposes sign-in/guest recovery without deleting credentials or favorites. Late successful session restoration is still accepted. Availability monitoring tests both fresh guest sessions and a deliberately blocked expired-session refresh in an isolated browser context.
