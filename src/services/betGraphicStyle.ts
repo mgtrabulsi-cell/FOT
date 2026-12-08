@@ -22,7 +22,18 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
     canvas.width = 768; canvas.height = 960;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Your browser could not render the betting template.');
+    const pageRows = rows.slice(offset, offset + 4);
+    const originalCenters = [265, 406, 548, 690];
+    const centers = pageRows.length === 4 ? originalCenters : pageRows.map((_, index) =>
+      Math.round(200 + 560 * (index + 0.5) / pageRows.length));
     ctx.drawImage(image, 0, 0);
+    if (pageRows.length < 4) {
+      // Reuse the unframed stadium strip between rows, then place only the occupied panels.
+      ctx.drawImage(image, 0, 611, 768, 16, 0, 200, 768, 560);
+      centers.forEach((center, index) => {
+        ctx.drawImage(image, 0, originalCenters[index] - 60, 768, 120, 0, center - 60, 768, 120);
+      });
+    }
     const text = (value: string, x: number, y: number, size: number, width: number, color = '#f2f6fc') => {
       ctx.font = `italic 700 ${size}px "DM Sans"`;
       ctx.fillStyle = color;
@@ -35,9 +46,9 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
     ctx.textAlign = 'center';
     text(title.toUpperCase(), 602, 70, 38, 210);
     text([subtitle || [...new Set(rows.map(row => row.label))].join(' / '), rows.length > 4 ? `${offset / 4 + 1} / ${Math.ceil(rows.length / 4)}` : ''].filter(Boolean).join(' · '), 384, 166, 29, 600);
-    rows.slice(offset, offset + 4).forEach((row, index) => {
-      const y = [265, 406, 548, 690][index];
-      text(row.label.toUpperCase(), 204, y, 29, 108);
+    pageRows.forEach((row, index) => {
+      const y = centers[index];
+      text(row.label.toUpperCase(), 204, y, 34, 108);
       ctx.textAlign = 'left';
       let x = 294;
       if (row.photo) {
@@ -47,7 +58,9 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
       }
       const lines = [row.name, row.selection, [row.detail, row.odds].filter(Boolean).join(' · '),
         [row.note, row.result && row.result !== 'pending' ? row.result.toUpperCase() : ''].filter(Boolean).join(' · ')].filter((line): line is string => !!line);
-      lines.forEach((line, i) => text(line, x, y + (i - (lines.length - 1) / 2) * 21, i === 0 ? 26 : 19, 626 - x));
+      const spacing = lines.length > 2 ? 24 : 30;
+      lines.forEach((line, i) => text(line, x, y + (i - (lines.length - 1) / 2) * spacing,
+        i === 0 ? 32 : line === row.selection ? 26 : 20, 626 - x));
       ctx.textAlign = 'center';
     });
     text(summary, 384, 833, 36, 610, '#39bcff');

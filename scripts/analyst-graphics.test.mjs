@@ -111,10 +111,13 @@ test('One to eight straight exports use identical 150px rows and count-sized can
     for (let i = 0; i < count; i++) {
       const selection = r.texts.find(row => row.text.startsWith(`Straight ${i}`));
       assert.equal(selection.x, 294);
-      assert.equal(selection.y, [265, 406, 548, 690][i % 4] - 10.5);
+      const slots = Math.min(4, count - 4 * Math.floor(i / 4));
+      const center = slots === 4 ? [265, 406, 548, 690][i % 4] : Math.round(200 + 560 * (i % 4 + .5) / slots);
+      assert.equal(selection.y, center - 15);
+      assert.match(selection.font, /32px/);
       const odds = r.texts.filter(row => row.text === '-110')[i];
       assert.equal(odds.x, 294);
-      assert.equal(odds.y, selection.y + 21);
+      assert.equal(odds.y, selection.y + 30);
     }
   }
 });
@@ -131,12 +134,12 @@ test('Best Bet exports never load player photos or team logos, including legacy 
   ] };
   await r.renderBestBetGraphic(draft);
   assert.equal(r.crops.length, 0);
-  assert.equal(r.images.length, 1, 'Only the supplied template is drawn');
+  assert.ok(r.images.every(([image]) => image === r.images[0][0]), 'Only the supplied template is drawn');
   assert.ok(r.texts.some(row => row.text === 'Player'));
   await renderer({ imageError: true }).renderBestBetGraphic(draft);
   const textOnly = renderer({ imageError: true });
   await textOnly.renderBestBetGraphic({ ...draft, images: false });
-  assert.equal(textOnly.crops.length, 0); assert.equal(textOnly.images.length, 1);
+  assert.equal(textOnly.crops.length, 0);
 });
 test('Best Bet matches the brand-style font with lighter medium-bold names and selections', async () => {
   const r = renderer();
@@ -175,7 +178,7 @@ test('League captions and row sport labels are centered; default caption contain
   for (let index = 0; index < 2; index++) {
     const label = r.texts.find(row => row.text === draft.entries[index].sport);
     assert.equal(label.x, 204);
-    assert.equal(label.y, [265, 406][index]);
+    assert.equal(label.y, [340, 620][index]);
   }
   assert.ok(!r.texts.some(row => /demonstration picks/i.test(row.text)));
 });

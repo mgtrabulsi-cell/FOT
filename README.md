@@ -1,6 +1,6 @@
 # GameWire
 
-Parlay and Best Bet builders export the supplied 768 × 960 PNG template at its native size, with up to four entries per page. Five to eight entries produce two PNGs; Angle publishing counts each page toward the four-attachment limit.
+Parlay and Best Bet builders export the supplied 768 × 960 PNG template at its native size, with up to four entries per page. Partial pages evenly space only the filled boxes. Pick rows use larger primary text with width limits to keep long labels inside the panel. Five to eight entries produce two PNGs; Angle publishing counts each page toward the four-attachment limit.
 
 Betting exports use the GameWire blue stadium, cyan panel outlines, and italic DM Sans display type. Parlay and Best Bet rows are centered and span 600 of 1080 design pixels, matching the reference's approximately 56% width. Published pick, Instagram pick, and betting results exports retain their data layouts. Simulation and fantasy exports are unchanged.
 
