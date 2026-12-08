@@ -30,7 +30,7 @@ function fixture() {
     disablePushNotifications: async () => { calls.push('disable'); },
     updatePushPreference: async (_user, scores) => { calls.push(['preference', scores]); },
     sendTestPushNotification: async () => {},
-    window: { addEventListener: (event, callback) => listeners.set(event, callback), removeEventListener() {} },
+    window: { setTimeout, clearTimeout, addEventListener: (event, callback) => listeners.set(event, callback), removeEventListener() {} },
     document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     useState(initial) {
       const index = cursor++;
