@@ -1,4 +1,4 @@
-import { betGraphicHeight, renderBetGraphic } from './betGraphicStyle';
+import { renderBetTemplate } from './betGraphicStyle';
 import { isParlaySubject } from './parlayGraphic';
 import type { ParlaySubject } from './parlayGraphic';
 export type BestBetSubject = { type: 'player' | 'team'; subject: ParlaySubject };
@@ -28,14 +28,14 @@ export function bestBetGraphicError(value: BestBetGraphic): string | null {
 }
 export function bestBetGraphicHeight(count: number) {
   if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Choose one to eight straight bets.');
-  return betGraphicHeight(count);
+  return 960;
 }
-export async function renderBestBetGraphic(value: BestBetGraphic): Promise<Blob> {
+export async function renderBestBetGraphic(value: BestBetGraphic): Promise<Blob[]> {
   const error = bestBetGraphicError(value);
   if (error) throw new Error(error);
   const settled = value.entries.filter(row => row.result !== 'pending'), wins = settled.filter(row => row.result === 'hit').length;
-  return renderBetGraphic({
-    title: value.title, subtitle: value.subtitle.trim(), scale: 2, typography: 'brand',
+  return renderBetTemplate({
+    title: value.title, subtitle: value.subtitle.trim(),
     rows: value.entries.map(row => ({ label: row.sport, name: row.participant?.subject.name ?? '',
       selection: row.selection.trim(), odds: row.odds, result: row.result })),
     summary: settled.length ? `${wins} / ${settled.length} STRAIGHTS HIT` : `${value.entries.length} BEST BET${value.entries.length === 1 ? '' : 'S'}`,

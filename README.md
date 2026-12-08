@@ -1,5 +1,7 @@
 # GameWire
 
+Parlay and Best Bet builders export the supplied 768 × 960 PNG template at its native size, with up to four entries per page. Five to eight entries produce two PNGs; Angle publishing counts each page toward the four-attachment limit.
+
 Betting exports use the GameWire blue stadium, cyan panel outlines, and italic DM Sans display type. Parlay and Best Bet rows are centered and span 600 of 1080 design pixels, matching the reference's approximately 56% width. Published pick, Instagram pick, and betting results exports retain their data layouts. Simulation and fantasy exports are unchanged.
 
 NBA browsing preloads the next day's schedule without waiting for the current day's box scores. It then warms the upcoming teams' pregame player rosters, two teams at a time. Live and final box scores still use recorded game data.

@@ -81,7 +81,7 @@ test('Manual selections render with sport labels and exact selection text', asyn
     { ...newManualParlayLeg(), sport: 'UFC', subject: { ...manual.subject, name: 'Test Fighter' }, market: 'Win by submission' },
   ] };
   await r.render(g);
-  for (const text of ['COLLEGE', 'FOOTBALL', 'UFC', 'Ohio State', 'Spread -6.5', 'Win by submission']) assert.ok(r.texts.includes(text), text);
+  for (const text of ['COLLEGE FOOTBALL', 'UFC', 'Ohio State', 'Spread -6.5', 'Win by submission']) assert.ok(r.texts.includes(text), text);
 });
 test('Angle serialization retains the editable template and generated attachment pointer', () => {
   const g = { ...graphic(), image_path: 'author/parlay.png' };
@@ -118,11 +118,8 @@ test('Parlay matches Best Bet with lighter slanted text and bright metallic whit
   await r.render({ ...graphic(), images: false });
   assert.ok(r.typography.length > 10);
   for (const row of r.typography) {
-    const heading = ['GAME', 'WIRE', 'PARLAY'].includes(row.text);
-    assert.match(row.font, heading ? /^italic 700 .*"DM Sans"/ : /^italic 600 .*"DM Sans"/, row.text);
-    const colors = row.ink.stops.map(([, color]) => color);
-    assert.ok(colors.includes(row.text === 'WIRE' ? '#9e0c18' : '#ffffff'), row.text);
-    if (row.text !== 'WIRE') assert.ok(colors.includes('#c5d0df'), row.text);
+    assert.match(row.font, /^italic 700 .*"DM Sans"/, row.text);
+    if (row.text === 'WIRE') assert.equal(row.ink, '#ff304d');
   }
 });
 test('Portrait framing trims transparent padding and fills the circle with a square head-and-shoulders crop', () => {
@@ -145,9 +142,10 @@ test('Name-only renderer works offline, expands for eight legs and prints every 
   for (const count of [2, 3, 8]) {
     const r = renderer(), g = { ...graphic(), images: false };
     g.legs = Array.from({ length: count }, (_, i) => leg({ subject: { ...subject, id: String(i), name: `Player ${i}` } }));
-    await r.render(g);
-    assert.equal(r.canvas.width, 1080);
-    assert.equal(r.canvas.height, 440 + count * 150);
+    const pages = await r.render(g);
+    assert.equal(pages.length, Math.ceil(count / 4));
+    assert.equal(r.canvas.width, 768);
+    assert.equal(r.canvas.height, 960);
     for (let i = 0; i < count; i++) assert.ok(r.texts.includes(`Player ${i}`));
     assert.ok(r.texts.includes('20+ Points'));
     assert.ok(!r.texts.some((t) => /^\+\d+$/.test(t)));

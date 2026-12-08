@@ -10,7 +10,7 @@ export type ParlayLeg = {
 };
 export type ParlayGraphic = {
   version: 1; pickId: string; title: 'PARLAY' | 'SAME GAME PARLAY' | 'CROSS GAME PARLAY';
-  subtitle: string; odds: string; images: boolean; legs: ParlayLeg[]; image_path?: string;
+  subtitle: string; odds: string; images: boolean; legs: ParlayLeg[]; image_path?: string; second_image_path?: string;
 };
 export const parlayMarkets: Record<ParlaySport, string[]> = {
   NBA: ['Points', 'Rebounds', 'Assists', 'Made threes', 'Points + rebounds + assists', 'Points + rebounds', 'Points + assists', 'Rebounds + assists', 'Steals', 'Blocks', 'Steals + blocks', 'Turnovers', 'Double-double', 'Triple-double'],
@@ -40,6 +40,7 @@ export function readParlayGraphic(value: unknown): ParlayGraphic {
     || !['PARLAY', 'SAME GAME PARLAY', 'CROSS GAME PARLAY'].includes(String(value.title))
     || !bounded(value.subtitle, 100) || !bounded(value.odds, 12) || typeof value.images !== 'boolean'
     || (value.image_path !== undefined && !bounded(value.image_path, 500))
+    || (value.second_image_path !== undefined && !bounded(value.second_image_path, 500))
     || !Array.isArray(value.legs) || value.legs.length > 8) throw new Error('The saved parlay graphic is invalid. It was not overwritten.');
   const ids = new Set<string>();
   for (const leg of value.legs) {

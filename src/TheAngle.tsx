@@ -154,7 +154,7 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
         resetPhotos();
         setForm(draft.form);
         setDirty(true);
-        setPhotos(draft.photos.filter((photo) => !photo.path || photo.path !== draft.form.parlay_graphic?.image_path).map((photo) => {
+        setPhotos(draft.photos.filter((photo) => !photo.path || (photo.path !== draft.form.parlay_graphic?.image_path && photo.path !== draft.form.parlay_graphic?.second_image_path)).map((photo) => {
           const preview = photo.file ? URL.createObjectURL(photo.file) : postPhotoUrl(photo.path ?? '');
           if (photo.file) previews.current.add(preview);
           return { ...photo, preview };
@@ -297,7 +297,7 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
       return;
     }
     resetPhotos();
-    setPhotos((next?.image_paths ?? []).filter((path) => path !== next?.parlay_graphic?.image_path).map((path) => ({ path, preview: postPhotoUrl(path) })));
+    setPhotos((next?.image_paths ?? []).filter((path) => path !== next?.parlay_graphic?.image_path && path !== next?.parlay_graphic?.second_image_path).map((path) => ({ path, preview: postPhotoUrl(path) })));
     setForm(next ? { ...next, picks: anglePicks(next) } : null); setDirty(false); setActionError(''); setNotice('');
     if (next) window.setTimeout(() => editor.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
   }
@@ -333,7 +333,7 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
     if (form.parlay_graphic) {
       const error = parlayGraphicError(form.parlay_graphic);
       if (error) { setActionError(error); return; }
-      if (photos.length >= 4) { setActionError('The parlay graphic needs one attachment slot. Keep at most three other photos or videos.'); return; }
+      if (photos.length + Math.ceil(form.parlay_graphic.legs.length / 4) > 4) { setActionError('The parlay graphic needs one attachment slot per page. Remove extra photos or videos before saving.'); return; }
     }
     if (status === 'draft' && form.status === 'published' && !window.confirm('Move this published angle back to private drafts?')) return;
     setBusy(true); setActionError(''); setNotice('');
@@ -344,16 +344,19 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
       const paths: string[] = [];
       let prepared = form;
       if (form.parlay_graphic) {
-        const blob = await renderParlayGraphic(form.parlay_graphic);
+        const pages = await renderParlayGraphic(form.parlay_graphic);
+        const graphicPaths: string[] = [];
+        for (const blob of pages) {
         const file = new File([blob], 'GameWire-Parlay.png', { type: 'image/png' });
         const validation = angleMediaError(file);
         if (validation) throw new Error(validation);
         const path = `${user.id}/${crypto.randomUUID()}.png`;
         const upload = await supabase.storage.from('livewire-photos').upload(path, file, { contentType: file.type, upsert: false });
         if (upload.error) throw upload.error;
-        uploaded.push(path); paths.push(path);
+        uploaded.push(path); paths.push(path); graphicPaths.push(path);
+        }
         prepared = { ...form, picks: withParlayPick(form.picks ?? [], form.parlay_graphic),
-          parlay_graphic: { ...form.parlay_graphic, image_path: path } };
+          parlay_graphic: { ...form.parlay_graphic, image_path: graphicPaths[0], second_image_path: graphicPaths[1] } };
       }
       for (const photo of photos) {
         if (photo.path) { paths.push(photo.path); continue; }
@@ -382,7 +385,7 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
         setLinkedReady(storyId); setLinkedError('');
       }
       resetPhotos();
-      if (status === 'draft') setPhotos((saved.image_paths ?? []).filter((path) => path !== saved.parlay_graphic?.image_path).map((path) => ({ path, preview: postPhotoUrl(path) })));
+      if (status === 'draft') setPhotos((saved.image_paths ?? []).filter((path) => path !== saved.parlay_graphic?.image_path && path !== saved.parlay_graphic?.second_image_path).map((path) => ({ path, preview: postPhotoUrl(path) })));
       setForm(status === 'published' ? null : saved);
       setDirty(false); setDraftError(''); setRefresh((value) => value + 1);
       setNotice(status === 'published' ? `${news ? 'Fantasy News' : 'Angle'} published for this NFL week.` : 'Draft saved privately for admin review. You can keep editing.');
@@ -601,9 +604,9 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
         <AngleReviewPicker picks={form.review_picks ?? []} storyId={form.id} onChange={(picks) => change('review_picks', picks)} />
         {form.parlay_graphic && <p>One tracked parlay is managed by the graphic builder above. Its generated image uses one of your four attachment slots and is included when posting to X.</p>}
         <label htmlFor={`angle-${section}-photos`}>Photos and videos (optional, up to {form.parlay_graphic ? 'three plus the parlay graphic' : 'four total'})</label>
-        <input id={`angle-${section}-photos`} type="file" accept={angleMediaAccept} multiple disabled={photos.length >= (form.parlay_graphic ? 3 : 4)} onChange={(event) => {
+        <input id={`angle-${section}-photos`} type="file" accept={angleMediaAccept} multiple disabled={photos.length + Math.ceil((form.parlay_graphic?.legs.length ?? 0) / 4) >= 4} onChange={(event) => {
           const files = Array.from(event.target.files ?? []); event.target.value = '';
-          if (photos.length + files.length + (form.parlay_graphic ? 1 : 0) > 4) { setActionError('Attach at most four photos or videos total, including the parlay graphic.'); return; }
+          if (photos.length + files.length + Math.ceil((form.parlay_graphic?.legs.length ?? 0) / 4) > 4) { setActionError('Attach at most four photos or videos total, including each parlay graphic page.'); return; }
           const validation = files.map(angleMediaError).find(Boolean);
           if (validation) { setActionError(validation); return; }
           setActionError(''); setDirty(true); change('reviewed', false);

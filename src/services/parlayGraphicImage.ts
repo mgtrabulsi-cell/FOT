@@ -1,7 +1,7 @@
 import { parlayGraphicError, parlayLegLabel } from './parlayGraphic';
 import type { ParlayGraphic } from './parlayGraphic';
 import { publicSupabaseConfig } from './supabaseClient';
-import { renderBetGraphic } from './betGraphicStyle';
+import { renderBetTemplate } from './betGraphicStyle';
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 export function parlayPortraitCrop(pixels: Uint8ClampedArray, width: number, height: number) {
@@ -60,15 +60,15 @@ function image(url: string) {
   return request;
 }
 export { image as loadGraphicImage, portrait as drawGraphicPortrait };
-export async function renderParlayGraphic(graphic: ParlayGraphic): Promise<Blob> {
+export async function renderParlayGraphic(graphic: ParlayGraphic): Promise<Blob[]> {
   const error = parlayGraphicError(graphic);
   if (error) throw new Error(error);
   const rows = await Promise.all(graphic.legs.map(async (leg) => ({
     label: leg.sport, name: leg.subject.name, selection: parlayLegLabel(leg),
     photo: graphic.images && leg.subject.image ? await image(leg.subject.image) : null,
   })));
-  return renderBetGraphic({
-    title: graphic.title, subtitle: graphic.subtitle.trim(), rows, typography: 'brand',
+  return renderBetTemplate({
+    title: graphic.title, subtitle: graphic.subtitle.trim(), rows,
     summary: graphic.odds.trim() ? `COMBINED ODDS  ${Number(graphic.odds) > 0 ? '+' : ''}${Number(graphic.odds)}` : `${graphic.legs.length} LEGS / ONE PARLAY`,
     note: 'Manually entered selections / Verify the actual sportsbook price',
   });

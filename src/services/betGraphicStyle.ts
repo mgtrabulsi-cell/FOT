@@ -7,6 +7,59 @@ export type BetGraphicRow = {
 };
 export const betGraphicHeight = (count: number) => 440 + count * 150;
 
+export async function renderBetTemplate({ title, subtitle, rows, summary, note }: {
+  title: string; subtitle: string; rows: BetGraphicRow[]; summary: string; note: string;
+}): Promise<Blob[]> {
+  const [image] = await Promise.all([new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('The betting template could not load.'));
+    image.src = `${import.meta.env.BASE_URL}bet-builder-template.png`;
+  }), loadNameFont()]);
+  const pages: Blob[] = [];
+  for (let offset = 0; offset < rows.length; offset += 4) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 768; canvas.height = 960;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Your browser could not render the betting template.');
+    ctx.drawImage(image, 0, 0);
+    const text = (value: string, x: number, y: number, size: number, width: number, color = '#f2f6fc') => {
+      ctx.font = `italic 700 ${size}px "DM Sans"`;
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(value, x, y, width);
+    };
+    ctx.textAlign = 'left';
+    text('GAME', 224, 66, 42, 125);
+    text('WIRE', 350, 66, 42, 105, '#ff304d');
+    ctx.textAlign = 'center';
+    text(title.toUpperCase(), 602, 70, 38, 210);
+    text([subtitle || [...new Set(rows.map(row => row.label))].join(' / '), rows.length > 4 ? `${offset / 4 + 1} / ${Math.ceil(rows.length / 4)}` : ''].filter(Boolean).join(' · '), 384, 166, 29, 600);
+    rows.slice(offset, offset + 4).forEach((row, index) => {
+      const y = [265, 406, 548, 690][index];
+      text(row.label.toUpperCase(), 204, y, 29, 108);
+      ctx.textAlign = 'left';
+      let x = 294;
+      if (row.photo) {
+        const scale = Math.min(52 / row.photo.naturalWidth, 70 / row.photo.naturalHeight);
+        ctx.drawImage(row.photo, x, y - 35, row.photo.naturalWidth * scale, row.photo.naturalHeight * scale);
+        x += 62;
+      }
+      const lines = [row.name, row.selection, [row.detail, row.odds].filter(Boolean).join(' · '),
+        [row.note, row.result && row.result !== 'pending' ? row.result.toUpperCase() : ''].filter(Boolean).join(' · ')].filter((line): line is string => !!line);
+      lines.forEach((line, i) => text(line, x, y + (i - (lines.length - 1) / 2) * 21, i === 0 ? 26 : 19, 626 - x));
+      ctx.textAlign = 'center';
+    });
+    text(summary, 384, 833, 36, 610, '#39bcff');
+    text(note, 384, 911, 15, 660);
+    text('GAMEWIRE.US  /  NO GUARANTEED OUTCOMES', 384, 936, 13, 660);
+    pages.push(await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
+      if (blob) resolve(blob); else reject(new Error('Your browser could not export the PNG.'));
+    }, 'image/png')));
+  }
+  return pages;
+}
+
 import { stadiumImage } from './betStadium';
 
 async function loadNameFont() {
@@ -117,7 +170,7 @@ export async function renderBetGraphic({ title, subtitle, rows, summary, note, s
   ctx.textAlign = 'left';
   rows.forEach((row, index) => {
     const y = 250 + index * 150;
-    const compact = typography === 'brand';
+    const compact = typography === 'brand' && footerLabel === 'EDITORIAL SELECTIONS';
     panel(compact ? 240 : 52, y, compact ? 600 : 976, 150, compact ? 32 : 16);
     const divider = compact ? 424 : 220;
     if (row.label) {

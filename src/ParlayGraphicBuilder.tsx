@@ -9,15 +9,15 @@ import './parlayGraphic.css';
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'The parlay builder could not complete this request. Retry.';
 export default function ParlayGraphicBuilder({ value, onChange, standalone = false }: { value: ParlayGraphic | null; onChange: (value: ParlayGraphic | null) => void; standalone?: boolean }) {
   const sportListId = useId();
-  const [preview, setPreview] = useState(''), [rendering, setRendering] = useState(false);
+  const [preview, setPreview] = useState<string[]>([]), [rendering, setRendering] = useState(false);
   const [previewError, setPreviewError] = useState('');
-  const imageUrl = useRef('');
+  const imageUrl = useRef<string[]>([]);
   const latest = useRef(value);
   latest.current = value;
-  useEffect(() => () => { if (imageUrl.current) URL.revokeObjectURL(imageUrl.current); }, []);
+  useEffect(() => () => { imageUrl.current.forEach(value => URL.revokeObjectURL(value)); }, []);
   useEffect(() => {
-    setPreview(''); setPreviewError('');
-    if (imageUrl.current) { URL.revokeObjectURL(imageUrl.current); imageUrl.current = ''; }
+    setPreview([]); setPreviewError('');
+    imageUrl.current.forEach(value => URL.revokeObjectURL(value)); imageUrl.current = [];
   }, [value]);
   if (!value) return <div className="parlay-add-on"><button type="button" onClick={() => onChange(newParlayGraphic())}>Add parlay graphic</button>
     <p>Build a branded parlay from one player / team picker, or type a name for any other sport.</p></div>;
@@ -28,8 +28,8 @@ export default function ParlayGraphicBuilder({ value, onChange, standalone = fal
     try {
       const blob = await renderParlayGraphic(value);
       if (latest.current !== value) return;
-      if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
-      imageUrl.current = URL.createObjectURL(blob); setPreview(imageUrl.current);
+      imageUrl.current.forEach(value => URL.revokeObjectURL(value));
+      imageUrl.current = blob.map(value => URL.createObjectURL(value)); setPreview(imageUrl.current);
     } catch (cause) { setPreviewError(message(cause)); }
     finally { setRendering(false); }
   };
@@ -95,7 +95,7 @@ export default function ParlayGraphicBuilder({ value, onChange, standalone = fal
     <div className="parlay-leg-actions"><button type="button" disabled={rendering || !!parlayGraphicError(value)} onClick={() => void buildPreview()}>{rendering ? 'Rendering...' : 'Preview parlay graphic'}</button>
       <button type="button" disabled={rendering} onClick={() => { if (window.confirm('Remove this parlay add-on from the draft? Other picks and attachments stay.')) onChange(null); }}>Remove parlay add-on</button></div>
     {previewError && <p role="alert" className="feed-warning">{previewError}</p>}
-    {preview && <div className="parlay-preview"><img src={preview} alt={`Parlay graphic preview: ${value.legs.map((leg) => `${leg.subject.name} ${parlayLegLabel(leg)}`).join('; ')}`} /><a href={preview} download="GameWire-Parlay.png">Download PNG</a></div>}
+    {preview.map((src, index) => <div className="parlay-preview" key={src}><img src={src} alt={`Parlay graphic, page ${index + 1}`} /><a href={src} download={`GameWire-Parlay-${index + 1}.png`}>Download page {index + 1}</a></div>)}
     {!standalone && <p className="parlay-save-note">Your working template saves with this Angle on this device. Saving or publishing the Angle generates the current graphic as one photo and adds one parlay to its picks. Incomplete templates can stay in your local draft; complete them before saving to the server.</p>}
   </section>;
 }

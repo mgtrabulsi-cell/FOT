@@ -13,24 +13,24 @@ export default function BestBetGraphicBuilder({ userId }: { userId: string }) {
   });
   const [value, setValue] = useState(initial.value), [storageError, setStorageError] = useState(initial.error);
   const [blocked, setBlocked] = useState(!!initial.error), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [preview, setPreview] = useState(''), [reset, setReset] = useState(false);
-  const url = useRef('');
+  const [preview, setPreview] = useState<string[]>([]), [reset, setReset] = useState(false);
+  const url = useRef<string[]>([]);
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (url.current) URL.revokeObjectURL(url.current); }; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; url.current.forEach(value => URL.revokeObjectURL(value)); }; }, []);
   const save = (next: BestBetGraphic) => {
     try { localStorage.setItem(key, JSON.stringify(next)); setStorageError(''); }
     catch (cause) { setStorageError(`Draft not saved on this device: ${message(cause)}`); }
   };
-  const update = (next: BestBetGraphic) => { setValue(next); save(next); setPreview(''); setError(''); };
+  const update = (next: BestBetGraphic) => { setValue(next); save(next); setPreview([]); setError(''); };
   const edit = (id: string, patch: Partial<BestBetEntry>) => update({ ...value, entries: value.entries.map(row => row.id === id ? { ...row, ...patch } : row) });
   const download = async () => {
     setBusy(true); setError('');
     try {
       const blob = await renderBestBetGraphic(value);
       if (!mounted.current) return;
-      if (url.current) URL.revokeObjectURL(url.current);
-      url.current = URL.createObjectURL(blob); setPreview(url.current);
-      const link = document.createElement('a'); link.href = url.current; link.download = 'GameWire-Analyst-Desk-Best-Bets.png'; link.click();
+      url.current.forEach(value => URL.revokeObjectURL(value));
+      url.current = blob.map(value => URL.createObjectURL(value)); setPreview(url.current);
+      const link = document.createElement('a'); link.href = url.current[0]; link.download = 'GameWire-Analyst-Desk-Best-Bets-1.png'; link.click();
     } catch (cause) { setError(message(cause)); }
     finally { setBusy(false); }
   };
@@ -60,10 +60,10 @@ export default function BestBetGraphicBuilder({ userId }: { userId: string }) {
       </div></BestBetSubjectPicker></fieldset>)}
       <button type="button" disabled={value.entries.length >= 8} onClick={() => update({ ...value, entries: [...value.entries, newBestBetEntry()] })}>Add straight bet · {value.entries.length}/8</button>
       <p>{bestBetGraphicError(value) ?? 'Ready to download.'}</p>
-      <button type="button" disabled={!!bestBetGraphicError(value)} onClick={() => void download()}>{busy ? 'Creating graphic...' : `Download Best Bet PNG · 2160 x ${bestBetGraphicHeight(value.entries.length) * 2}`}</button>
+      <button type="button" disabled={!!bestBetGraphicError(value)} onClick={() => void download()}>{busy ? 'Creating graphic...' : `Create Best Bet PNGs · 768 x ${bestBetGraphicHeight(value.entries.length)}`}</button>
       </fieldset>
       {error && <p role="alert" className="feed-warning">{error}</p>}
-      {preview && <div className="parlay-preview"><img src={preview} alt="Manually entered Analyst Desk Best Bet straight selections" /><a href={preview} download="GameWire-Analyst-Desk-Best-Bets.png">Save PNG again</a></div>}
+      {preview.map((src, index) => <div className="parlay-preview" key={src}><img src={src} alt={`Best Bet selections, page ${index + 1}`} /><a href={src} download={`GameWire-Analyst-Desk-Best-Bets-${index + 1}.png`}>Download page {index + 1}</a></div>)}
       <button type="button" disabled={busy} onClick={() => setReset(true)}>Clear working template</button>
       {reset && <div><p>Discard this device's Best Bet draft and start a blank template?</p><button type="button" onClick={() => { setBlocked(false); update(newBestBetGraphic()); setReset(false); }}>Confirm clear template</button><button type="button" onClick={() => setReset(false)}>Keep draft</button></div>}
     </section>
