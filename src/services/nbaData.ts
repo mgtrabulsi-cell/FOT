@@ -255,15 +255,16 @@ export function parseNBAPlayerGames(value: unknown): NBAPlayerGame[] {
   return result.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
 const pending = new Map<string, { controller: AbortController; promise: Promise<unknown>; users: number }>();
-async function get(url: string, signal?: AbortSignal): Promise<unknown> {
+async function get(url: string, signal?: AbortSignal, direct = false): Promise<unknown> {
   signal?.throwIfAborted();
-  let request = pending.get(url);
+  const requestKey = direct ? `direct:${url}` : url;
+  let request = pending.get(requestKey);
   if (!request || request.controller.signal.aborted) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     const promise = Promise.resolve().then(async () => {
       try {
-        const response = sportsResourceKey(url) && !url.includes('/scoreboard')
+        const response = !direct && sportsResourceKey(url) && !url.includes('/scoreboard')
           ? await fetchStaticSports(url, controller.signal)
           : await fetch(url, { signal: controller.signal, cache: 'no-store' });
         if (!response.ok) throw new Error(`NBA data feed returned HTTP ${response.status}.`);
@@ -275,11 +276,11 @@ async function get(url: string, signal?: AbortSignal): Promise<unknown> {
         throw error;
       } finally {
         clearTimeout(timer);
-        if (pending.get(url)?.controller === controller) pending.delete(url);
+        if (pending.get(requestKey)?.controller === controller) pending.delete(requestKey);
       }
     });
     request = { controller, promise, users: 0 };
-    pending.set(url, request);
+    pending.set(requestKey, request);
   }
   const shared = request;
   shared.users++;
@@ -298,19 +299,35 @@ async function get(url: string, signal?: AbortSignal): Promise<unknown> {
   });
 }
 export async function fetchNBATeams(signal?: AbortSignal) { return parseNBATeams(await get(`${base}/teams?limit=100`, signal)); }
-export async function fetchNBALeague(signal?: AbortSignal): Promise<{ teams: Team[]; season: number }> {
-  const data = await get(`${base}/teams?limit=100`, signal);
+function readNBALeague(data: unknown) {
   const league = obj(list(obj(list(obj(data).sports)[0]).leagues)[0]);
   const season = nbaNumber(obj(league.season).year) ?? nbaNumber(league.year);
   if (season === undefined) throw new Error('NBA season data is unavailable.');
-  return { teams: parseNBATeams(data), season };
+  const teams = parseNBATeams(data);
+  if (!teams.length) throw new Error('NBA team directory is empty.');
+  return { teams, season };
+}
+async function readNBAPlayerDirectoryResource<T>(url: string, parse: (value: unknown) => T, signal?: AbortSignal) {
+  try { return parse(await get(url, signal)); }
+  catch (error) {
+    signal?.throwIfAborted();
+    console.warn('NBA directory request failed; retrying directly from ESPN', error);
+    return parse(await get(url, signal, true));
+  }
+}
+export function fetchNBALeague(signal?: AbortSignal) {
+  return readNBAPlayerDirectoryResource(`${base}/teams?limit=100`, readNBALeague, signal);
 }
 export async function fetchNBARoster(teamId: string, season: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const key = `roster:${teamId}:${season}`;
   const saved = readRenderSnapshot('nbaRoster', key, 300_000);
-  if (saved) return saved;
-  const players = parseNBARoster(await get(`${base}/teams/${encodeURIComponent(teamId)}/roster?season=${season}`, signal), teamId);
+  if (saved?.length) return saved;
+  const players = await readNBAPlayerDirectoryResource(`${base}/teams/${encodeURIComponent(teamId)}/roster?season=${season}`, data => {
+    const roster = parseNBARoster(data, teamId);
+    if (!roster.length) throw new Error('NBA roster is empty.');
+    return roster;
+  }, signal);
   signal?.throwIfAborted();
   if (!players.length && readRenderSnapshot('nbaRoster', key)?.length) {
     throw new Error('NBA roster refresh returned no players. Retaining the saved roster.');
