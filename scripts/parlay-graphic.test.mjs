@@ -106,7 +106,7 @@ function renderer() {
   let style;
   const context = vm.createContext({ exports: {}, Blob, Map, Promise, setTimeout, clearTimeout,
     document: { createElement: () => canvas, fonts: { load: async () => [{}], check: () => true } }, Image: class { naturalWidth = 1024; naturalHeight = 1536; set src(value) { if (value) this.onload(); } },
-    require: name => name.endsWith('/betGraphicStyle') ? style : ({ parlayGraphicError, parlayLegLabel, loadGamewireGraphicAssets: async () => ({ naturalWidth: 1536, naturalHeight: 1024 }) }) });
+    require: name => name.endsWith('/betGraphicStyle') ? style : ({ parlayGraphicError, parlayLegLabel, stadiumImage: async () => ({ naturalWidth: 1536, naturalHeight: 1024 }), loadGamewireGraphicAssets: async () => ({ naturalWidth: 1536, naturalHeight: 1024 }) }) });
   const styleSource = readFileSync(new URL('../src/services/betGraphicStyle.ts', import.meta.url), 'utf8').replaceAll('import.meta.env.BASE_URL', JSON.stringify('/'));
   vm.runInContext(ts.transpileModule(styleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, context);
   style = context.exports;

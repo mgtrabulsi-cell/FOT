@@ -10,12 +10,13 @@ export const betGraphicHeight = (count: number) => 440 + count * 150;
 export async function renderBetTemplate({ title, subtitle, rows, summary, note }: {
   title: string; subtitle: string; rows: BetGraphicRow[]; summary: string; note: string;
 }): Promise<Blob[]> {
-  const [image] = await Promise.all([new Promise<HTMLImageElement>((resolve, reject) => {
+  const [image, logo] = await Promise.all([new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('The betting template could not load.'));
     image.src = `${import.meta.env.BASE_URL}bet-builder-template.png`;
-  }), loadNameFont()]);
+  }), loadGamewireGraphicAssets(), loadNameFont()]);
+  const stadium = rows.length % 4 ? await stadiumImage() : null;
   const pages: Blob[] = [];
   for (let offset = 0; offset < rows.length; offset += 4) {
     const canvas = document.createElement('canvas');
@@ -27,11 +28,28 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
     const centers = pageRows.length === 4 ? originalCenters : pageRows.map((_, index) =>
       Math.round(200 + 560 * (index + 0.5) / pageRows.length));
     ctx.drawImage(image, 0, 0);
-    if (pageRows.length < 4) {
-      // Reuse the unframed stadium strip between rows, then place only the occupied panels.
-      ctx.drawImage(image, 0, 611, 768, 16, 0, 200, 768, 560);
+    ctx.fillStyle = '#040b18';
+    ctx.fillRect(30, 10, 151, 105);
+    const logoScale = Math.min(141 / logo.naturalWidth, 97 / logo.naturalHeight);
+    const logoWidth = logo.naturalWidth * logoScale, logoHeight = logo.naturalHeight * logoScale;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(logo, 105.5 - logoWidth / 2, 62.5 - logoHeight / 2, logoWidth, logoHeight);
+    if (pageRows.length < 4 && stadium) {
+      const scale = Math.max(768 / stadium.naturalWidth, 560 / stadium.naturalHeight);
+      const w = 768 / scale, h = 560 / scale;
+      ctx.drawImage(stadium, (stadium.naturalWidth - w) / 2, (stadium.naturalHeight - h) / 2, w, h, 0, 200, 768, 560);
       centers.forEach((center, index) => {
+        const [left, right, slant] = [[102, 681, 38], [85, 694, 36], [77, 694, 37]][index];
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(left + slant, center - 59);
+        ctx.lineTo(right, center - 59);
+        ctx.lineTo(right - slant, center + 59);
+        ctx.lineTo(left, center + 59);
+        ctx.closePath();
+        ctx.clip();
         ctx.drawImage(image, 0, originalCenters[index] - 60, 768, 120, 0, center - 60, 768, 120);
+        ctx.restore();
       });
     }
     const text = (value: string, x: number, y: number, size: number, width: number, color = '#f2f6fc') => {
