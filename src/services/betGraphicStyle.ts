@@ -37,7 +37,10 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
     if (pageRows.length < 4 && stadium) {
       const scale = Math.max(768 / stadium.naturalWidth, 560 / stadium.naturalHeight);
       const w = 768 / scale, h = 560 / scale;
+      ctx.save();
+      ctx.filter = 'brightness(1.65) saturate(1.5)';
       ctx.drawImage(stadium, (stadium.naturalWidth - w) / 2, (stadium.naturalHeight - h) / 2, w, h, 0, 200, 768, 560);
+      ctx.restore();
       centers.forEach((center, index) => {
         const [left, right, slant] = [[102, 681, 38], [85, 694, 36], [77, 694, 37]][index];
         ctx.save();
