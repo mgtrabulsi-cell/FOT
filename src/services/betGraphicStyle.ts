@@ -117,26 +117,30 @@ export async function renderBetGraphic({ title, subtitle, rows, summary, note, s
   ctx.textAlign = 'left';
   rows.forEach((row, index) => {
     const y = 250 + index * 150;
-    panel(52, y, 976, 150, 16);
+    const compact = typography === 'brand';
+    panel(compact ? 240 : 52, y, compact ? 600 : 976, 150, compact ? 32 : 16);
+    const divider = compact ? 424 : 220;
     if (row.label) {
-      line(220, y + 29, 220, y + 121);
+      line(divider, y + 29, divider, y + 121);
       const labelParts = row.label.toUpperCase().split(/\s+/);
       ctx.textAlign = 'center';
       if (labelParts.length > 1) {
         const middle = Math.ceil(labelParts.length / 2);
-        text(labelParts.slice(0, middle).join(' '), 140, y + 58, 24, 110, white, true, 700, false, true);
-        text(labelParts.slice(middle).join(' '), 140, y + 92, 24, 110, white, true, 700, false, true);
-      } else text(row.label.toUpperCase(), 140, y + 75, 39, 110, white, true, 700, false, true);
+        text(labelParts.slice(0, middle).join(' '), divider - 80, y + 58, 24, 110, white, true, 700, false, true);
+        text(labelParts.slice(middle).join(' '), divider - 80, y + 92, 24, 110, white, true, 700, false, true);
+      } else text(row.label.toUpperCase(), divider - 80, y + 75, 39, 110, white, true, 700, false, true);
       ctx.textAlign = 'left';
     }
-    const hasOdds = !!row.odds, contentWidth = (hasOdds ? 580 : 690) + (row.label ? 0 : 168);
+    const hasOdds = !!row.odds;
+    const oddsDivider = compact ? 718 : 874;
     if (hasOdds) {
-      line(874, y + 29, 874, y + 121);
+      line(oddsDivider, y + 29, oddsDivider, y + 121);
       ctx.textAlign = 'right';
-      text(row.odds!, 994, y + 85, 43, 102);
+      text(row.odds!, compact ? 808 : 994, y + 85, 43, compact ? 78 : 102);
       ctx.textAlign = 'left';
     }
-    let left = row.label ? 252 : 84, available = contentWidth;
+    let left = row.label ? divider + 32 : compact ? 280 : 84;
+    let available = (hasOdds ? oddsDivider - 20 : compact ? 804 : 942) - left;
     if (row.photo) {
       const ratio = Math.min(78 / row.photo.naturalWidth, 100 / row.photo.naturalHeight);
       const w = row.photo.naturalWidth * ratio, h = row.photo.naturalHeight * ratio;

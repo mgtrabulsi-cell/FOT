@@ -21,7 +21,7 @@ function fixture({ noContext = false, noBlob = false, noFonts = false, noLogo = 
   }
   const context = vm.createContext({ exports: {}, Intl, Date, Blob, Map, Image, setTimeout, clearTimeout,
     document: { createElement: () => canvas, fonts: { load: async (font) => { fontLoads.push(font); return noFonts ? [] : [{}]; }, check: () => !noFonts } },
-    require: () => ({ performance }) });
+    require: () => ({ performance, stadiumImage: async () => ({}) }) });
   vm.runInContext(code, context);
   return { ...context.exports, texts, canvas, fontLoads, boxes, images };
 }
@@ -67,12 +67,13 @@ test('Renderer exports an Instagram 4:5 portrait PNG with record cards and no pi
   assert.ok(r.fontLoads.includes('italic 700 48px Oswald'));
   assert.ok(r.fontLoads.includes('italic 700 54px "DM Sans"'));
   assert.ok(r.fontLoads.includes('400 22px "DM Sans"'));
-  assert.ok(r.texts.filter((row) => /^(66.7|100.0)%$/.test(row.text)).every((row) => row.font === '700 48px Oswald'));
+  assert.ok(r.texts.filter((row) => /^(66.7|100.0)%$/.test(row.text)).every((row) => row.font === 'italic 700 48px "DM Sans"'));
   assert.ok(r.texts.filter((row) => row.text === 'Record').every((row) => row.font === '400 22px "DM Sans"'));
   assert.equal(r.boxes.length, 8);
   assert.ok(r.boxes.every((box) => box[2] === (960 - 16) / 2 && box[3] === 120 && box[4] === 12 && box[1] + box[3] < 1178));
-  assert.equal(r.images.length, 1);
-  const [logo, x, y, width, height] = r.images[0];
+  assert.equal(r.images.length, 2);
+  assert.deepEqual(r.images[0].slice(1), [0, 0, 1080, 1350]);
+  const [logo, x, y, width, height] = r.images[1];
   assert.equal(logo.url, '/app/gamewire-mark-transparent.png');
   const asset = readFileSync(new URL('../public/gamewire-mark-transparent.png', import.meta.url));
   assert.equal(asset.readUInt32BE(16), 1536);

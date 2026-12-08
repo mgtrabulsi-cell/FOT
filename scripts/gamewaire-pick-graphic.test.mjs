@@ -17,8 +17,16 @@ function fixture({ noFonts = false, noContext = false, noBlob = false } = {}) {
       fonts: { load: async () => noFonts ? [] : [{}], check: () => !noFonts },
       createElement() {
         const canvas = { width: 0, height: 0, texts: [], boxes: [], toBlob: (callback) => callback(noBlob ? null : new Blob(['png'], { type: 'image/png' })) };
+        const corners = [];
         const ctx = new Proxy({ font: '', measureText(text) { return { width: text.length * Number(/(\d+)px/.exec(this.font)?.[1] ?? 26) * .5 }; },
-          fillText: (text, x, y) => canvas.texts.push({ text, x, y }), roundRect: (...args) => canvas.boxes.push(args),
+          fillText: (text, x, y) => canvas.texts.push({ text, x, y }),
+          beginPath: () => { corners.length = 0; },
+          moveTo: (x, y) => corners.push([x, y]),
+          lineTo: (x, y) => corners.push([x, y]),
+          closePath: () => {
+            const xs = corners.map(([x]) => x), ys = corners.map(([, y]) => y);
+            canvas.boxes.push([Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]);
+          },
           createLinearGradient: () => ({ addColorStop() {} }),
         }, { get: (target, key) => key in target ? target[key] : () => {} });
         canvas.getContext = () => noContext ? null : ctx;
@@ -26,6 +34,7 @@ function fixture({ noFonts = false, noContext = false, noBlob = false } = {}) {
       },
     },
     require(name) {
+      if (name === './betStadium') return { stadiumImage: async () => ({}) };
       if (name.includes('gamewairePresentation')) return presentation;
       if (name.includes('gamewaireOrder')) return { bestBetLabels };
       return { pickBreakdown, probabilityGrade };
