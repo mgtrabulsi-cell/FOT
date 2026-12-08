@@ -37,7 +37,11 @@ function PushNotificationSettings({ user }: { user: User }) {
       if (updating.current) return;
       const currentRequest = ++settingsRequest.current;
       setChecking(true);
-      void getPushSettings(user.id).then((settings) => {
+      let timer: number | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error('Notification settings check timed out.')), 10_000);
+      });
+      void Promise.race([getPushSettings(user.id), timeout]).then((settings) => {
         if (!active || currentRequest !== settingsRequest.current) return;
         setEnabled(settings.enabled);
         setNotifyScores(settings.notifyScores);
@@ -48,6 +52,7 @@ function PushNotificationSettings({ user }: { user: User }) {
           setSettingsError('Could not confirm this device’s notification status.');
         }
       }).finally(() => {
+        window.clearTimeout(timer);
         if (active && currentRequest === settingsRequest.current) setChecking(false);
       });
     };
@@ -138,6 +143,7 @@ function PushNotificationSettings({ user }: { user: User }) {
       <p className="owner-users-note">NBA highlights cover any player: 35, 40, 50 and 60 points, a final PTS / REB / AST line for 35+ points, halftime buzzer-beaters, and confirmed game-winning buzzer-beaters.</p>
       <div className="push-actions"><button type="button" onClick={() => void sendTest()} disabled={testBusy}>{testBusy ? 'Sending…' : 'Send test notification'}</button><button type="button" className="push-disable-button" onClick={() => void disable()} disabled={busy}>{busy ? 'Updating…' : 'Turn off on this device'}</button></div>
     </> : <button type="button" onClick={() => void enable()} disabled={busy}>{busy ? 'Enabling…' : 'Enable on this device'}</button>}
+    {supported && configured && !checking && settingsError && <button type="button" disabled={busy} onClick={() => void enable()}>{busy ? 'Enabling…' : 'Enable on this device'}</button>}
     {error && <p className="auth-error" role="alert">{error}</p>}{message && <p className="auth-notice" role="status">{message}</p>}
   </div></section>;
 }

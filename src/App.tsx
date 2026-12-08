@@ -871,6 +871,7 @@ function App() {
     }, 18_000);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      if (event === 'INITIAL_SESSION' && !session) return;
       window.clearTimeout(restoreTimeout);
       if (event !== 'INITIAL_SESSION' || session) sessionUpdated = true;
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true);
