@@ -439,6 +439,18 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
     });
     return () => window.cancelAnimationFrame(frame);
   }, [visible, pinnedId, storyId, editingPin]);
+  const resendPush = async (angle: Angle) => {
+    if (!admin || !supabase || busy || news || angle.status !== 'published') return;
+    if (!window.confirm(`Send "${angle.title}" to all opted-in devices, including devices that already received it?`)) return;
+    setBusy(true); setActionError(''); setNotice('');
+    try {
+      const { data, error } = await supabase.rpc('resend_angle_push', { target_angle: angle.id });
+      if (error) throw error;
+      setNotice(data > 0 ? `Notification queued for ${data} device(s).` : 'No new deliveries queued. Devices may already be queued or none are opted in.');
+    } catch (cause) { setActionError(errorMessage(cause)); }
+    finally { setBusy(false); }
+  };
+
   const togglePin = async (angle: Angle) => {
     if (!supabase || busy) return;
     setBusy(true); setActionError('');
@@ -657,7 +669,7 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
       <PostGallery paths={angle.image_paths ?? []} title={angle.title} />
       {admin && <PostViewers surface="angle" postId={angle.id} count={viewCounts[angle.id]} />}
       {isAngleSource(angle.source_url) && <a href={angle.source_url} target="_blank" rel="noopener noreferrer"><BookOpen size={14} aria-hidden="true" />{angle.source_label}<ExternalLink size={12} aria-hidden="true" /></a>}
-      {admin && <div className="angle-actions"><button disabled={busy} onClick={() => openEditor(angle)}>{news ? 'Edit news' : 'Edit angle'}</button><button disabled={busy} onClick={() => void remove(angle)}>Delete</button></div>}
+      {admin && <div className="angle-actions"><button disabled={busy} onClick={() => openEditor(angle)}>{news ? 'Edit news' : 'Edit angle'}</button>{!news && <button type="button" disabled={busy} onClick={() => void resendPush(angle)}>Send notification</button>}<button disabled={busy} onClick={() => void remove(angle)}>Delete</button></div>}
       </div>}
       </div>
     </article>)}</div>
