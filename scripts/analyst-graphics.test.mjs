@@ -134,8 +134,10 @@ test('Best Bet exports never load player photos or team logos, including legacy 
   ] };
   await r.renderBestBetGraphic(draft);
   assert.equal(r.crops.length, 0);
-  assert.equal(r.images.length, 5, 'Template, brand logo, stadium background, and two occupied panels');
+  assert.equal(r.images.length, 39, 'Template, brand logo, stadium background, 34 feather rows, and two occupied panels');
   assert.deepEqual(r.images[2].slice(-4), [0, 200, 768, 560]);
+  assert.deepEqual(r.images[3].slice(-8), [0, 199, 768, 1, 0, 200, 768, 1]);
+  assert.deepEqual(r.images[36].slice(-8), [0, 166, 768, 1, 0, 233, 768, 1]);
   assert.ok(r.texts.some(row => row.text === 'Player'));
   await renderer({ imageError: true }).renderBestBetGraphic(draft);
   const textOnly = renderer({ imageError: true });

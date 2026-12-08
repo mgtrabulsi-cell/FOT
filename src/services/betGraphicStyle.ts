@@ -41,6 +41,15 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
       ctx.filter = 'brightness(1.65) saturate(1.5)';
       ctx.drawImage(stadium, (stadium.naturalWidth - w) / 2, (stadium.naturalHeight - h) / 2, w, h, 0, 200, 768, 560);
       ctx.restore();
+      // Reflect the unfiltered edge pixels so the floodlights meet at full brightness.
+      const feather = 34;
+      ctx.save();
+      for (let offset = 0; offset < feather; offset++) {
+        const t = offset / (feather - 1);
+        ctx.globalAlpha = 1 - t * t * (3 - 2 * t);
+        ctx.drawImage(image, 0, 199 - offset, 768, 1, 0, 200 + offset, 768, 1);
+      }
+      ctx.restore();
       centers.forEach((center, index) => {
         const [left, right, slant] = [[102, 681, 38], [85, 694, 36], [77, 694, 37]][index];
         ctx.save();
