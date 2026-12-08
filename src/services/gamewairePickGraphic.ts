@@ -3,6 +3,7 @@ import { pickBreakdown } from '../../supabase/functions/_shared/gamewaireNarrati
 import { bestBetLabels } from './gamewaireOrder';
 import type { publishedSelections } from './gamewaireOrder';
 import { gamewaireMarketLabels, gamewairePickTitle } from './gamewairePresentation';
+import { stadiumImage } from './betStadium';
 
 type InstagramEdition = { sport: import('../../supabase/functions/_shared/gamewaire.ts').Sport; date: string };
 type GraphicPick = ReturnType<typeof publishedSelections>[number] & { instagramTopRank?: number | null; instagramLeanRank?: number | null };
@@ -10,7 +11,9 @@ export async function renderGamewairePickGraphics(picks: GraphicPick[], instagra
   if (!picks.length || picks.length > (instagram ? 6 : 5)) throw new Error(instagram ? 'Choose one to six published selections for the Instagram carousel.' : 'Choose one to five published selections for the pick graphics.');
   if (instagram && (!/^\d{4}-\d{2}-\d{2}$/.test(instagram.date) || picks.some((pick) => pick.sport !== instagram.sport)))
     throw new Error('Choose a valid game date and one sport for the Instagram carousel.');
-  const fonts = ['700 42px Oswald', '600 30px "DM Sans"', '400 26px "DM Sans"'];
+  const stadium = await stadiumImage();
+  const displayFont = 'italic 700 42px "DM Sans"';
+  const fonts = [displayFont, '600 30px "DM Sans"', '400 26px "DM Sans"'];
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const loaded = await Promise.race([Promise.all(fonts.map((font) => document.fonts.load(font))), new Promise<never>((_, reject) => {
     timeout = setTimeout(() => reject(new Error('GameWire fonts timed out. Retry creating the pick graphics.')), 15_000);
@@ -39,7 +42,7 @@ export async function renderGamewairePickGraphics(picks: GraphicPick[], instagra
       return lines;
     };
     const cards = picks.slice(offset, offset + step).map((pick, index) => {
-      const title = wrap(gamewairePickTitle(pick), '700 42px Oswald', 884);
+      const title = wrap(gamewairePickTitle(pick), displayFont, 884);
       const matchup = wrap(`${pick.away} @ ${pick.home}`, '400 26px "DM Sans"', 884);
       const reason = wrap(pickBreakdown(pick), reasonFont, 840);
       return { pick, rank: offset + index + 1, title, matchup, reason, height: 330 + title.length * 52 + matchup.length * 36 + reason.length * reasonLineHeight };
@@ -59,9 +62,10 @@ export async function renderGamewairePickGraphics(picks: GraphicPick[], instagra
     for (const page of pages) {
       canvas.width = 1080; canvas.height = instagram ? 1350 : 156 + page.reduce((sum, card) => sum + card.height + 28, 0);
       if (canvas.height > 6000) throw new Error('The pick reasoning is too long for a readable graphic. Create a post with fewer selections.');
-      ctx.fillStyle = '#0c1523'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(stadium, 0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(2, 10, 23, .45)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       const text = (value: string, x: number, y: number, font: string, color = '#e5eaf3') => {
-        ctx.font = font; ctx.fillStyle = color; ctx.fillText(value, x, y);
+        ctx.font = font.replace('700 36px Oswald', 'italic 700 36px "DM Sans"'); ctx.fillStyle = color; ctx.fillText(value, x, y);
       };
       const brand = (x: number, y: number) => {
         text('Gamew', x, y, '700 36px Oswald'); const ai = x + ctx.measureText('Gamew').width;
@@ -80,13 +84,14 @@ export async function renderGamewairePickGraphics(picks: GraphicPick[], instagra
       for (const card of page) {
         const { pick } = card, label = best.get(pick.key);
         const gradient = ctx.createLinearGradient(52, y, 1028, y + card.height);
-        gradient.addColorStop(0, label ? '#34202e' : '#0e1929'); gradient.addColorStop(1, '#0e1929');
-        ctx.beginPath(); ctx.roundRect(52, y, 976, card.height, 12); ctx.fillStyle = gradient; ctx.fill();
-        ctx.strokeStyle = label ? '#b94a59' : '#263b55'; ctx.lineWidth = 2; ctx.stroke();
-        if (label) { ctx.fillStyle = '#ff5965'; ctx.fillRect(52, y + 12, 4, card.height - 24); }
+        gradient.addColorStop(0, '#030d1c'); gradient.addColorStop(1, '#071b30');
+        ctx.beginPath(); ctx.moveTo(72, y); ctx.lineTo(1028, y); ctx.lineTo(1008, y + card.height); ctx.lineTo(52, y + card.height); ctx.closePath();
+        ctx.fillStyle = gradient; ctx.fill();
+        ctx.save(); ctx.shadowColor = '#18aaff'; ctx.shadowBlur = 14;
+        ctx.strokeStyle = '#39bcff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
         brand(84, y + 55);
         text(label ? `BEST BET / #1 ${label}` : `#${String(card.rank).padStart(2, '0')} ${pick.isGameLean || instagram && pick.instagramTopRank === null ? 'Game Lean' : 'Top Pick'}`, 290, y + 52, '600 26px "DM Sans"', '#ffc0c6');
-        ctx.strokeStyle = '#753443'; ctx.beginPath(); ctx.moveTo(84, y + 78); ctx.lineTo(996, y + 78); ctx.stroke();
+        ctx.strokeStyle = '#39bcff'; ctx.beginPath(); ctx.moveTo(84, y + 78); ctx.lineTo(996, y + 78); ctx.stroke();
         const topRank = pick.instagramTopRank === undefined ? !pick.isGameLean ? picks.filter((row) => !row.isGameLean).findIndex((row) => row.key === pick.key) + 1 : null : pick.instagramTopRank;
         const leanRank = pick.instagramLeanRank === undefined ? pick.isGameLean || pick.isPublishedLean ? picks.filter((row) => row.isGameLean || row.isPublishedLean).findIndex((row) => row.key === pick.key) + 1 : null : pick.instagramLeanRank;
         const categoryRank = instagram ? [
@@ -95,7 +100,7 @@ export async function renderGamewairePickGraphics(picks: GraphicPick[], instagra
         ].filter(Boolean).join(' + ') : `#${String(card.rank).padStart(2, '0')} / ${pick.sport}`;
         text(`${categoryRank} / ${gamewaireMarketLabels[pick.market] ?? pick.market}${card.continued ? ' / CONTINUED' : ''}`, 84, y + 120, '400 26px "DM Sans"', '#a7b9d1');
         let rowY = y + 177;
-        card.title.forEach((line) => { text(line, 84, rowY, '700 42px Oswald'); rowY += 52; });
+        card.title.forEach((line) => { text(line, 84, rowY, displayFont); rowY += 52; });
         card.matchup.forEach((line) => { text(line, 84, rowY, '400 26px "DM Sans"', '#a7b9d1'); rowY += 36; });
         const date = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(pick.start));
         text(`${date} ET`, 84, rowY, '400 26px "DM Sans"', '#a7b9d1'); rowY += 44;

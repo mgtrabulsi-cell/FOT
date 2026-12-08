@@ -1,5 +1,7 @@
 # GameWire
 
+Betting exports use the GameWire blue stadium, cyan panel outlines, and italic DM Sans display type. Parlay, Best Bet, published pick, Instagram pick, and betting results exports retain their own data layouts. Simulation and fantasy exports are unchanged.
+
 NBA browsing preloads the next day's schedule without waiting for the current day's box scores. It then warms the upcoming teams' pregame player rosters, two teams at a time. Live and final box scores still use recorded game data.
 
 Account requests now have a 15-second transport/body deadline, and sign-in, signup and password operations have a 20-second UI deadline. Failed operations release “Please wait” and offer “Reload sign-in connection,” preserving saved credentials and favorites. Monitoring submits synthetic credentials only inside an isolated browser whose auth requests are intercepted, verifying blocked sign-in releases its button and offers recovery without contacting the account service with those credentials.

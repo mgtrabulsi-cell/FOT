@@ -13,6 +13,8 @@ export function resultsGraphicSections(picks: StoredPick[]) {
       voids: rows.filter((pick) => pick.result === 'void').length };
   });
 }
+import { stadiumImage } from './betStadium';
+
 export async function loadGamewireGraphicAssets() {
   const fonts = ['700 48px Oswald', '400 22px "DM Sans"', '700 22px "DM Sans"',
     'italic 700 48px Oswald', 'italic 700 54px "DM Sans"'];
@@ -39,17 +41,19 @@ export async function renderResultsGraphic(picks: StoredPick[], now = new Date()
   canvas.width = 1080; canvas.height = 1350;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Your browser could not create the results graphic.');
-  const logo = await loadGamewireGraphicAssets();
+  const [logo, stadium] = await Promise.all([loadGamewireGraphicAssets(), stadiumImage()]);
   const ink = '#e5eaf3', muted = '#b6c6db', red = '#ff5965', green = '#86d9ad';
   const text = (value: string, x: number, y: number, size: number, color = ink, maxWidth = 960, weight = 700, family = '"DM Sans"') => {
     let fitted = size;
-    ctx.font = `${weight} ${fitted}px ${family}`;
-    while (ctx.measureText(value).width > maxWidth && fitted > 14) { fitted--; ctx.font = `${weight} ${fitted}px ${family}`; }
+    const font = () => `${family === 'Oswald' ? 'italic ' : ''}${weight} ${fitted}px "DM Sans"`;
+    ctx.font = font();
+    while (ctx.measureText(value).width > maxWidth && fitted > 14) { fitted--; ctx.font = font(); }
     if (ctx.measureText(value).width > maxWidth) throw new Error('A results label is too long to fit the graphic.');
     ctx.fillStyle = color; ctx.fillText(value, x, y);
   };
   const gradient = ctx.createLinearGradient(0, 0, 1080, 1350);
-  gradient.addColorStop(0, '#151f2e'); gradient.addColorStop(1, '#0c1523');
+  ctx.drawImage(stadium, 0, 0, 1080, 1350);
+  gradient.addColorStop(0, 'rgba(2,10,23,.88)'); gradient.addColorStop(1, 'rgba(2,10,23,.65)');
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1080, 1350);
   const logoWidth = 340, logoHeight = logoWidth * logo.naturalHeight / logo.naturalWidth;
   ctx.drawImage(logo, 680, 65, logoWidth, logoHeight);
@@ -79,7 +83,8 @@ export async function renderResultsGraphic(picks: StoredPick[], now = new Date()
     let x = 60;
     stats.forEach((stat) => {
       ctx.beginPath(); ctx.roundRect(x, y + 50, width, compact ? 120 : 162, 12); ctx.fillStyle = '#101b2c'; ctx.fill();
-      ctx.strokeStyle = '#263b55'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.save(); ctx.shadowColor = '#18aaff'; ctx.shadowBlur = 12;
+      ctx.strokeStyle = '#39bcff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
       text(stat.label, x + 28, y + 94, 22, muted, width - 56, 400);
       const valueY = y + (compact ? 147 : 162);
       text(stat.value, x + 28, valueY, 48, stat.label === 'Win rate' && section.hitRate !== null && section.hitRate > 0.5 ? green : ink, width - 56, 700, 'Oswald');

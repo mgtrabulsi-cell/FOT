@@ -7,15 +7,7 @@ export type BetGraphicRow = {
 };
 export const betGraphicHeight = (count: number) => 440 + count * 150;
 
-async function stadiumImage() {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    const timer = setTimeout(() => { image.src = ''; reject(new Error('The stadium background timed out. Reconnect and retry.')); }, 15_000);
-    image.onload = () => { clearTimeout(timer); resolve(image); };
-    image.onerror = () => { clearTimeout(timer); reject(new Error('The stadium background could not load. Reconnect and retry.')); };
-    image.src = `${import.meta.env.BASE_URL}bet-stadium-night.png`;
-  });
-}
+import { stadiumImage } from './betStadium';
 
 async function loadNameFont() {
   const font = '600 35px "DM Sans"';
