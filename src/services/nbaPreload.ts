@@ -101,9 +101,9 @@ export async function preloadNBABoxes(games: Game[], signal: AbortSignal, mode: 
   return failed;
 }
 
-export async function preloadNBADates(date: string, signal: AbortSignal): Promise<string[]> {
+export async function preloadNBADates(date: string, signal: AbortSignal, skipAdjacent = false): Promise<string[]> {
   const failed: string[] = [];
-  for (const next of nbaNearbyDates(date).slice(2)) {
+  for (const next of nbaNearbyDates(date).slice(skipAdjacent ? 2 : 0)) {
     signal.throwIfAborted();
     try {
       await fetchNBAScoreboard(next, signal);

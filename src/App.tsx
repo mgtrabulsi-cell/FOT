@@ -629,7 +629,7 @@ function App() {
       const failed = await Promise.all([preloadNBABoxes(games, controller.signal), preloadNBAPregame(games, controller.signal)]);
       if (controller.signal.aborted) return;
       if (failed.some((item) => item.length)) setNBAError('Some NBA statistics could not be saved yet. Automatic refresh will retry.');
-      return preloadNBADates(selectedNBADate, controller.signal);
+      return preloadNBADates(selectedNBADate, controller.signal, true);
     }).then((failed) => {
       if (!controller.signal.aborted && failed?.length) setNBAError('Some nearby NBA dates could not be preloaded. Selecting a date will retry.');
     }, (error: unknown) => {

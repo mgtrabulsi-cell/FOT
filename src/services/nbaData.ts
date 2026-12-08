@@ -325,7 +325,8 @@ export async function fetchNBARoster(teamId: string, season: number, signal?: Ab
   if (saved?.length) return saved;
   const players = await readNBAPlayerDirectoryResource(`${base}/teams/${encodeURIComponent(teamId)}/roster?season=${season}`, data => {
     const roster = parseNBARoster(data, teamId);
-    if (!roster.length) throw new Error('NBA roster is empty.');
+    if (!roster.length) throw new Error(readRenderSnapshot('nbaRoster', key)?.length
+      ? 'NBA roster refresh returned no players. Retaining the saved roster.' : 'NBA roster is empty.');
     return roster;
   }, signal);
   signal?.throwIfAborted();
