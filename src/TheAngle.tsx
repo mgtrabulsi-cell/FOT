@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { BookOpen, ExternalLink, Pin, Plus } from 'lucide-react';
+import { Bell, BookOpen, ExternalLink, Pin, Plus } from 'lucide-react';
 import { supabase } from './services/supabaseClient';
 import { angleLeadGroup, angleLeadGroups, anglePicks, anglePublishError, angleSport, angleSportGameId, angleSports, angleSection, angleThemes, angleVisibleInWeek, angleWriteFields, isAngleSource, newsTypes, orderedAngleFeed, readAngles, selectAngleSuggestions } from './services/theAngle';
 import type { Angle, AngleSection, AngleSuggestion, NewsType } from './services/theAngle';
@@ -669,7 +669,7 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
       <PostGallery paths={angle.image_paths ?? []} title={angle.title} />
       {admin && <PostViewers surface="angle" postId={angle.id} count={viewCounts[angle.id]} />}
       {isAngleSource(angle.source_url) && <a href={angle.source_url} target="_blank" rel="noopener noreferrer"><BookOpen size={14} aria-hidden="true" />{angle.source_label}<ExternalLink size={12} aria-hidden="true" /></a>}
-      {admin && <div className="angle-actions"><button disabled={busy} onClick={() => openEditor(angle)}>{news ? 'Edit news' : 'Edit angle'}</button>{!news && <button type="button" disabled={busy} onClick={() => void resendPush(angle)}>Send notification</button>}<button disabled={busy} onClick={() => void remove(angle)}>Delete</button></div>}
+      {admin && <div className="angle-actions"><button disabled={busy} onClick={() => openEditor(angle)}>{news ? 'Edit news' : 'Edit angle'}</button>{!news && <button type="button" disabled={busy} aria-label={`Send notification for ${angle.title}`} title="Send notification" onClick={() => void resendPush(angle)}><Bell size={16} aria-hidden="true" /></button>}<button disabled={busy} onClick={() => void remove(angle)}>Delete</button></div>}
       </div>}
       </div>
     </article>)}</div>

@@ -1187,4 +1187,4 @@ Favorite a team from its game center or a player from their stats popup. Once si
 
 ### Manually resend an Angle notification
 
-Apply [angle-push-resend.sql](supabase/angle-push-resend.sql) after the Angle and push schema scripts. Owners and admins can expand a published Angle, choose **Send notification**, and confirm. This queues all currently subscribed devices, including previously notified devices, without duplicating pending deliveries or republishing the Angle. Successful queue requests have a five-minute per-post cooldown. The existing push worker delivers the queued alerts.
+Apply [angle-push-resend.sql](supabase/angle-push-resend.sql) after the Angle and push schema scripts. Owners and admins can expand a published Angle, click the **Send notification** bell, and confirm. This queues all currently subscribed devices, including previously notified devices, without duplicating pending deliveries or republishing the Angle. Successful queue requests have a five-minute per-post cooldown. The existing push worker delivers the queued alerts.
