@@ -955,7 +955,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
       const upcoming = game.status === 'UPCOMING';
       const simulationMode = pregameView === 'simulation';
       const savedSimulation = boardSimulations[game.eventId];
-      const originalKickoff = originalNFLKickoff(game);
+      const originalKickoff = originalNFLKickoff(game) ?? (savedSimulation?.status === 'ready' && Date.parse(savedSimulation.kickoff) !== Date.parse(game.date) ? savedSimulation.kickoff : undefined);
       const simulation = simulationMode && savedSimulation?.status === 'ready' && Date.parse(savedSimulation.kickoff) === Date.parse(originalKickoff ?? game.date)
         ? selectedSimulationScenario(savedSimulation) : undefined;
       const intl = internationalVenue(game);
@@ -983,7 +983,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 <span>{formatGameTime(game)}</span>
               )}
               {live && (game.period || game.clock) && <small>{gameClockLabel(game.period, game.clock)}</small>}
-              {simulationMode && <small>{simulation && originalKickoff ? 'Original pregame sim · 1:00 PM ET kickoff' : projectedScore?.overtime ? 'PROJECTED F/OT' : simulation ? projectedScore ? 'SIM SCORE' : 'OT final unavailable' : upcoming ? 'Pending' : 'No saved forecast'}</small>}
+              {simulationMode && <small>{simulation && originalKickoff ? 'Original pregame sim · kickoff moved' : projectedScore?.overtime ? 'PROJECTED F/OT' : simulation ? projectedScore ? 'SIM SCORE' : 'OT final unavailable' : upcoming ? 'Pending' : 'No saved forecast'}</small>}
             </span>
             <span className="wire-board-teams">
               {[game.away, game.home].map((team, index) => {

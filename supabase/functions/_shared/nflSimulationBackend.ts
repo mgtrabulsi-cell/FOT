@@ -81,8 +81,12 @@ export async function loadNFLGameSimulation(admin: SupabaseClient, eventId: stri
   const saved = snapshot.data && Date.parse(snapshot.data.event_start) === Date.parse(kickoff)
     ? readNFLGameSimulation(snapshot.data.payload, eventId, kickoff, teams) : null;
   if (Date.parse(kickoff) <= now || snapshot.data && Date.parse(snapshot.data.event_start) <= now) {
-    if (snapshot.data && Date.parse(snapshot.data.event_start) !== Date.parse(kickoff))
-      throw new Error('This game’s original forecast is locked after kickoff, even if the feed reschedules it.');
+    if (snapshot.data && Date.parse(snapshot.data.event_start) !== Date.parse(kickoff)) {
+      const original = readNFLGameSimulation(snapshot.data.payload, eventId, snapshot.data.event_start, teams);
+      if (original.status === 'ready' && Date.parse(original.forecastAt ?? '') < Math.min(now, Date.parse(kickoff), Date.parse(original.kickoff)))
+        return { ...original, refreshing: false };
+      throw new Error('No valid original pregame forecast is available for this rescheduled game.');
+    }
     if (!saved || saved.status !== 'ready' || !Number.isFinite(Date.parse(saved.forecastAt ?? ''))
       || Date.parse(saved.forecastAt ?? '') >= Date.parse(kickoff))
       throw new Error('No saved pregame simulation is available for this game. Forecasts are not generated after kickoff.');

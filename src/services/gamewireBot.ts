@@ -32,7 +32,10 @@ export async function loadGameSimulation(game: Game, signal: AbortSignal) {
     clearTimeout(timer);
     signal.removeEventListener('abort', abort);
   }
-  const result = readNFLGameSimulation(value, game.eventId, game.date, { home: game.home.id, away: game.away.id });
+  const archivedKickoff = object(value).kickoff;
+  const original = typeof archivedKickoff === 'string' && object(value).status === 'ready'
+    && Date.parse(String(object(value).forecastAt)) < Math.min(Date.now(), Date.parse(archivedKickoff), Date.parse(game.date));
+  const result = readNFLGameSimulation(value, game.eventId, original ? archivedKickoff : game.date, { home: game.home.id, away: game.away.id });
   if (result.status === 'ready' && !await saveGameSimulation(game, result))
     return { ...result, warnings: [...result.warnings, 'Device storage could not save this simulation for offline use. Keep the app open and retry with available storage.'] };
   return result;

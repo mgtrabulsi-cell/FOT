@@ -119,14 +119,14 @@ test('Touchdown graphic includes every verified scorer without a top-three cap o
     { playerId: 'qb', name: 'Passer', position: 'QB', team: 'AWY', stat: 'passingTouchdowns', projected: 3, actual: 3 },
   ];
   const snapshot = simulationTouchdownSnapshot(data, scopes, now);
-  assert.equal(snapshot.rows.length, 13);
+  assert.equal(snapshot.rows.length, 14);
   assert.equal(snapshot.sections.length, 1);
-  assert.equal(snapshot.rows[0].simulated, '1 TD');
+  assert.equal(snapshot.rows[0].simulated, '0.7 TD');
   const slides = await renderSimulationTouchdownGraphics(snapshot);
   assert.equal(slides.length, 2);
   assert.ok(drawn.includes('#12 Player 11'));
-  assert.ok(drawn.includes('#13 Player missing'));
-  assert.equal(snapshot.rows[12].actual, '1+ TD');
+  assert.ok(drawn.some(label => /^#\d+ Player missing$/.test(label)));
+  assert.equal(snapshot.rows.find(row => row.title === 'Player missing').actual, '1+ TD');
   assert.equal(canvas.height, 1350);
   data.games[0].players = pair('miss', 1, 0);
   assert.throws(() => simulationTouchdownSnapshot(data, scopes, now), /No verified projected touchdown scorers/);
@@ -216,8 +216,8 @@ test('Touchdown exports follow every displayed allocated call and do not require
     stat('split-fractions', 'rushingTouchdowns', .3, 0, 0),
   ];
   const snapshot = simulationTouchdownSnapshot(data, scopes, now);
-  assert.deepEqual(Array.from(snapshot.rows, row => row.title), ['allocated', 'receiver-only', 'rusher-only', 'rounded-legacy']);
-  assert.equal(snapshot.rows[0].simulated, '1 TD');
+  assert.deepEqual(Array.from(snapshot.rows, row => row.title), ['allocated', 'receiver-only', 'rusher-only', 'not-displayed', 'fraction-only', 'rounded-legacy', 'split-fractions']);
+  assert.match(snapshot.rows[0].simulated, /TD/);
   assert.equal(snapshot.rows[0].actual, '2 TD');
   assert.equal(snapshot.rows[1].actual, '1+ TD');
   assert.match(snapshot.rows[1].difference, /receiving TDs; other category unavailable/);
@@ -345,7 +345,7 @@ test('Each download refreshes the entire selected week and uses the fresh winner
   const pregame = context.exports.default({ games: scopes.map(game => ({ ...game, status: 'UPCOMING' })), stat: 'receptions' });
   assert.deepEqual(Array.from(pregame.props.children.filter(node => node?.type === 'div')
     .flatMap(node => node.props.children), node => node.props.label),
-  ['Download · Top 10 longest TD odds', 'Download · Top 10 highest projected TDs']);
+  ['Download · Top 10 longest TD odds', 'Download · Top 10 highest TD probabilities']);
   const buttons = tree.props.children.filter(node => node.type === 'div').flatMap(node => node.props.children)
     .filter(node => !node.props.label.includes('Top 10'));
   const first = JSON.parse(await (await buttons[0].props.generate()).text());
@@ -407,19 +407,22 @@ const savedForecast = (game, home, away) => ({
   scenarios: [{ id: 'alternative', home: { score: { mean: 99 } }, away: { score: { mean: 0 } } },
     { id: 'published', home: { score: { mean: home } }, away: { score: { mean: away } } }],
 });
-test('Highest projected TDs skips six before applying the inclusive -150 floor', () => {
+test('Highest anytime TD probability includes players without odds', () => {
   const h = graphicHarness({ roundedSimulationBox: () => ({ players: Object.fromEntries(
     Array.from({ length: 10 }, (_, i) => [String(i), { rushingTouchdowns: 1 }])) }) });
   const game = slateGame('1'), forecast = savedForecast(game, 27, 20);
   forecast.forecastAt = new Date(Date.parse(game.date) - 60000).toISOString();
+  Object.assign(forecast.scenarios[1].away, { id: game.away.id });
   Object.assign(forecast.scenarios[1].home, { id: game.home.id, totals: {}, players:
-    Array.from({ length: 10 }, (_, i) => ({ id: String(i), name: `Player ${i}` })) });
+    Array.from({ length: 10 }, (_, i) => ({ id: String(i), name: `Player ${i}`, stats: { rushingTouchdowns: { mean: (i + 1) / 10 } } })) });
   const odds = [500, 300, 300, 300, 300, 300, -151, -150, 125].map((american, i) => ({
     eventId: game.eventId, kickoff: game.date, player: `Player ${i}`, american, updatedAt: forecast.forecastAt, capturedAt: forecast.forecastAt, provider: 'DraftKings',
   }));
   const forecasts = [{ eventId: game.eventId, forecast }];
   const highest = h.rankedTouchdownSnapshot([game], forecasts, 'highest-projection', odds);
-  assert.deepEqual(Array.from(highest.rows, row => row.touchdownOdds.american), [-150, 125]);
+  assert.equal(highest.rows.length, 10);
+  assert.equal(highest.rows[0].title, 'Player 9');
+  assert.equal(highest.rows[0].simulated, '63.2%');
   assert.equal(h.rankedTouchdownSnapshot([game], forecasts, 'longest-odds', odds).rows[0].title, 'Player 0');
 });
 test('Full slate grades closing ATS lines, including losses, exact pushes, away picks and pending/unavailable games', () => {

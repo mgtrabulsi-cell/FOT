@@ -4,14 +4,14 @@ import { loadGameSimulation, loadSimulationAccuracy } from './services/gamewireB
 import { renderSimulationResultsGraphic, renderSimulationTouchdownGraphics, simulationResultsGraphicSnapshot, simulationSlateGraphicSnapshot, simulationPlayerSummarySnapshot, simulationTouchdownSnapshot } from './services/nflSimulationResultsGraphic';
 import type { SimulationResultsGraphicKind } from './services/nflSimulationResultsGraphic';
 import type { Game } from './services/sportsData';
-import { fetchScoreboards } from './services/sportsData';
+import { originalNFLKickoff } from './services/nflOriginalKickoff';
 import type { SimulationStat } from '../supabase/functions/_shared/nflSimulation';
 import { fetchNFLClosingSpread } from './services/nflClosingSpread';
 import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { loadSavedNFLTouchdownOdds } from './services/nflTouchdownOdds';
 import { rankedTouchdownSnapshot } from './services/nflSimulationResultsGraphic';
 
-export default function NFLSimulationResultsDownloads({ games, stat, week }: { games: Game[]; stat: keyof SimulationStat; week?: number }) {
+export default function NFLSimulationResultsDownloads({ games, stat }: { games: Game[]; stat: keyof SimulationStat; week?: number }) {
   const access = useSimulationGraphicAccess();
   const requests = useRef(new Set<AbortController>());
   useEffect(() => () => { for (const controller of requests.current) controller.abort(); }, [access.allowed]);
@@ -26,22 +26,13 @@ export default function NFLSimulationResultsDownloads({ games, stat, week }: { g
         const forecasts = [];
         for (const game of games) {
           signal.throwIfAborted();
-          try { forecasts.push({ eventId: game.eventId, forecast: await loadGameSimulation(game, signal) }); }
+          try { forecasts.push({ eventId: game.eventId, forecast: await loadGameSimulation({ ...game, date: originalNFLKickoff(game) ?? game.date }, signal) }); }
           catch (cause) {
             signal.throwIfAborted();
             console.error('NFL touchdown graphic forecast unavailable', game.eventId, cause);
           }
         }
-        const history = [];
-        if (kind === 'highest-projection' && week) {
-          for (let prior = week - 1; prior >= Math.max(1, week - 4); prior--) {
-            const board = await fetchScoreboards(signal, prior);
-            if (board.failedLeagues.includes('NFL')) throw new Error(`Could not load NFL history for Week ${prior}. Retry the graphic.`);
-            const settled = board.games.filter(game => game.league === 'NFL' && game.status === 'FINAL' && game.seasonYear === games[0]?.seasonYear);
-            if (settled.length) history.push(...(await loadSimulationAccuracy(settled, signal)).games);
-          }
-        }
-        const blob = await renderSimulationResultsGraphic(rankedTouchdownSnapshot(games, forecasts, kind, odds, Date.now(), history));
+        const blob = await renderSimulationResultsGraphic(rankedTouchdownSnapshot(games, forecasts, kind, odds));
         signal.throwIfAborted();
         return blob;
       }
@@ -79,10 +70,10 @@ export default function NFLSimulationResultsDownloads({ games, stat, week }: { g
     <h4>Instagram graphics</h4>
     <div>{(['longest-odds', 'highest-projection'] as const).map(kind => <ResultsGraphicDownload key={kind}
       generate={() => generate(kind)} disabled={false} filename={`GameWire-Touchdowns-${kind}.png`}
-      label={kind === 'longest-odds' ? 'Download · Top 10 longest TD odds' : 'Download · Top 10 highest projected TDs'}
-      description={kind === 'longest-odds' ? 'Published TD scorers ranked by saved pregame anytime TD prices' : 'Skips the six highest-ranked scorers; saved anytime TD odds must be -150 or longer. Prior verified results break ties.'}
+      label={kind === 'longest-odds' ? 'Download · Top 10 longest TD odds' : 'Download · Top 10 highest TD probabilities'}
+      description={kind === 'longest-odds' ? 'Simulated players ranked by saved pregame anytime TD prices' : 'Estimated anytime TD probability from simulated rushing and receiving TD means; no sportsbook price required.'}
       alt="Ranked GameWire touchdown projections for the selected slate"
-      snapshotNote="Only players assigned at least one touchdown in the published game projection qualify." />)}</div>
+      snapshotNote="Players need a positive simulated rushing or receiving touchdown projection." />)}</div>
     {games.some(game => game.status === 'FINAL') && <div>{(['games', 'players', 'performances', 'slate', 'winners', 'player-summary', 'touchdowns'] as const).map(kind => <ResultsGraphicDownload key={kind} generate={() => generate(kind)} disabled={false}
       filename={`GameWire-Weekly-Simulation-${kind === 'touchdowns' ? 'Touchdown-Scorers' : kind === 'player-summary' ? 'Player-Top-3-Categories' : kind === 'winners' ? 'Full-Slate-Winners' : kind === 'slate' ? 'Full-Slate-Spreads' : kind === 'games' ? 'Games' : kind === 'performances' ? 'Full-Player-Performances' : stat}.png`}
       label={kind === 'touchdowns' ? 'Download · All touchdown calls that scored' : kind === 'player-summary' ? 'Download · Player top 3 by category' : kind === 'winners' ? 'Download · Full slate winners' : kind === 'slate' ? 'Download · Full slate spreads' : kind === 'games' ? 'Download Instagram · Game results' : kind === 'performances' ? 'Download Instagram · Full Player Performances' : 'Download Instagram · Player props'}

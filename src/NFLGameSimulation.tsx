@@ -141,7 +141,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         failures = 0;
         setError('');
         setResponse(result);
-        if (result.status === 'ready' && !originalKickoff) onForecast?.(result);
+        if (result.status === 'ready' && !originalKickoff && Date.parse(result.kickoff) === Date.parse(game.date)) onForecast?.(result);
         if (result.status === 'ready') setForecast(previous => previous?.eventId === result.eventId
           && Date.parse(previous.kickoff) === Date.parse(result.kickoff)
           && Date.parse(previous.forecastAt ?? '') > Date.parse(result.forecastAt ?? '') ? previous : result);
@@ -237,7 +237,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         <p role={locked ? 'alert' : 'status'}>{locked ? error : `${forecast ? 'Your saved simulation remains available while updates reconnect.' : 'Preparing your simulation. A feed interruption is delaying updates.'} Automatic retries continue, including when your connection returns.`}</p>
       </div>}
       {error && displayed && <p className="nfl-simulation-caption" role="status">Showing the saved simulation. Updates could not connect; automatic retries continue.</p>}
-      {originalKickoff && displayed && <p className="nfl-simulation-caption">Original pregame forecast for the 1:00 PM ET kickoff. This simulation was not updated for the rescheduled game and is not used for current picks.</p>}
+      {displayed && (originalKickoff || Date.parse(displayed.kickoff) !== Date.parse(game.date)) && <p className="nfl-simulation-caption">Original pregame forecast. This simulation was not updated for the rescheduled kickoff and is not used for current picks.</p>}
       {displayed?.warnings.filter(warning => warning.startsWith('Device storage could not save')).map(warning =>
         <p key={warning} className="nfl-simulation-caption" role="alert">{warning}</p>)}
       {!response && !error && <p role="status">Loading the saved GamewAIre simulation…</p>}
