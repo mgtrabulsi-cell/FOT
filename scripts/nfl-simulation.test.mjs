@@ -1418,14 +1418,17 @@ test('Started games read original v4/v5 archives without jobs, quota, regenerati
     assert.equal(api.fetched, 0);
   }
 });
-test('Started games never manufacture missing forecasts or unlock a rescheduled archive', async () => {
+test('Started games never manufacture forecasts and rescheduled games retain the locked original', async () => {
   const missing = backendFixture();
   await assert.rejects(loadNFLGameSimulation(missing.admin, game.id, missing.kickoff, { home: '1', away: '2' },
     async () => { throw new Error('No quota'); }, Date.parse(missing.kickoff) + 1000), /No saved pregame simulation/);
   assert.deepEqual(missing.calls, []);
   const saved = backendFixture({ ready: true });
-  await assert.rejects(loadNFLGameSimulation(saved.admin, game.id, new Date(Date.parse(saved.kickoff) + 86400000).toISOString(),
-    { home: '1', away: '2' }, async () => { throw new Error('No quota'); }, Date.parse(saved.kickoff) + 1000), /locked after kickoff/);
+  const original = await loadNFLGameSimulation(saved.admin, game.id, new Date(Date.parse(saved.kickoff) + 86400000).toISOString(),
+    { home: '1', away: '2' }, async () => { throw new Error('No quota'); }, Date.parse(saved.kickoff) + 1000);
+  assert.equal(original.status, 'ready');
+  assert.equal(original.kickoff, saved.kickoff);
+  assert.equal(original.refreshing, false);
   saved.initial.forecastAt = saved.kickoff;
   await assert.rejects(loadNFLGameSimulation(saved.admin, game.id, saved.kickoff, { home: '1', away: '2' },
     async () => { throw new Error('No quota'); }, Date.parse(saved.kickoff) + 1000), /invalid or mismatched forecast/);
