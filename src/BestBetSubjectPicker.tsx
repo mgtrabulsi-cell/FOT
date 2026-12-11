@@ -91,6 +91,6 @@ export default function BestBetSubjectPicker({ sport, value, onChoose, children,
         {!loading && !error && players.length > 0 && !players.some(row => row.name.toLowerCase().includes(query.trim().toLowerCase())) && <p>No matching players.</p>}
       </>}
     </details>
-    <div className="best-bet-selection-fields">{children}</div>
+    {children && <div className="best-bet-selection-fields">{children}</div>}
   </div>;
 }

@@ -240,16 +240,18 @@ test('Manual builder restores account-owned drafts and synchronously saves edits
   };
   let tree = render();
   assert.equal(find(tree, node => node.type === 'textarea').props.value, 'Saved selection');
+  find(tree, node => node.type === 'label' && node.props.children?.[0] === 'Sport / league').props.children[1].props.onChange({ target: { value: 'Rugby' } });
+  assert.equal(JSON.parse(saved.get('gamewire:best-bet-draft:v1:owner')).entries[0].sport, 'Rugby');
+  tree = render();
   find(tree, node => node.type === 'textarea').props.onChange({ target: { value: 'Edited independent straight' } });
   assert.equal(JSON.parse(saved.get('gamewire:best-bet-draft:v1:owner')).entries[0].selection, 'Edited independent straight');
   find(render(), node => typeof node.props?.onChoose === 'function').props.onChoose('NBA', participant);
   assert.equal(JSON.parse(saved.get('gamewire:best-bet-draft:v1:owner')).entries[0].participant.subject.image, participant.subject.image);
   assert.equal(JSON.parse(saved.get('gamewire:best-bet-draft:v1:owner')).entries[0].sport, 'NBA');
   tree = render();
-  const picker = find(tree, node => typeof node.props?.onChoose === 'function');
-  const bet = find(picker.props.children, node => node.type === 'textarea');
+  const bet = find(tree, node => node.type === 'textarea');
   assert.equal(bet.props.value, 'Edited independent straight', 'Choosing a player retains the bet in that player card');
-  assert.equal(find(picker.props.children, node => node.type === 'label' && Array.isArray(node.props?.children)
+  assert.equal(find(tree, node => node.type === 'label' && Array.isArray(node.props?.children)
     && node.props.children[0] === 'Bet for Player').props.children[0], 'Bet for Player');
   bet.props.onChange({ target: { value: 'Over 65.5 receiving yards' } });
   assert.equal(JSON.parse(saved.get('gamewire:best-bet-draft:v1:owner')).entries[0].selection, 'Over 65.5 receiving yards');
@@ -258,7 +260,6 @@ test('Manual builder restores account-owned drafts and synchronously saves edits
   state.length = 0; tree = render();
   assert.equal(find(tree, node => node.type === 'fieldset').props.disabled, true);
   assert.equal(saved.get('gamewire:best-bet-draft:v1:owner'), 'invalid json', 'Invalid drafts are never silently overwritten');
-  assert.doesNotMatch(readFileSync(new URL('../src/BestBetGraphicBuilder.tsx', import.meta.url), 'utf8'), /<label>Sport/);
   assert.doesNotMatch(readFileSync(new URL('../src/ParlayGraphicBuilder.tsx', import.meta.url), 'utf8'), /Entry method|NBA \/ NFL roster picker/);
 });
 test('Best Bet roster picker loads only on opening and stores verified player/team snapshots with explicit retry errors', async () => {

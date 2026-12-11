@@ -46,10 +46,10 @@ export default function BestBetGraphicBuilder({ userId }: { userId: string }) {
       </div>
       <small>Electric-blue, name-only cards using GameWire fonts. No player faces, photos, or team logos appear in Best Bet exports.</small>
       {value.entries.map((row, index) => <fieldset key={row.id}><legend>Straight bet {index + 1}</legend>
-        <BestBetSubjectPicker sport={row.sport} value={row.participant} allowPhotos={false} onChoose={(sport, participant) => edit(row.id, { ...(participant ? { sport } : {}), participant })}>
         <div className="parlay-fields">
+        {!row.participant && <label>Sport / league<input maxLength={32} value={row.sport} onChange={event => edit(row.id, { sport: event.target.value })} /></label>}
         <label>American odds (optional)<input maxLength={12} placeholder="-110" value={row.odds} onChange={event => edit(row.id, { odds: event.target.value })} /></label>
-        <label className="parlay-wide">{row.participant ? `Bet for ${row.participant.subject.name}` : 'Bet / selection'}<textarea maxLength={200}
+        <label className="parlay-wide">{row.participant ? `Bet for ${row.participant.subject.name}` : 'Type your bet (no dropdown required)'}<textarea maxLength={200}
           placeholder={row.participant ? 'Over 60.5 receiving yards / Moneyline / Spread -3.5' : 'Player / team, side, exact line and stat'}
           value={row.selection} onChange={event => edit(row.id, { selection: event.target.value })} /></label>
         <label>Result mark<select value={row.result} onChange={event => {
@@ -57,7 +57,9 @@ export default function BestBetGraphicBuilder({ userId }: { userId: string }) {
           if (result === 'pending' || result === 'hit' || result === 'miss') edit(row.id, { result });
         }}><option value="pending">Pregame / no mark</option><option value="hit">Hit / green check</option><option value="miss">Miss / red X</option></select></label>
         <button type="button" disabled={value.entries.length === 1} onClick={() => update({ ...value, entries: value.entries.filter(entry => entry.id !== row.id) })}>Remove straight {index + 1}</button>
-      </div></BestBetSubjectPicker></fieldset>)}
+      </div>
+      <BestBetSubjectPicker sport={row.sport} value={row.participant} allowPhotos={false} onChoose={(sport, participant) => edit(row.id, { ...(participant ? { sport } : {}), participant })} />
+      </fieldset>)}
       <button type="button" disabled={value.entries.length >= 8} onClick={() => update({ ...value, entries: [...value.entries, newBestBetEntry()] })}>Add straight bet · {value.entries.length}/8</button>
       <p>{bestBetGraphicError(value) ?? 'Ready to download.'}</p>
       <button type="button" disabled={!!bestBetGraphicError(value)} onClick={() => void download()}>{busy ? 'Creating graphic...' : `Create Best Bet PNGs · 768 x ${bestBetGraphicHeight(value.entries.length)}`}</button>

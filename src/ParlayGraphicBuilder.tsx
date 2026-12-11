@@ -45,6 +45,7 @@ export default function ParlayGraphicBuilder({ value, onChange, standalone = fal
     </div><label className="parlay-checkbox"><input type="checkbox" checked={value.images} onChange={(e) => update({ images: e.target.checked })} />Include attached photos</label>
     {!standalone && <small>Combined odds are never calculated from individual legs. Verify the actual sportsbook price. Photos are never auto-filled; attach your own artwork per leg or turn off images for a name-only graphic that renders offline.</small>}</fieldset>
     <fieldset disabled={rendering || value.legs.length >= 8}><legend>Add player / team name · {value.legs.length}/8</legend>
+      <button type="button" onClick={() => update({ legs: [...value.legs, newManualParlayLeg()] })}>Add manual bet</button>
       <BestBetSubjectPicker sport={value.legs.at(-1)?.sport ?? 'NFL'} onChoose={(league, participant) => {
         if (!participant || value.legs.length >= 8) return;
         const roster = league === 'NBA' || league === 'NFL';
@@ -55,9 +56,7 @@ export default function ParlayGraphicBuilder({ value, onChange, standalone = fal
             teamId: participant.subject.teamId, teamName: participant.subject.teamName, teamLogo: participant.subject.teamLogo,
             color: participant.subject.color },
           market: roster && player ? parlayMarkets[league === 'NBA' ? 'NBA' : 'NFL'][0] : '', side: 'At least', line: '' }] });
-      }}>
-        <button type="button" onClick={() => update({ legs: [...value.legs, newManualParlayLeg()] })}>Add a typed name instead</button>
-      </BestBetSubjectPicker>
+      }} />
     </fieldset>
     <datalist id={sportListId}>{['NHL', 'Soccer', 'UFC', 'College Football', 'College Basketball', 'MLB', 'WNBA', 'Tennis', 'Golf', 'Boxing'].map((name) => <option key={name} value={name} />)}</datalist>
     <ol className="parlay-leg-list">{value.legs.map((leg, index) => <li key={leg.id}>
