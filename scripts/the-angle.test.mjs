@@ -381,7 +381,7 @@ test('Separate picks preserve IDs and independent grades, and reject malformed r
   assert.equal('published_at' in saved, false);
 });
 
-test('Pick categories survive saves and reads, with independent records and no sprinkle results counted', () => {
+test('Pick categories survive saves and reads, with sprinkle wins counted only as straight wins', () => {
   const picks = ['straight', 'parlay', 'sprinkle'].flatMap((category, categoryIndex) =>
     ['hit', 'miss', 'pending'].map((result, resultIndex) => ({
       id: `a8541111-1111-4111-8111-1111111111${categoryIndex}${resultIndex}`,
@@ -394,12 +394,12 @@ test('Pick categories survive saves and reads, with independent records and no s
   assert.deepEqual(angleWriteFields(story, 'published').picks, picks);
   for (const category of ['straight', 'parlay']) {
     const record = angleSportRecords([story], category).find((sport) => sport.key === 'NFL');
-    assert.equal(record.wins, 1);
+    assert.equal(record.wins, category === 'straight' ? 2 : 1);
     assert.equal(record.losses, 1);
   }
-  assert.equal(publishedAnglePicks([story]).length, 9, 'Sprinkles remain public without entering either record');
+  assert.equal(publishedAnglePicks([story]).length, 9, 'All Sprinkles remain public');
   const changed = { ...story, picks: picks.map((pick) => pick.category === 'straight' ? { ...pick, category: 'sprinkle' } : pick) };
-  assert.equal(angleSportRecords([changed])[0].wins, 0);
+  assert.equal(angleSportRecords([changed])[0].wins, 2);
   assert.equal(angleSportRecords([changed], 'parlay')[0].wins, 1);
 });
 

@@ -89,7 +89,8 @@ export const angleSportGameId = (key: typeof angleSports[number]['key']) => `${k
 export function angleSportRecords(stories: Angle[], category: Exclude<PickCategory, 'sprinkle'> = 'straight') {
   const records = [nflSport, ...angleSports].map((sport) => ({ ...sport, wins: 0, losses: 0 }));
   for (const { story, pick } of publishedAnglePicks(stories)) {
-    if (pickCategory(pick) !== category) continue;
+    const type = pickCategory(pick);
+    if (type !== category && !(category === 'straight' && type === 'sprinkle' && pick.result === 'hit')) continue;
     const record = records.find((sport) => sport.key === angleSport(story.game_id).key);
     if (record && pick.result === 'hit') record.wins += 1;
     if (record && pick.result === 'miss') record.losses += 1;

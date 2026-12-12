@@ -53,7 +53,7 @@ test('Analyst straight results export is admin-only and independent of visible s
   assert.doesNotMatch(renderToStaticMarkup(createElement(Results, { user: null })), /Analyst result download/);
 });
 
-test('Separate Straight and Parlay records exclude Sprinkles while type and sport filters preserve every pick', () => {
+test('Only winning Sprinkles count toward the Straight record without changing feed filters', () => {
   const stories = [{
     ...rows[0], picks: [
       { id: 'straight-hit', text: 'Straight win', result: 'hit', category: 'straight' },
@@ -67,7 +67,7 @@ test('Separate Straight and Parlay records exclude Sprinkles while type and spor
     const html = renderToStaticMarkup(createElement(Results, { user: null }));
     assert.match(html, /Straight record/);
     assert.match(html, /Parlay record/);
-    assert.equal((html.match(/1 Wins/g) ?? []).length, 1, 'Sprinkle win is not counted');
+    assert.equal((html.match(/2 Wins/g) ?? []).length, 1, 'Sprinkle win counts only in the Straight record');
     assert.equal((html.match(/1 Losses/g) ?? []).length, 1, 'Sprinkle loss is not counted');
     const feed = html.slice(html.indexOf('id="results-picks-feed"'));
     assert.equal((feed.match(/<article /g) ?? []).length, count);

@@ -105,20 +105,19 @@ export default function OurResults({ user }: { user: User | null }) {
     {!loaded && !error && <p role="status">Loading results...</p>}
     {admin && <ResultsGraphicDownload generate={() => renderAnalystResultsGraphic(rows)} disabled={!loaded || refreshing || busy || !!error}
       filename="GameWire-Analyst-Desk-Straights-Results.png"
-      description="1080 x 1350 PNG. All-time straight record plus your top three sports by win rate, then wins. Parlays, sprinkles and pending picks excluded. Filters do not change the export; fewer sports appear if fewer have settled records."
+      description="1080 x 1350 PNG. All-time straight record plus your top three sports by win rate, then wins. Includes winning Sprinkles only. Filters do not change the export."
       alt="Analyst Desk straight-pick results and top three sports records" />}
     {loaded && (['straight', 'parlay'] as const).map((category) => {
-      const categoryPicks = picks.filter(({ pick }) => pickCategory(pick) === category);
       const categoryRecords = angleSportRecords(rows, category);
       return <details className="results-records" key={category}>
       <summary>
         <span>{pickCategoryLabels[category]} record</span>
-        <strong><span className="results-record-wins">{categoryPicks.filter(({ pick }) => pick.result === 'hit').length} Wins</span>
+        <strong><span className="results-record-wins">{categoryRecords.reduce((sum, sport) => sum + sport.wins, 0)} Wins</span>
           <span aria-hidden="true"> - </span>
-          <span className="results-record-losses">{categoryPicks.filter(({ pick }) => pick.result === 'miss').length} Losses</span></strong>
+          <span className="results-record-losses">{categoryRecords.reduce((sum, sport) => sum + sport.losses, 0)} Losses</span></strong>
         <small>Record by sport</small>
       </summary>
-      <p>All published {pickCategoryLabels[category].toLowerCase()} picks across all weeks. Hit counts as a win; Missed counts as a loss. Pending picks and all sprinkles are excluded. Each parlay counts once, not once per leg.</p>
+      <p>All published {pickCategoryLabels[category].toLowerCase()} picks across all weeks. Hit counts as a win; Missed counts as a loss. Pending picks are excluded. {category === 'straight' ? 'Winning Sprinkles add wins; missed Sprinkles do not add losses.' : 'Sprinkles are excluded. Each parlay counts once, not once per leg.'}</p>
       <table aria-label={`${pickCategoryLabels[category]} admin-reported wins and losses by sport`}>
         <thead><tr><th scope="col">Sport</th><th scope="col">Wins</th><th scope="col">Losses</th></tr></thead>
         <tbody>{categoryRecords.map((sport) => <tr key={sport.key} className={selectedSport === sport.key ? 'results-sport-selected' : undefined}>
@@ -132,7 +131,7 @@ export default function OurResults({ user }: { user: User | null }) {
     {loaded && <div className="results-feed-filter" role="group" aria-label="Filter picks by type">
       <button type="button" aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)}>All types</button>
       {pickCategories.map((category) => <button type="button" key={category} aria-pressed={selectedCategory === category} onClick={() => setSelectedCategory(category)}>{pickCategoryLabels[category]}</button>)}
-      <p>Sprinkles remain visible and can be graded, but never count toward a record.</p>
+      <p>Winning Sprinkles count toward the Straight record. Missed and pending Sprinkles do not count.</p>
     </div>}
     {loaded && <div className="results-feed-filter">
       <p role="status">{sportLabel ? `${sportLabel} picks` : 'All sports'} · {selectedCategory ? pickCategoryLabels[selectedCategory] : 'All types'} · {visiblePicks.length} {visiblePicks.length === 1 ? 'pick' : 'picks'} · All weeks</p>

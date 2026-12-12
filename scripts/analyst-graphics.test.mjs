@@ -18,9 +18,9 @@ const story = (sport, wins, losses, category = 'straight', status = 'published')
 test('Analyst graphic contains straights only and ranks three real sports by rate then settled wins', () => {
   const sections = recordSections([story('NFL', 6, 4), story('NBA', 8, 2), story('NHL', 4, 1), story('UFC', 1, 0),
     story('CFB', 100, 0, 'parlay'), story('UCL', 100, 0, 'sprinkle'), story('SOCCER', 100, 0, 'straight', 'draft')]);
-  assert.deepEqual(Array.from(sections, row => row.title), ['ALL STRAIGHTS', '#1 SPORT / NBA', '#2 SPORT / NHL', '#3 SPORT / NFL']);
-  assert.equal(sections[0].wins, 19); assert.equal(sections[0].losses, 7);
-  assert.equal(sections[1].hitRate, .8); assert.equal(sections[2].hitRate, .8);
+  assert.deepEqual(Array.from(sections, row => row.title), ['ALL STRAIGHTS', '#1 SPORT / UCL', '#2 SPORT / NBA', '#3 SPORT / NHL']);
+  assert.equal(sections[0].wins, 119); assert.equal(sections[0].losses, 7);
+  assert.equal(sections[1].hitRate, 1); assert.equal(sections[2].hitRate, .8);
 });
 test('Sport leaderboard needs at least five decisive settled straights; small sports still count in overall record', () => {
   const sections = recordSections([story('UCL', 1, 0), story('NFL', 4, 0), story('NBA', 4, 1), story('NHL', 5, 0)]);
