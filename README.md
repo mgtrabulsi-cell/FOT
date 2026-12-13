@@ -1,6 +1,6 @@
 # GameWire
 
-On **The Wire → NFL → GamewAIre simulations**, **The Weekly Triple** ranks up to three receiving performances for the selected week using available pregame simulations. It shows projected receptions, receiving yards, and receiving touchdowns. The ranking equally weights mean and 10th-percentile production (one point per catch, one per ten yards, six per receiving touchdown); it is not a joint hit probability.
+On **The Wire → NFL → GamewAIre simulations**, **The Weekly Triple** ranks up to three receiving performances for the selected week using available pregame simulations. Projected receptions, receiving yards, and receiving touchdowns are displayed as rounded whole numbers. The ranking uses unrounded values and equally weights mean and 10th-percentile production (one point per catch, one per ten yards, six per receiving touchdown); it is not a joint hit probability.
 
 For a manual graphic entry, type the sport and selection directly in Best Bets, or choose **Add manual bet** in the Parlay builder. The player/team picker is optional.
 

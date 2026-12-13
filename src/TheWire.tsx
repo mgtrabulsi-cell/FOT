@@ -57,7 +57,7 @@ function NFLReceivingLeaders({ games, forecasts }: { games: Parameters<typeof nf
       <p>{ready}/{games.length} game simulations available. Ranking weighs average production and conservative stat projections equally; it is not a probability.</p>
       {leaders.length ? <ol>{leaders.map(player => <li key={player.id}>
         <strong>{player.name} · {player.team}</strong> <small>{player.matchup}</small>
-        <p>{player.receptions.toFixed(1)} REC · {player.yards.toFixed(1)} REC YDS · {player.touchdowns.toFixed(2)} REC TD</p>
+        <p>{Math.round(player.receptions)} REC · {Math.round(player.yards)} REC YDS · {Math.round(player.touchdowns)} REC TD</p>
       </li>)}</ol> : <p>No complete receiving projections available yet.</p>}
     </div>
   </details>;
