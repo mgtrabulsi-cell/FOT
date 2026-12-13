@@ -518,6 +518,8 @@ function App() {
   const [notificationHash, setNotificationHash] = useState(window.location.hash);
   const [storyOpenKey, setStoryOpenKey] = useState(0);
   const [view, setView] = useState<AppView>(() => viewFromHash(window.location.hash) ?? 'Wire');
+  const wireVisibleRef = useRef(false);
+  wireVisibleRef.current = view === 'Wire';
   const [statHubMode, setStatHubMode] = useState<'Players' | 'Teams' | 'Matchups'>('Players');
   const [teamLogTarget, setTeamLogTarget] = useState<{ league: 'NFL' | 'NBA'; team: Team; season: number } | null>(null);
   const teamLogsOpen = view === 'Players' && statHubMode === 'Teams';
@@ -570,10 +572,12 @@ function App() {
     let receivedFreshSchedule = false;
     const snapshot = readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`);
     const saved = snapshot?.games ?? [];
+    let latestSchedule = saved;
     setNBAGames(saved); setNBAGamesDate(selectedNBADate); setNBAStatus(saved.length ? 'ready' : 'loading'); setNBAError('');
     if (snapshot) setNBAWarmReadyKey(`${selectedNBADate}:${nbaRetry}`);
     if (!saved.length) void fetchStoredNBAScoreboard(selectedNBADate, controller.signal).then((stored) => {
       if (active && !receivedFreshSchedule && stored !== null) {
+        latestSchedule = stored;
         saveRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`, { games: stored, nflWeek: null, failedLeagues: [] });
         setNBAGames(stored); setNBAStatus('ready');
         setNBAWarmReadyKey(`${selectedNBADate}:${nbaRetry}`);
@@ -588,6 +592,7 @@ function App() {
         const next = await fetchNBAScoreboard(selectedNBADate, controller.signal);
         if (active) {
           receivedFreshSchedule = true;
+          latestSchedule = next;
           setNBAGames(next); setNBAStatus('ready'); setNBAError('');
         }
       } catch (cause) {
@@ -602,11 +607,14 @@ function App() {
       }
     };
     void refresh();
+    let ticks = 0;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'hidden') return;
+      ticks++;
+      if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+      if (ticks % 3 !== 0 && !(wireVisibleRef.current && latestSchedule.some(game => game.status === 'LIVE'))) return;
       if (!nbaDateOverride && selectedNBADate !== nbaCalendarDate()) setSelectedNBADate(nbaCalendarDate());
       else void refresh();
-    }, 30_000);
+    }, 10_000);
     return () => { active = false; controller.abort(); window.clearInterval(timer); };
   }, [selectedNBADate, nbaDateOverride, nbaRetry]);
   useEffect(() => {
@@ -1217,10 +1225,13 @@ function App() {
     };
 
     void refresh();
+    let ticks = 0;
     const refreshId = window.setInterval(() => {
-      pruneExpiredLockerRoomUpdates();
-      void refresh();
-    }, 30_000);
+      ticks++;
+      if (ticks % 3 === 0) pruneExpiredLockerRoomUpdates();
+      if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+      if (ticks % 3 === 0 || (wireVisibleRef.current && gamesRef.current.some(game => game.status === 'LIVE'))) void refresh();
+    }, 10_000);
     return () => {
       current = false;
       controller.abort();
