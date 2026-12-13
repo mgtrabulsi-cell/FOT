@@ -1,5 +1,7 @@
 # GameWire
 
+On **The Wire → NFL → GamewAIre simulations**, **The Weekly Triple** ranks up to three receiving performances for the selected week using available pregame simulations. It shows projected receptions, receiving yards, and receiving touchdowns. The ranking equally weights mean and 10th-percentile production (one point per catch, one per ten yards, six per receiving touchdown); it is not a joint hit probability.
+
 For a manual graphic entry, type the sport and selection directly in Best Bets, or choose **Add manual bet** in the Parlay builder. The player/team picker is optional.
 
 Parlay and Best Bet builders export the supplied 768 × 960 PNG template at its native size, with up to four entries per page. Partial pages evenly space the filled boxes over a full stadium image rather than stretching a narrow strip between picks. The stadium layer is brightened and saturated, and the original floodlights fade into it beneath the sport label without recoloring the panels or text. The header uses the separate GameWire logo asset. Pick rows use larger primary text with width limits to keep long labels inside the panel. Five to eight entries produce two PNGs; Angle publishing counts each page toward the four-attachment limit.

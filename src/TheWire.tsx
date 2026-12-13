@@ -6,6 +6,7 @@ import { NFLSimulationResults } from './NFLSimulationAccuracy';
 import type { SimulationResultsWeek } from './NFLSimulationAccuracy';
 import { useNFLBoardSimulations } from './useNFLBoardSimulations';
 import { originalNFLKickoff } from './services/nflOriginalKickoff';
+import { nflReceivingLeaders } from './services/nflReceivingLeaders';
 import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
 import { useSwipeBack } from './useSwipeBack';
 import { Activity, ChevronLeft, ChevronRight, MapPin, Star, Tv } from 'lucide-react';
@@ -44,6 +45,23 @@ import { fetchTeamComparisonRanks, teamComparisonMetrics } from './services/team
 import type { TeamComparisonRank, TeamComparisonRanks } from './services/teamComparisonRanks.ts';
 
 import type { WireTeamPicks } from './services/wireTeamPicks';
+
+function NFLReceivingLeaders({ games, forecasts }: { games: Parameters<typeof nflReceivingLeaders>[0]; forecasts: Parameters<typeof nflReceivingLeaders>[1] }) {
+  const { ready, leaders } = nflReceivingLeaders(games, forecasts);
+  return <details className="nba-simulation-leaders">
+    <summary className="nba-simulation-leaders-toggle">
+      <span><span className="eyebrow">THE WEEKLY TRIPLE</span><strong>Top 3 projected NFL receiving performances</strong></span>
+      <i className="nba-simulation-leaders-chevron" aria-hidden="true" />
+    </summary>
+    <div className="nba-simulation-leaders-content">
+      <p>{ready}/{games.length} game simulations available. Ranking weighs average production and conservative stat projections equally; it is not a probability.</p>
+      {leaders.length ? <ol>{leaders.map(player => <li key={player.id}>
+        <strong>{player.name} · {player.team}</strong> <small>{player.matchup}</small>
+        <p>{player.receptions.toFixed(1)} REC · {player.yards.toFixed(1)} REC YDS · {player.touchdowns.toFixed(2)} REC TD</p>
+      </li>)}</ol> : <p>No complete receiving projections available yet.</p>}
+    </div>
+  </details>;
+}
 type TheWireProps = {
   resultsWeek?: SimulationResultsWeek;
   teamPicks?: WireTeamPicks;
@@ -1032,6 +1050,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           <p role="status">Sign in to view GamewAIre simulation scores.</p>
         </div>}
         {pregameView === 'simulation' && Object.values(simulationErrors).some(issue => !/sign in/i.test(issue)) && <p className="nfl-simulation-caption" role="status">Some simulation updates could not connect. Saved scores remain visible; automatic retries continue.</p>}
+        {pregameView === 'simulation' && <NFLReceivingLeaders games={nflGames} forecasts={boardSimulations} />}
         {pregameView === 'simulation' && Object.values(boardSimulations).some(result => result.warnings?.some(warning => warning.startsWith('Device storage could not save'))) && <p className="nfl-simulation-caption" role="alert">Some simulations could not be saved on this device. Check available storage and keep the app open while it retries.</p>}
         <div className="wire-board nfl-wire-board" ref={boardRef}>
           <header className="wire-board-header">
