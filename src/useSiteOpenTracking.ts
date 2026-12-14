@@ -46,3 +46,35 @@ export function useSiteOpenTracking(userId: string | null | undefined, enabled =
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [userId, enabled]);
 }
+
+export function useGuestPageTracking(userId: string | null | undefined, enabled: boolean, page: string) {
+  useEffect(() => {
+    if (!supabase || !enabled || userId || !page) return;
+    const client = supabase;
+    let session: string | null;
+    try { session = sessionStorage.getItem('gamewire-guest-session'); } catch { return; }
+    if (!session) return;
+    let last = document.visibilityState === 'visible' ? performance.now() : null;
+    let viewed = false;
+    const send = () => {
+      if (last === null) return;
+      const now = performance.now();
+      const elapsed = Math.min(30_000, Math.floor(now - last));
+      last = now;
+      if (viewed && elapsed === 0) return;
+      const visit = !viewed;
+      viewed = true;
+      void Promise.resolve(client.rpc('record_guest_page_activity', {
+        guest_session: session, page_name: page, visible_ms: elapsed, page_view: visit,
+      })).then(({ error }) => { if (error) throw error; }).catch(cause => console.warn('Could not record guest page activity', cause));
+    };
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') { send(); last = null; }
+      else if (last === null) { last = performance.now(); send(); }
+    };
+    send();
+    const timer = window.setInterval(send, 15_000);
+    document.addEventListener('visibilitychange', visibility);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', visibility); send(); };
+  }, [userId, enabled, page]);
+}

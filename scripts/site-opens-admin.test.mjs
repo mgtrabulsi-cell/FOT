@@ -47,6 +47,7 @@ function setup(initialRole, options = {}) {
       rpc: async (name) => {
         calls.push(name);
         if (options.rpcError) return { error: new Error('Denied') };
+        if (name === 'owner_guest_page_activity') return { data: { average_seconds: 95, pages: [{ page: 'Wire', views: 8 }] } };
         return { data: name === 'owner_user_activity' ? [row, { ...row, user_id: 'owner', display_name: 'Owner', open_count: 0, last_opened_at: null }]
           : [{ sessions: 4, total_opens: 8, active_week: 3, last_opened_at: row.last_opened_at }] };
       },
@@ -79,7 +80,9 @@ test('admins and owners can list registered accounts, visits, last sign-in and g
   for (const role of ['admin', 'owner']) {
     const app = setup(role);
     await app.settle();
-    assert.deepEqual(app.calls, ['owner_user_activity', 'owner_guest_activity']);
+    assert.deepEqual(app.calls, ['owner_user_activity', 'owner_guest_activity', 'owner_guest_page_activity']);
+    assert.match(app.text(), /1m 35s/);
+    assert.match(app.text(), /Wire: 8 views/);
     assert.match(app.text(), /Test Admin/);
     assert.match(app.text(), /admin@example.test/);
     assert.match(app.text(), /Visible to admins and the owner/);
@@ -122,7 +125,7 @@ test('changing from an admin account to a regular member immediately hides prior
   assert.equal(app.nodes().length, 0);
   await app.settle();
   assert.equal(app.nodes().length, 0);
-  assert.equal(app.calls.length, 2);
+  assert.equal(app.calls.length, 3);
 });
 
 test('install and upgrade SQL consistently enforce owner/admin access and revoke anonymous execution', () => {

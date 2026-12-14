@@ -15,6 +15,7 @@ type UserActivity = {
   score_alert_devices: number;
 };
 type GuestActivity = { sessions: number; total_opens: number; active_week: number; last_opened_at: string | null };
+type GuestPageActivity = { average_seconds: number | null; pages: { page: string; views: number }[] };
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -42,6 +43,7 @@ export default function OwnerUserActivity({ user }: { user: User }) {
   const isOwner = role === 'owner';
   const [rows, setRows] = useState<UserActivity[] | null>(null);
   const [guests, setGuests] = useState<GuestActivity | null>(null);
+  const [guestPages, setGuestPages] = useState<GuestPageActivity | null>(null);
   const [guestError, setGuestError] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -53,6 +55,7 @@ export default function OwnerUserActivity({ user }: { user: User }) {
     let active = true;
     setRows(null);
     setGuests(null);
+    setGuestPages(null);
     setGuestError('');
     setError('');
     void Promise.resolve(supabase.from('livewire_roles').select('role').eq('user_id', user.id).maybeSingle())
@@ -94,6 +97,8 @@ export default function OwnerUserActivity({ user }: { user: User }) {
           setGuestError('');
         }
       }
+      const { data: metrics, error: metricsError } = await supabase.rpc('owner_guest_page_activity');
+      setGuestPages(!metricsError && Array.isArray(metrics?.pages) ? metrics as GuestPageActivity : null);
     } catch (cause) {
       console.error('Could not refresh admin visit activity', cause);
       setError('Could not refresh visit activity. Try again.');
@@ -153,6 +158,11 @@ export default function OwnerUserActivity({ user }: { user: User }) {
       </li>)}
     </ol>}
     <h3>Guest visits</h3>
+    <p>Average foreground time per guest session: <b>{guestPages?.average_seconds != null
+      ? `${Math.floor(guestPages.average_seconds / 60)}m ${Math.floor(guestPages.average_seconds % 60)}s` : 'Not available yet'}</b></p>
+    <h4>Most visited guest pages</h4>
+    {guestPages?.pages.length ? <ol>{guestPages.pages.map(page => <li key={page.page}>{page.page}: {page.views.toLocaleString()} views</li>)}</ol>
+      : <p>No guest page views available yet.</p>}
     <div className="owner-users-stats" aria-label="Guest activity">
       <span><b>{guests ? guests.sessions.toLocaleString() : '—'}</b><small>GUEST SESSIONS</small></span>
       <span><b>{guests ? guests.total_opens.toLocaleString() : '—'}</b><small>GUEST OPENS</small></span>

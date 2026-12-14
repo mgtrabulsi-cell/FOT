@@ -23,7 +23,7 @@ import { readGameDetailsSnapshot, readRenderSnapshot, saveRenderSnapshot, subscr
 import type { FavoriteTarget, Game, NFLGameDetails, NFLPlayerStatKey, NFLSkillPlayer, Team } from './services/sportsData';
 import { FavoritePersistence, readFavorites } from './services/favoritePersistence';
 import { useLockerRoomHistory } from './useLockerRoomHistory';
-import { useSiteOpenTracking } from './useSiteOpenTracking';
+import { useGuestPageTracking, useSiteOpenTracking } from './useSiteOpenTracking';
 import NotificationOnboarding from './NotificationOnboarding';
 import type { DenItem, DenNewsFeedItem, DenPlayItem, DenScoreItem, PlayerHistory } from './useLockerRoomHistory';
 import AuthScreen, { ResetPasswordScreen } from './AuthScreen';
@@ -750,6 +750,7 @@ function App() {
   useEffect(() => subscribeForegroundRefresh(() => setScoreboardRetry((value) => value + 1)), []);
   useOfflineSnapshots(games, sportsView && deletedAccount === null && (!!authUser || guestMode));
   useSiteOpenTracking(authUser?.id, deletedAccount === null && !authLoading && (!!authUser || guestMode));
+  useGuestPageTracking(authUser?.id, deletedAccount === null && !authLoading && guestMode, view);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const notificationEventId = /^#wire\/game\/(\d+)$/i.exec(notificationHash)?.[1] ?? null;
   const nbaNotification = nbaNotificationFromHash(notificationHash);
