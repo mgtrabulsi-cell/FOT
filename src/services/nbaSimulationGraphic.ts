@@ -28,8 +28,6 @@ export async function renderNBADailyTripleGraphic(rows: Array<{ player: NBAPlaye
     if (glow) { context.shadowColor = '#00aaff'; context.shadowBlur = 12; }
     context.stroke(); context.shadowBlur = 0;
   };
-  panel(92, 14, 44, 90, '#ffffff');
-  text('NBA', 99, 87, 16, '#ffffff', true, 30);
   context.font = 'italic 700 82px Oswald';
   for (const [label, x, color] of [['PRA', 185, '#ffffff'], ['NBA', 343, '#00baff'], ['Sim', 513, '#ffffff']] as const) {
     context.fillStyle = color; context.fillText(label, x, 88, 170);
