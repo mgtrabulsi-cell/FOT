@@ -522,6 +522,9 @@
 .nfl-simulation th b, .nfl-simulation td b { font-weight: 600; }
 .nfl-simulation td small, .nfl-simulation th small { display: block; font-size: 12px; margin-top: 4px; }
 .nfl-simulation td { white-space: nowrap; min-width: 48px; }
+.nfl-simulation-graphic-downloads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.nfl-simulation-graphic-downloads > * { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.nfl-simulation-graphic-downloads button { max-width: 100%; white-space: normal; }
 .nfl-simulation .nfl-simulation-issue { color: #f4c497; }
 .nfl-simulation thead th { color: #c7e8ff; background: #10283f; font-size: 11px; }
 .nfl-simulation tbody th[scope="row"] > b, .nfl-simulation td b { color: #fff; }

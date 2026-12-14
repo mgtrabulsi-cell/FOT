@@ -212,12 +212,17 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
             <span>{team.abbr}</span><b>{team.name}</b>
           </button>)}
         </div>}
+      {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' && <div className="nfl-simulation-teams">
+        <div role="region" aria-label={`${selectedTeam.name} projected box score`}>
+          <TeamSimulation key={`${game.eventId}:${selectedTeam.id}`} team={selectedTeam} game={game} projectedScore={projectedScore ? selectedTeam.id === scenario.home.id ? projectedScore.home : projectedScore.away : undefined} />
+        </div>
+      </div>}
       {projectedScore?.overtime && <p className="nfl-simulation-caption"><strong>Projected F/OT</strong>{projectedScore.archiveExtension ? ' · Pregame-evidence OT extension; original historical forecast remains unchanged.' : ''}</p>}
       <header className="nfl-simulation-header">
         <div><h2 id="nfl-simulation-heading">GamewAIre Game Simulation</h2></div>
         {(!locked || error) && <button type="button" disabled={loading} onClick={() => setRetry(value => value + 1)}>{error ? locked ? 'Retry saved forecast' : 'Retry' : 'Refresh'}</button>}
       </header>
-      <details className="nfl-simulation-caption">
+      <details hidden className="nfl-simulation-caption">
       <summary>Forecast details</summary>
       <p>Experimental · Production across teams · Not a betting recommendation</p>
       {locked && <p>{Date.parse(game.date) <= Date.now()
@@ -262,21 +267,16 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
                 description="Instagram portrait PNG (1080 x 1350). Same projections, including QB rushing yards, with larger stat blocks arranged for the portrait layout."
                 snapshotNote="Snapshot from your last download. Download again after the simulation updates."
                 alt={`${scenario.away.name} vs ${scenario.home.name} Instagram simulation graphic`} />
-              </div>}
               <SimulationParlayBuilder key={`parlay-${game.eventId}-${displayed.forecastAt}-${scenario.id}`}
                 game={game} sport="NFL" forecast={displayed} />
-              <details className="nfl-simulation-score-details"><summary>Score expectations & ranges</summary>
+              </div>}
+              <details hidden className="nfl-simulation-score-details"><summary>Score expectations & ranges</summary>
                 {[scenario.away, scenario.home].map(team => <p key={team.id}>{team.abbr}: expected {team.score.mean.toFixed(2)} points · 10th–90th: {team.score.p10}–{team.score.p90} · Outscored opponent in {(team.winProbability * 100).toFixed(1)}% of draws</p>)}
                 <p>{((scenario.tieProbability ?? 0) * 100).toFixed(1)}% {scenario.overtime ? 'final ties after empirical possession overtime' : 'tied-score draws; overtime was not separately simulated in this archived model'}.
                   {scenario.overtime && <> Overtime in {(scenario.overtime.probability * 100).toFixed(1)}% of draws; score-only, with no invented player production. Equal rounded averages do not imply a tied game.</>}</p>
                 {scenario.projectedOvertime && <p>Projected F/OT is a conditional continuation of the tied rounded estimate, not the overall average score. It selects the most frequent decisive final from {scenario.projectedOvertime.runs.toLocaleString()} empirical overtime runs; {scenario.projectedOvertime.runs - scenario.projectedOvertime.decisiveRuns} tied continuations were not selected. Original win/tie probabilities and regulation player projections are unchanged.</p>}
               </details>
-              {displayed.evidenceMode === 'team-only' ? <p className="nfl-simulation-caption">Player stat lines, touchdown accounting and numerical starter/injury adjustments are not supported by the available evidence. No missing player production is filled with zeros.</p>
-                : selectedTeam && <div className="nfl-simulation-teams">
-                    <div role="region" aria-label={`${selectedTeam.name} projected box score`}>
-                      <TeamSimulation key={`${game.eventId}:${selectedTeam.id}`} team={selectedTeam} game={game} projectedScore={projectedScore ? selectedTeam.id === scenario.home.id ? projectedScore.home : projectedScore.away : undefined} />
-                    </div>
-                  </div>}
+              {displayed.evidenceMode === 'team-only' && <p className="nfl-simulation-caption">Player stat lines, touchdown accounting and numerical starter/injury adjustments are not supported by the available evidence. No missing player production is filled with zeros.</p>}
             </>
           )}
         </>

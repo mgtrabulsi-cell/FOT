@@ -121,7 +121,7 @@ test('Touchdown graphic includes every verified scorer without a top-three cap o
   const snapshot = simulationTouchdownSnapshot(data, scopes, now);
   assert.equal(snapshot.rows.length, 14);
   assert.equal(snapshot.sections.length, 1);
-  assert.equal(snapshot.rows[0].simulated, '0.7 TD');
+  assert.equal(snapshot.rows[0].simulated, '1 TD');
   const slides = await renderSimulationTouchdownGraphics(snapshot);
   assert.equal(slides.length, 2);
   assert.ok(drawn.includes('#12 Player 11'));

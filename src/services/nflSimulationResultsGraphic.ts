@@ -106,7 +106,7 @@ export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, ga
       return [{ title: stats[0].name,
         touchdownOdds: touchdownOdds ? { ...touchdownOdds } : undefined,
         context: `${stats[0].position} | ${stats[0].team} | ${game.away.abbr} at ${game.home.abbr}`,
-        away: game.away.abbr, home: game.home.abbr, simulated: `${projected}${partial ? '+' : ''} TD`,
+        away: game.away.abbr, home: game.home.abbr, simulated: `${Math.max(1, Math.round(projected))}${partial ? '+' : ''} TD`,
         actual: `${actual}${partial ? '+' : ''} TD`, difference: partial
           ? `Projected scorer | Verified ${stats[0].stat === 'rushingTouchdowns' ? 'rushing' : 'receiving'} TDs; other category unavailable`
           : 'Projected scorer | Verified rushing + receiving TDs' }];
