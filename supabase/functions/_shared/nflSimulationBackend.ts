@@ -168,7 +168,6 @@ export async function runNFLGameSimulation(admin: SupabaseClient, eventId: strin
       }
       choices = simulationQBChoices(game, job.players ?? job.rosterPlayers, confirmedSimulationQBs(summary, game), previousForecast);
       const learning = await loadSimulationLearning(admin, now);
-      result = await advanceSimulation(game, job, cache, get, now, learning, { home: choices.home.id, away: choices.away.id });
       const venue = object(object(object(summary).gameInfo).venue);
       const coordinates = object(venue.coordinates);
       const everBank = text(venue.id) === '3712';
@@ -191,8 +190,9 @@ export async function runNFLGameSimulation(admin: SupabaseClient, eventId: strin
           }
         } catch (cause) { console.warn('NFL kickoff weather unavailable', cause); }
       }
-    }
+      result = await advanceSimulation(game, job, cache, get, now, learning, { home: choices.home.id, away: choices.away.id });
       if (weatherNote && result.evidenceMode !== 'team-only') result.warnings.push(weatherNote);
+    }
     if (!retainOlderLock) result = applySimulationQBMatchup(result, choices, now);
     result = readNFLGameSimulation(result, game.id, game.date, { home: game.home.id, away: game.away.id });
     if (result.status === 'ready' && result.version === nflSimulationVersion) {
