@@ -1,3 +1,4 @@
+import { projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -24,6 +25,18 @@ const away = { id: '1', name: 'Atlanta Hawks', abbr: 'ATL', score: 100, record: 
 const home = { id: '2', name: 'Boston Celtics', abbr: 'BOS', score: 99, record: '0-1' };
 const game = { id: 'NBA:401', eventId: '401', feedPath: 'basketball/nba', league: 'NBA', seasonYear: 2027,
   date: '2026-10-23T23:00:00Z', status: 'LIVE', period: 'Q4', clock: '1:00', away, home, venue: 'Arena' };
+test('NBA Wire shows a decisive projected F/OT score for tied forecasts', () => {
+  const forecast = { eventId: game.eventId, kickoff: game.date, homeTeamId: home.id, awayTeamId: away.id, status: 'ready',
+    home: { score: { mean: 110.2 }, winProbability: .52 }, away: { score: { mean: 110.3 }, winProbability: .48 } };
+  const app = setup('wire', new Map(), undefined, { simulationForecasts: { [game.eventId]: forecast } });
+  app.nodes().find(node => node.type === 'button' && node.props.children === 'GamewAIre simulations').props.onClick();
+  app.render();
+  const scores = app.nodes().filter(node => node.props?.className === 'wire-board-score').map(node => node.props.children);
+  assert.equal(scores.length, 2);
+  assert.notEqual(scores[0], scores[1]);
+  assert.ok(app.nodes().some(node => node.props?.children === 'Projected F/OT'));
+});
+
 test('NBA simulations keep projected and actual scores separate, expose daily leaders and results, and restore live Matchups at tipoff', () => {
   const forecast = { eventId: game.eventId, kickoff: game.date, homeTeamId: home.id, awayTeamId: away.id, status: 'ready',
     home: { score: { mean: 121.3 } }, away: { score: { mean: 114.2 } }, stage: 'Simulation complete' };
@@ -162,6 +175,7 @@ function setup(mode = 'wire', snapshots = new Map(), component, dataOverrides = 
       if (name === './services/nbaBackToBack') return { nbaPreviousGame };
       if (name === './services/nbaLiveScore') return { nbaLiveScore };
       if (name === './useNFLBoardSimulations') return { useBoardSimulations: () => ({ simulations: dataOverrides.simulationForecasts ?? {}, errors: {} }) };
+      if (name.endsWith('/_shared/nbaSimulation')) return { projectedNBAScore };
       if (name === './NBAGameSimulation') return { default: 'NBASimulationPanel', NBADailyPerformers: 'NBADailyPerformers', NBASimulationResults: 'NBASimulationResults' };
       if (name === './services/sportsData') return { nbaCalendarDate, gameClockLabel };
       if (name === './services/renderSnapshots') return {
