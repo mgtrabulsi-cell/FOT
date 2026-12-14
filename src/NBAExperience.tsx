@@ -1,3 +1,4 @@
+import { projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PregameInjuries from './PregameInjuries';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
@@ -442,8 +443,12 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
   const visibleGames = nbaGames.filter((item) => !query.trim() || `${item.away.name} ${item.away.abbr} ${item.home.name} ${item.home.abbr}`.toLowerCase().includes(query.trim().toLowerCase()));
   const upcoming = game?.status === 'UPCOMING' && currentSummary?.status !== 'in' && currentSummary?.status !== 'post';
   const matchupForecast = game ? simulationFor(game) : undefined;
-  const matchupProjection = matchupForecast?.status === 'ready' && matchupForecast.away && matchupForecast.home
-    ? `${Math.round(matchupForecast.away.score.mean)} – ${Math.round(matchupForecast.home.score.mean)}` : null;
+  const matchupScore = matchupForecast && projectedNBAScore(matchupForecast);
+  const matchupProjection = matchupScore ? `${matchupScore.away} – ${matchupScore.home}${matchupScore.overtime ? ' F/OT' : ''}` : null;
+  const wireScores = new Map(visibleGames.map(item => {
+    const forecast = simulationFor(item);
+    return [item.id, forecast && projectedNBAScore(forecast)] as const;
+  }));
   const finalScore = currentSummary?.status === 'post' || game?.status === 'FINAL';
   const liveScore = game ? nbaLiveScore(game, currentSummary, summary.loading) : null;
   const awayScore = liveScore?.awayScore;
@@ -488,9 +493,10 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
               <BackToBackBadge game={item} team={side} previousGames={previousGames} />
             </b><small>{side.abbr}{side.record ? ` · ${side.record}` : ''}</small></span>
             <strong className="wire-board-score">{boardView === 'simulation'
-              ? simulationFor(item)?.status === 'ready' ? Math.round((side.id === item.home.id ? simulationFor(item)!.home! : simulationFor(item)!.away!).score.mean) : '—'
+              ? wireScores.get(item.id)?.[side.id === item.home.id ? 'home' : 'away'] ?? '—'
               : item.status === 'UPCOMING' ? '' : side.score}</strong>
           </span>)}</span>
+          {boardView === 'simulation' && wireScores.get(item.id)?.overtime && <span className="wire-board-meta">Projected F/OT</span>}
           <span className="wire-board-footer"><span className="wire-board-meta">{boardView === 'simulation' ? `PREGAME SIM · ${simulationFor(item)?.stage ?? 'Preparing'}` : item.venue}</span><button type="button" className="wire-board-open nba-board-open" data-game-id={item.id} onClick={() => selectGame(item)} aria-label={`${item.away.name} at ${item.home.name}, ${item.status === 'LIVE' ? `live ${gameClockLabel(item.period, item.clock)}` : item.status === 'FINAL' ? 'final' : gameDate(item.date, true)}${item.status === 'UPCOMING' && item.nbaMarket?.spread != null ? `. Spread ${item.home.abbr} ${item.nbaMarket.spread > 0 ? '+' : ''}${item.nbaMarket.spread}` : ''}. Open ${item.status === 'LIVE' ? 'box score' : boardView === 'simulation' ? 'simulation' : item.status === 'UPCOMING' ? 'matchups' : 'box score'}`}>{item.status === 'LIVE' ? 'Box score' : boardView === 'simulation' ? 'Simulation' : item.status === 'UPCOMING' ? 'Matchups' : 'Box score'}<ChevronRight size={14} aria-hidden="true" /></button></span>
         </div>
         {boardView === 'simulation' && simulations.errors[item.eventId] && <p className="feed-warning" role="status">{simulations.errors[item.eventId]}</p>}
