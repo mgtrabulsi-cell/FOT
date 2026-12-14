@@ -84,8 +84,8 @@ test('Saved anytime touchdown odds render with sportsbook, without substituting 
   const h = graphicHarness(), data = report();
   data.games = [data.games[0]];
   data.games[0].players = [
-    { playerId: 'p1', name: 'Test Player', position: 'WR', team: 'HOM', stat: 'receivingTouchdowns', projected: 1, actual: 2 },
-    { playerId: 'p2', name: 'Older Player', position: 'RB', team: 'HOM', stat: 'rushingTouchdowns', projected: 1, actual: 1 },
+    { playerId: 'p1', name: 'Test Player', position: 'WR', team: 'HOM', stat: 'receivingTouchdowns', projected: 1, displayed: 1, actual: 2 },
+    { playerId: 'p2', name: 'Older Player', position: 'RB', team: 'HOM', stat: 'rushingTouchdowns', projected: 1, displayed: 1, actual: 1 },
   ];
   const game = { eventId: '1', date: data.games[0].kickoff };
   const saved = { eventId: '1', kickoff: game.date, player: 'Test Player', provider: 'Test Book', american: 175,
@@ -109,7 +109,7 @@ test('Touchdown graphic includes every verified scorer without a top-three cap o
   const data = report();
   const pair = (id, projected, actual) => ['rushingTouchdowns', 'receivingTouchdowns'].map((stat, index) => ({
     playerId: id, name: `Player ${id}`, position: 'RB', team: 'AWY', stat,
-    projected: index ? 0 : projected, actual: index ? 0 : actual, error: 0,
+    projected: index ? 0 : projected, displayed: index ? 0 : Math.round(projected), actual: index ? 0 : actual, error: 0,
   }));
   data.games[0].players = [
     ...Array.from({ length: 12 }, (_, i) => pair(String(i), .7, 1)).flat(),
@@ -119,7 +119,7 @@ test('Touchdown graphic includes every verified scorer without a top-three cap o
     { playerId: 'qb', name: 'Passer', position: 'QB', team: 'AWY', stat: 'passingTouchdowns', projected: 3, actual: 3 },
   ];
   const snapshot = simulationTouchdownSnapshot(data, scopes, now);
-  assert.equal(snapshot.rows.length, 14);
+  assert.equal(snapshot.rows.length, 13);
   assert.equal(snapshot.sections.length, 1);
   assert.equal(snapshot.rows[0].simulated, '1 TD');
   const slides = await renderSimulationTouchdownGraphics(snapshot);
@@ -217,9 +217,11 @@ test('Touchdown exports follow every displayed allocated call and do not require
     stat('did-not-score', 'receivingTouchdowns', .9, 1, 0),
     stat('split-fractions', 'receivingTouchdowns', .3, 0, 1),
     stat('split-fractions', 'rushingTouchdowns', .3, 0, 0),
+    stat('wrong-type', 'rushingTouchdowns', .1, 0, 1),
+    stat('wrong-type', 'receivingTouchdowns', .9, 1, 0),
   ];
   const snapshot = simulationTouchdownSnapshot(data, scopes, now);
-  assert.deepEqual(Array.from(snapshot.rows, row => row.title), ['allocated', 'receiver-only', 'rusher-only', 'not-displayed', 'fraction-only', 'rounded-legacy', 'split-fractions']);
+  assert.deepEqual(Array.from(snapshot.rows, row => row.title), ['allocated', 'receiver-only', 'rusher-only']);
   assert.match(snapshot.rows[0].simulated, /TD/);
   assert.equal(snapshot.rows[0].actual, '2 TD');
   assert.equal(snapshot.rows[1].actual, '1+ TD');
@@ -321,7 +323,7 @@ test('Each download refreshes the entire selected week and uses the fresh winner
       data.games[0].players = [
         { stat: 'receptions', projected: 5, actual: 5 },
         { stat: 'receivingYards', projected: 100, actual: 60 },
-        { stat: 'receivingTouchdowns', projected: .5, actual: 1 },
+        { stat: 'receivingTouchdowns', projected: .5, displayed: 1, actual: 1 },
       ].map(row => ({ ...row, playerId: '1', name: 'Receiver', position: 'WR', team: 'HOM', error: Math.abs(row.projected - row.actual) }));
       return data;
     }, loadGameSimulation: async (game, signal) => {

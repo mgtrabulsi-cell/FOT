@@ -95,9 +95,10 @@ export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, ga
           && Number.isFinite(row.projected) && row.projected >= 0
           && (row.displayed === undefined || Number.isInteger(row.displayed) && row.displayed >= 0)
           && Number.isInteger(row.actual) && row.actual >= 0)) return [];
-      const projected = stats.reduce((sum, row) => sum + row.projected, 0);
-      const actual = stats.reduce((sum, row) => sum + row.actual, 0);
-      if (projected <= 0 || actual < 1) return [];
+      const hits = stats.filter(row => (row.displayed ?? 0) > 0 && row.actual > 0);
+      if (!hits.length) return [];
+      const projected = hits.reduce((sum, row) => sum + (row.displayed ?? 0), 0);
+      const actual = hits.reduce((sum, row) => sum + row.actual, 0);
       const partial = stats.length < 2;
       const selectedGame = games.find(row => row.eventId === game.eventId);
       const ambiguous = game.players.some(row => row.name === stats[0].name && row.playerId !== stats[0].playerId);
@@ -106,10 +107,10 @@ export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, ga
       return [{ title: stats[0].name,
         touchdownOdds: touchdownOdds ? { ...touchdownOdds } : undefined,
         context: `${stats[0].position} | ${stats[0].team} | ${game.away.abbr} at ${game.home.abbr}`,
-        away: game.away.abbr, home: game.home.abbr, simulated: `${Math.max(1, Math.round(projected))}${partial ? '+' : ''} TD`,
+        away: game.away.abbr, home: game.home.abbr, simulated: `${projected}${partial ? '+' : ''} TD`,
         actual: `${actual}${partial ? '+' : ''} TD`, difference: partial
           ? `Projected scorer | Verified ${stats[0].stat === 'rushingTouchdowns' ? 'rushing' : 'receiving'} TDs; other category unavailable`
-          : 'Projected scorer | Verified rushing + receiving TDs' }];
+          : 'Published calls | Verified TDs in matching categories' }];
     });
   });
   if (!rows.length) throw new Error('No verified projected touchdown scorers have scored in this slate yet.');
