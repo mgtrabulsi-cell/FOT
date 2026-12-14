@@ -54,7 +54,11 @@ export default function NFLSimulationResultsDownloads({ games, stat }: { games: 
           return null;
         }
       })) : Promise.resolve([])]);
-      const touchdownOdds = kind === 'touchdowns' ? await loadSavedNFLTouchdownOdds(games, controller.signal) : [];
+      const touchdownOdds = kind === 'touchdowns' ? await loadSavedNFLTouchdownOdds(games, controller.signal).catch(cause => {
+        controller.signal.throwIfAborted();
+        console.error('NFL touchdown graphic odds unavailable', cause);
+        return [];
+      }) : [];
       const snapshot = kind === 'touchdowns' ? simulationTouchdownSnapshot(report, games, Date.now(), touchdownOdds)
         : kind === 'player-summary' ? simulationPlayerSummarySnapshot(report, games)
         : kind === 'slate' || kind === 'winners' ? simulationSlateGraphicSnapshot(report, games, forecasts, Date.now(), kind,

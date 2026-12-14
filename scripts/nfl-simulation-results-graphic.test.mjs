@@ -135,7 +135,7 @@ test('Touchdown Instagram pagination preserves every scorer in order at readable
   for (const count of [1, 10, 11, 20, 21, 45]) {
     const h = graphicHarness(), data = report();
     data.games[0].players = Array.from({ length: count }, (_, i) => ({
-      playerId: String(i), name: `Scorer ${i}`, position: 'WR', team: 'AWY',
+      playerId: String(i), name: i === 10 ? `Scorer ${i} ${'Longname '.repeat(30)}` : `Scorer ${i}`, position: 'WR', team: 'AWY',
       stat: 'receivingTouchdowns', projected: .4, displayed: 1, actual: 1, error: .6,
     }));
     const snapshot = h.simulationTouchdownSnapshot(data, scopes, now);
@@ -147,8 +147,11 @@ test('Touchdown Instagram pagination preserves every scorer in order at readable
     const names = h.labels.filter(row => /^#\d+ Scorer/.test(row.value));
     assert.equal(names.length, count);
     names.forEach((row, i) => {
-      assert.equal(row.value, `#${i + 1} Scorer ${i}`);
-      assert.match(row.font, /21px/);
+      if (i === 10) assert.match(row.value, /^#11 Scorer 10 .+\.\.\.$/);
+      else {
+        assert.equal(row.value, `#${i + 1} Scorer ${i}`);
+        assert.match(row.font, /21px/);
+      }
       assert.ok(row.y <= 810, 'Scorers stay above the slide footer');
     });
     if (count > 10) await assert.rejects(h.renderSimulationResultsGraphic(snapshot), /multi-slide/);

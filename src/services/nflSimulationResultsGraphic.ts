@@ -312,7 +312,11 @@ export async function renderSimulationResultsGraphic(snapshot: SimulationResults
     const font = () => `${display ? 'italic ' : ''}700 ${size}px ${family}`;
     ctx.font = font();
     while (ctx.measureText(value).width > width && size > 10) { size--; ctx.font = font(); }
-    if (ctx.measureText(value).width > width) throw new Error('A simulation results label is too long to fit the Instagram graphic.');
+    if (ctx.measureText(value).width > width) {
+      const characters = Array.from(value);
+      while (characters.length && ctx.measureText(`${characters.join('').trimEnd()}...`).width > width) characters.pop();
+      value = `${characters.join('').trimEnd()}...`;
+    }
     ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(value, x, y);
     return ctx.measureText(value).width;
   };
