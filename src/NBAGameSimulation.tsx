@@ -8,7 +8,7 @@ import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { nbaDailyPerformers, projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '../supabase/functions/_shared/nbaSimulation';
 import { loadNBAAccuracy, loadNBASimulation } from './services/nbaSimulation';
-import { renderNBASimulationGraphic } from './services/nbaSimulationGraphic';
+import { renderNBADailyTripleGraphic } from './services/nbaSimulationGraphic';
 import { renderNBAMatchupGraphic } from './services/nbaMatchupGraphic';
 import type { Game } from './services/sportsData';
 
@@ -38,14 +38,19 @@ function ForecastStatus({ forecast, error }: { forecast?: NBAGameSimulation; err
 }
 export function NBADailyPerformers({ forecasts, games, date }: { forecasts: NBAGameSimulation[]; games: Game[]; date: string }) {
   const players = nbaDailyPerformers(forecasts, date);
+  const access = useSimulationGraphicAccess();
+  const [selection, setSelection] = useState<{ date: string; ids: string[] } | null>(null);
+  const selected = selection?.date === date ? players.filter(player => selection.ids.includes(player.id)) : [];
   const covered = games.filter(game => forecasts.some(row => row.eventId === game.eventId && row.status === 'ready'
     && Date.parse(row.kickoff) === Date.parse(game.date))).length;
   const generate = async (signal: AbortSignal) => {
-    const refreshed = await Promise.all(games.map(game => loadNBASimulation(game, signal)));
-    const leaders = nbaDailyPerformers(refreshed, date);
-    return renderNBASimulationGraphic('The Daily Triple / Top 3 PRA', `${date} | ${refreshed.filter(row => row.status === 'ready').length}/${games.length} games ready`,
-      leaders.map(player => ({ title: player.name, detail: '',
-        line: `${line(player)} | ${value(player.stats.pra.mean)} PRA`, note: '' })));
+    const finals = games.filter(game => game.status === 'FINAL' && selected.some(player => player.eventId === game.eventId));
+    const results = finals.length ? (await loadNBAAccuracy(finals, signal)).games : [];
+    return renderNBADailyTripleGraphic(selected.map(player => {
+      const result = results.find(row => row.eventId === player.eventId && Date.parse(row.kickoff) === Date.parse(player.kickoff));
+      const team = [result?.actuals?.away, result?.actuals?.home].find(entry => entry?.id === player.teamId);
+      return { player, rank: players.indexOf(player) + 1, projection: line(player), actual: team?.players[player.id] };
+    }));
   };
   return <details className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
     <summary className="nba-simulation-leaders-toggle">
@@ -64,9 +69,14 @@ export function NBADailyPerformers({ forecasts, games, date }: { forecasts: NBAG
     </article>)}</div>
     {!players.length && <p role="status">No supported player projections yet. The background preparation refreshes automatically.</p>}
     <small>Conditional on playing. Usage-ranked players, not confirmed starters. Experimental estimates, not betting recommendations.</small>
-    <NBAGraphicDownload generate={generate} disabled={!players.length} filename={`GameWire-NBA-Daily-Triple-${date}.png`}
-      label="Download · Daily Triple" description="Refreshes the full selected slate before ranking the top three"
-      alt="NBA top three players by projected points plus rebounds plus assists" />
+    {access.allowed && <button type="button" disabled={!players.length} onClick={() => setSelection({ date, ids: players.map(player => player.id) })}>Create Graphic</button>}
+    {access.allowed && selection?.date === date && <fieldset><legend>Daily Triple players</legend>
+      {players.map(player => <label key={player.id}><input type="checkbox" checked={selection.ids.includes(player.id)}
+        onChange={event => setSelection({ date, ids: event.target.checked ? [...selection.ids, player.id] : selection.ids.filter(id => id !== player.id) })} />{player.name}</label>)}
+      <NBAGraphicDownload generate={generate} disabled={!selected.length} filename={`GameWire-NBA-Daily-Triple-${date}.png`}
+        label="Download PNG" description="Selected projections and verified final box scores"
+        alt="Daily Triple projections and actual NBA box scores" />
+    </fieldset>}
     </div>
   </details>;
 }

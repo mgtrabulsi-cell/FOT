@@ -112,17 +112,22 @@ test('NBA daily performers rank three distinct players by matchup-adjusted PRA o
 });
 test('Daily PRA leaders start collapsed and retain all three players, matchup details and the clean graphic export', async () => {
   const forecast = simulateNBAGame(game, observations(), roster, now);
-  let exported;
+  let exported, selection = null;
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({ exports: {}, require(name) {
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name.includes('_shared/nbaSimulation')) return nbaModel;
-    if (name === './services/nbaSimulation') return { loadNBASimulation: async () => forecast };
-    if (name === './services/nbaSimulationGraphic') return { renderNBASimulationGraphic: async (_title, _subtitle, rows) => { exported = rows; return new Blob(['png']); } };
+    if (name === 'react') return { useState: () => [selection, next => { selection = next; }] };
+    if (name === './useSimulationGraphicAccess') return { useSimulationGraphicAccess: () => ({ allowed: true }) };
+    if (name === './services/nbaSimulation') return { loadNBAAccuracy: async () => ({ games: [{ eventId: game.id, kickoff: game.date,
+      actuals: { home: { id: game.home.id, players: Object.fromEntries(forecast.home.players.map(player => [player.id, { points: 31 }])) },
+        away: { id: game.away.id, players: Object.fromEntries(forecast.away.players.map(player => [player.id, { points: 31 }])) } } }] }) };
+    if (name === './services/nbaSimulationGraphic') return { renderNBADailyTripleGraphic: async rows => { exported = rows; return new Blob(['png']); } };
     return {};
   } });
   vm.runInContext(compile('../src/NBAGameSimulation.tsx'), context);
-  const tree = context.exports.NBADailyPerformers({ forecasts: [forecast], games: [{ ...game, eventId: game.id }], date: '2026-11-17' });
+  const render = () => context.exports.NBADailyPerformers({ forecasts: [forecast], games: [{ ...game, eventId: game.id, status: 'FINAL' }], date: '2026-11-17' });
+  const tree = render();
   assert.equal(tree.type, 'details');
   assert.equal(tree.props.open, undefined, 'The leaders panel is closed by default');
   assert.equal(tree.props.children[0].type, 'summary', 'Native disclosure supplies touch and keyboard behavior');
@@ -134,10 +139,15 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
   visit(tree);
   assert.equal(nodes.filter(node => node.type === 'article').length, 3);
   assert.equal(nodes.filter(node => node.type === 'summary').length, 4);
+  nodes.find(node => node.type === 'button' && node.props.children === 'Create Graphic').props.onClick();
+  nodes.length = 0; visit(render());
+  nodes.find(node => node.type === 'input').props.onChange({ target: { checked: false } });
+  nodes.length = 0; visit(render());
   const download = nodes.find(node => node.type?.name === 'NBAGraphicDownload');
   await download.props.generate(new AbortController().signal);
-  assert.equal(exported.length, 3);
-  assert.ok(exported.every(row => row.title && row.detail === '' && row.note === '' && /\d+ PTS \/ \d+ REB \/ \d+ AST \| \d+ PRA/.test(row.line)));
+  assert.equal(exported.length, 2);
+  assert.equal(exported[0].rank, 2);
+  assert.ok(exported.every(row => row.player.name && row.actual.points === 31 && /\d+ PTS \/ \d+ REB \/ \d+ AST/.test(row.projection)));
   const css = readFileSync(new URL('../src/nba.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(max-width:480px\)/);
   assert.match(css, /\.nba-simulation-leaders-toggle strong \{ font-size: 13px;/);
