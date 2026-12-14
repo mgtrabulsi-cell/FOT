@@ -12,7 +12,7 @@ export type SimulationPosition = 'QB' | 'RB' | 'WR' | 'TE';
 export type SimulationStat = { passingAttempts: number; completions: number; passingYards: number; passingTouchdowns: number; rushingAttempts: number; rushingYards: number; rushingTouchdowns: number; receptions: number; receivingYards: number; receivingTouchdowns: number };
 export type SimulationSide = SimulationStat & { id: string; home: boolean; points: number; players: Record<string, Partial<SimulationStat>> };
 export type SimulationBox = { id: string; date: string; season: number; seasonType: 2 | 3; teams: SimulationSide[]; regulationOnly?: boolean; overtimeDrives?: OvertimeDrive[] };
-export type SimulationGame = { id: string; date: string; season: number; seasonType: 2 | 3; home: { id: string; name: string; abbr: string }; away: { id: string; name: string; abbr: string } };
+export type SimulationGame = { id: string; date: string; season: number; seasonType: 2 | 3; home: { id: string; name: string; abbr: string }; away: { id: string; name: string; abbr: string }; weatherPassingFactor?: number };
 export type SimulationReference = { id: string; date: string; season: number; seasonType: 2 | 3; teamId: string; opponentId: string; regulationOnly?: boolean; scores?: { own: number; opponent: number; home: boolean } };
 export type SimulationPlayer = { id: string; name: string; teamId: string; position: SimulationPosition; status: string; excluded: boolean; uncertain: boolean; role: string };
 export type SimulationObservation = { eventId: string; date: string; teamId: string; opponentId: string; player: Partial<SimulationStat>; team: SimulationSide; basis?: 'team-position-average-v1' };
@@ -746,7 +746,7 @@ export function simulateNFLGame(game: SimulationGame, history: { home: Simulatio
       };
       const qbSample = sample(qb, 'passing'), qbStats = qbSample.player;
       const passAttempts = Math.max(0, Math.round((own.passingAttempts + allowed.passingAttempts) / 2 * factor(qb, 'passingAttempts')));
-      const completions = Math.min(passAttempts, Math.max(0, Math.round(passAttempts * (qbStats.completions ?? 0) / qbStats.passingAttempts! * factor(qb, 'completions'))));
+      const completions = Math.min(passAttempts, Math.max(0, Math.round(passAttempts * (qbStats.completions ?? 0) / qbStats.passingAttempts! * factor(qb, 'completions') * (game.weatherPassingFactor ?? 1))));
       const receivers = context.usable.filter(p => p.position !== 'QB' && context.cohorts.has(`${p.id}:receiving`));
       const receivingSamples = receivers.map(p => sample(p, 'receiving'));
       const catchShares = receivingSamples.map((row, i) => row.player.receptions! / Math.max(1, row.team.receptions) * factor(receivers[i], 'receptions'));

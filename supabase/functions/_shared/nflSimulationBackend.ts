@@ -169,7 +169,30 @@ export async function runNFLGameSimulation(admin: SupabaseClient, eventId: strin
       choices = simulationQBChoices(game, job.players ?? job.rosterPlayers, confirmedSimulationQBs(summary, game), previousForecast);
       const learning = await loadSimulationLearning(admin, now);
       result = await advanceSimulation(game, job, cache, get, now, learning, { home: choices.home.id, away: choices.away.id });
+      const venue = object(object(object(summary).gameInfo).venue);
+      const coordinates = object(venue.coordinates);
+      const everBank = text(venue.id) === '3712';
+      const latitude = coordinates.latitude ?? (everBank ? 30.324 : undefined);
+      const longitude = coordinates.longitude ?? (everBank ? -81.638 : undefined);
+      let weatherNote: string | undefined;
+      if ((venue.indoor === false || (venue.indoor == null && everBank)) && typeof latitude === 'number' && typeof longitude === 'number'
+        && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && Date.parse(game.date) - now < 48 * 3600000) {
+        try {
+          const day = new Date(game.date).toISOString().slice(0, 10);
+          const weather = await get(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=rain,wind_speed_10m&wind_speed_unit=mph&timezone=GMT&start_date=${day}&end_date=${day}`);
+          const hourly = object(object(weather).hourly);
+          const hour = new Date(game.date).toISOString().slice(0, 13) + ':00';
+          const index = Array.isArray(hourly.time) ? hourly.time.indexOf(hour) : -1;
+          const rain = Array.isArray(hourly.rain) ? hourly.rain[index] : undefined;
+          const wind = Array.isArray(hourly.wind_speed_10m) ? hourly.wind_speed_10m[index] : undefined;
+          if (typeof rain === 'number' && Number.isFinite(rain) && typeof wind === 'number' && Number.isFinite(wind)) {
+            game.weatherPassingFactor = 1 - (rain >= 7.5 ? .05 : 0) - (wind >= 20 ? .05 : 0);
+            weatherNote = `Kickoff weather: ${rain} mm/h rain, ${wind} mph wind. ${game.weatherPassingFactor < 1 ? 'Heuristic passing completion adjustment applied.' : 'No passing adjustment.'}`;
+          }
+        } catch (cause) { console.warn('NFL kickoff weather unavailable', cause); }
+      }
     }
+      if (weatherNote && result.evidenceMode !== 'team-only') result.warnings.push(weatherNote);
     if (!retainOlderLock) result = applySimulationQBMatchup(result, choices, now);
     result = readNFLGameSimulation(result, game.id, game.date, { home: game.home.id, away: game.away.id });
     if (result.status === 'ready' && result.version === nflSimulationVersion) {
