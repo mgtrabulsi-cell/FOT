@@ -8,6 +8,7 @@ import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import { subscribePickOrderRefresh } from './services/gamewaireOrderRefresh';
 import { useBoardSimulations, useNFLBoardSimulations } from './useNFLBoardSimulations';
 import { loadNBASimulation, readSavedNBASimulation } from './services/nbaSimulation';
+import { projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
 import { wireMoneylineMatchesScore } from './services/wireTeamPicks';
 
@@ -62,7 +63,8 @@ export function useWireTeamPicks(games: Game[], sport: Sport, userId?: string, e
         if (scenario?.away?.id === game.away.id && scenario.home?.id === game.home.id)
           score = projectedSimulationScore(scenario) ?? undefined;
       } else if (forecast.awayTeamId === game.away.id && forecast.homeTeamId === game.home.id && forecast.away && forecast.home) {
-        score = { away: Math.round(forecast.away.score.mean), home: Math.round(forecast.home.score.mean) };
+        const projected = projectedNBAScore(forecast);
+        if (projected) score = projected;
       }
     }
     for (const team of [game.away, game.home]) {

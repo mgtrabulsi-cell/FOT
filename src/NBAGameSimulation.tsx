@@ -5,7 +5,7 @@ import DraggableTabs from './DraggableTabs';
 import { ResultsGraphicDownload } from './GamewaireResultsDownload';
 import SimulationParlayBuilder from './SimulationParlayBuilder';
 import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
-import { nbaDailyPerformers } from '../supabase/functions/_shared/nbaSimulation';
+import { nbaDailyPerformers, projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '../supabase/functions/_shared/nbaSimulation';
 import { loadNBAAccuracy, loadNBASimulation } from './services/nbaSimulation';
 import { renderNBASimulationGraphic } from './services/nbaSimulationGraphic';
@@ -75,6 +75,7 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
   const [selection, setSelection] = useState({ eventId: game.eventId, side: 'away' as 'home' | 'away' });
   const selectedSide = selection.eventId === game.eventId ? selection.side : 'away';
   const ready = forecast?.status === 'ready' && forecast.home && forecast.away;
+  const projected = forecast && projectedNBAScore(forecast);
   const generate = async (signal: AbortSignal) => {
     const refreshed = await loadNBASimulation(game, signal);
     if (refreshed.status !== 'ready') throw new Error('NBA game simulation is not ready to export.');
@@ -86,9 +87,10 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
     {ready && <>
       <div className="nba-simulation-score">{[forecast.away!, forecast.home!].map(team => <div key={team.id}>
         <TeamAbbrMark abbr={team.abbr} name={team.name} color={team.id === game.home.id ? game.home.color : game.away.color} />
-        <b>{team.abbr}</b><strong>{value(team.score.mean)}</strong><small>{(team.winProbability * 100).toFixed(1)}% simulated win share</small>
+        <b>{team.abbr}</b><strong>{team.id === forecast.home!.id ? projected?.home : projected?.away}</strong><small>{(team.winProbability * 100).toFixed(1)}% simulated win share</small>
         <small>P10–P90 {value(team.score.p10)}–{value(team.score.p90)}</small>
       </div>)}</div>
+      {projected?.overtime && <p className="nba-note">Projected F/OT</p>}
       <p className="nba-note">{forecast.runs.toLocaleString()} joint resamples · {forecast.history.away}/{forecast.history.home} historical team games
         · Saved {stamp(forecast.forecastAt!)} · {forecast.lockedAt ? 'Pregame locked; only verified availability changes may revise before tipoff' : 'Automatic pregame refresh every 10 minutes'}
         {forecast.refreshing ? ' · Backfill / refresh continues' : ''}</p>

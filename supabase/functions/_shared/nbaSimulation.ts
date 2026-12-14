@@ -28,6 +28,28 @@ export type NBAGameSimulation = { version: string; eventId: string; kickoff: str
   learning?: NBASimulationLearning; baseline?: { homeScore: number; awayScore: number; players: Array<{ id: string; teamId: string; pra: number }> } };
 export type NBAActuals = { home: { id: string; score: number; players: Record<string, NBAStatLine> };
   away: { id: string; score: number; players: Record<string, NBAStatLine> } };
+
+export function projectedNBAScore(forecast: NBAGameSimulation) {
+  if (!forecast.home || !forecast.away || forecast.status !== 'ready') return null;
+  const home = Math.round(forecast.home.score.mean), away = Math.round(forecast.away.score.mean);
+  if (home !== away) return { home, away, overtime: false };
+  const random = seeded(`nba-overtime:${forecast.eventId}:${forecast.kickoff}`);
+  const period = (mean: number) => {
+    const expected = mean * 5 / 48;
+    const variation = (random() + random() + random() + random() - 2) * Math.sqrt(3 * expected);
+    return Math.max(0, Math.round(expected + variation));
+  };
+  let homeExtra = 0, awayExtra = 0;
+  for (let count = 0; count < 10 && homeExtra === awayExtra; count++) {
+    homeExtra += period(forecast.home.score.mean);
+    awayExtra += period(forecast.away.score.mean);
+  }
+  if (homeExtra === awayExtra) {
+    if (random() < forecast.home.winProbability) homeExtra++;
+    else awayExtra++;
+  }
+  return { home: home + homeExtra, away: away + awayExtra, overtime: true };
+}
 export type NBAResult = { eventId: string; kickoff: string; forecast: NBAGameSimulation; actuals: NBAActuals | null; settledAt: string | null };
 export type NBAAccuracyReport = { games: NBAResult[]; issues: string[] };
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

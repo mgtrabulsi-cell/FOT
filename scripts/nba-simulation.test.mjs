@@ -143,6 +143,19 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
   assert.match(css, /\.nba-simulation-leaders-toggle strong \{ font-size: 13px;/);
   assert.match(css, /\.nba-simulation-leaders-toggle:focus-visible/);
 });
+test('Tied NBA projections get a repeatable overtime winner without modifying saved scores', () => {
+  const forecast = simulateNBAGame(game, observations(), roster, now);
+  forecast.home.score.mean = 110.2;
+  forecast.away.score.mean = 110.3;
+  const result = nbaModel.projectedNBAScore(forecast);
+  assert.equal(result.overtime, true);
+  assert.notEqual(result.home, result.away);
+  assert.deepEqual(nbaModel.projectedNBAScore(forecast), result);
+  assert.equal(forecast.home.score.mean, 110.2);
+  forecast.home.score.mean = 112;
+  assert.deepEqual(nbaModel.projectedNBAScore(forecast), { home: 112, away: 110, overtime: false });
+});
+
 test('NBA player tables display whole-number projections without rounding the stored model', () => {
   const forecast = simulateNBAGame(game, observations(), roster, now);
   const player = forecast.home.players[0];
@@ -161,6 +174,7 @@ test('NBA player tables display whole-number projections without rounding the st
       return [slots[index], value => slots[index] = value];
     } };
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+    if (name.includes('/_shared/nbaSimulation')) return nbaModel;
     return {};
   } });
   vm.runInContext(compile('../src/NBAGameSimulation.tsx'), context);
