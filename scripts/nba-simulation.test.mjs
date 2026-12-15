@@ -153,6 +153,15 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
   assert.match(css, /\.nba-simulation-leaders-toggle strong \{ font-size: 13px;/);
   assert.match(css, /\.nba-simulation-leaders-toggle:focus-visible/);
 });
+test('NBA projections include a traded player using verified former-team appearances', () => {
+  const traded = { ...roster[0], id: '4278104', name: 'Michael Porter Jr.' };
+  const history = observations().filter(row => row.teamId === game.home.id).slice(0, 3).map(row => ({
+    ...row, teamId: '17', players: { [traded.id]: row.players[roster[0].id] },
+  }));
+  const forecast = simulateNBAGame(game, observations(), [...roster, traded], now, neutral(), history);
+  assert.ok(forecast.home.players.some(player => player.id === traded.id && player.games === 3));
+});
+
 test('Tied NBA projections get a repeatable overtime winner without modifying saved scores', () => {
   const forecast = simulateNBAGame(game, observations(), roster, now);
   forecast.home.score.mean = 110.2;

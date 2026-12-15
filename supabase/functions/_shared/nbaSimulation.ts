@@ -202,7 +202,7 @@ export function pendingNBASimulation(game: NBASimulationGame, now: number): NBAG
     warnings: [], injuries: [], home: null, away: null };
 }
 export function simulateNBAGame(game: NBASimulationGame, observations: NBAObservation[], roster: NBASimulationPlayer[],
-  now: number, learning?: NBASimulationLearning): NBAGameSimulation {
+  now: number, learning?: NBASimulationLearning, personalHistory: NBAObservation[] = []): NBAGameSimulation {
   if (!Number.isFinite(now) || now >= Date.parse(game.date)) throw new Error('NBA forecasts cannot be generated at or after tipoff.');
   const cutoff = Math.min(now, Date.parse(game.date)), warnings: string[] = [];
   const history = (teamId: string) => [...new Map(observations.filter(row => row.teamId === teamId
@@ -245,7 +245,10 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
   const preparePlayers = (rows: NBAObservation[], opponent: NBAObservation[], team: NBASimulationTeam) => {
     const opponentId = team.id === game.home.id ? game.away.id : game.home.id;
     const candidates = roster.filter(player => player.teamId === team.id && !player.excluded).flatMap(player => {
-      const samples = rows.filter(row => row.players[player.id]?.minutes > 0);
+      const current = rows.filter(row => row.players[player.id]?.minutes > 0);
+      const samples = current.length >= 3 ? current : [...current, ...new Map(personalHistory.filter(row =>
+        row.teamId !== team.id && row.season === game.season && Date.parse(row.date) < cutoff && row.players[player.id]?.minutes > 0)
+        .map(row => [row.id, row])).values()].sort((first, second) => Date.parse(second.date) - Date.parse(first.date));
       if (samples.length < 3) { warnings.push(`${player.name}: fewer than three verified appearances; no personal projection.`); return []; }
       const recent = samples.slice(0, 5);
       const recentWeight = recent.reduce((sum, _, i) => sum + recent.length - i, 0);

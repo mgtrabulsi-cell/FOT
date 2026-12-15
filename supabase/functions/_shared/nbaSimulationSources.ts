@@ -58,7 +58,23 @@ export async function advanceNBASimulation(game: NBASimulationGame, job: NBASimu
   }));
   const observations = job.references.flatMap(ref => (boxes.get(key(ref.id)) ?? []).filter(row =>
     row.teamId === ref.teamId && row.opponentId === ref.opponentId && Date.parse(row.date) === Date.parse(ref.date)));
-  const result = simulateNBAGame(game, observations, roster, now, learning);
+  const personalHistory: NBAObservation[] = [];
+  for (const player of roster.filter(player => !player.excluded && observations.filter(row => row.teamId === player.teamId && row.players[player.id]?.minutes > 0).length < 3).slice(0, 4)) {
+    try {
+      const log = await get(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${player.id}/gamelog?season=${game.season}`) as { events?: Record<string, { gameDate: string; team?: { id: string } }> };
+      const cutoff = Math.min(now, Date.parse(game.date));
+      const previous = Object.entries(log.events ?? {}).filter(([id, event]) => /^\d+$/.test(id) && event.team?.id && event.team.id !== player.teamId && Date.parse(event.gameDate) < cutoff)
+        .sort(([, first], [, second]) => Date.parse(second.gameDate) - Date.parse(first.gameDate)).slice(0, 5);
+      const cached = await cache.readMany<NBAObservation[]>(previous.map(([id]) => key(id)));
+      for (const [id, event] of previous) {
+        const rows = cached.get(key(id)) ?? nbaSimulationBox(await get(`${nbaSimulationSite}/summary?event=${id}`), id, cutoff);
+        if (!cached.has(key(id))) await cache.write(key(id), rows, 365 * 86400000);
+        const row = rows.find(row => row.teamId === event.team?.id && row.season === game.season && Date.parse(row.date) === Date.parse(event.gameDate) && row.players[player.id]?.minutes > 0);
+        if (row) personalHistory.push(row);
+      }
+    } catch (cause) { console.warn('NBA prior-team player history unavailable', player.id, cause); }
+  }
+  const result = simulateNBAGame(game, observations, roster, now, learning, personalHistory);
   const remaining = ids.filter(id => !boxes.has(key(id))).length;
   return { result: { ...result, refreshing: result.status === 'ready' && remaining > 0,
     stage: result.status === 'ready' && remaining ? `Simulation ready · ${remaining} historical games still preparing` : result.stage,
