@@ -1,5 +1,45 @@
 begin;
 
+create or replace function public.nba_saved_overtime_margin(forecast jsonb) returns integer
+language plpgsql immutable strict set search_path = '' as $$
+declare
+  seed text := 'nba-overtime:' || (forecast->>'eventId') || ':' || (forecast->>'kickoff');
+  state bigint := 2166136261;
+  mixed bigint;
+  draw double precision;
+  total double precision;
+  expected double precision;
+  scores integer[] := array[0, 0];
+  means double precision[] := array[(forecast #>> '{home,score,mean}')::double precision, (forecast #>> '{away,score,mean}')::double precision];
+begin
+  if seed is null or means[1] is null or means[2] is null then return null; end if;
+  for idx in 1..length(seed) loop
+    state := ((state # ascii(substr(seed, idx, 1))) * 16777619) & 4294967295;
+  end loop;
+  for period in 1..10 loop
+    for side in 1..2 loop
+      total := 0;
+      for sample in 1..4 loop
+        state := (state + 1831565813) & 4294967295;
+        mixed := ((state # (state >> 15)) * (state | 1)::numeric % 4294967296)::bigint;
+        mixed := mixed # ((mixed + (((mixed # (mixed >> 7)) * (mixed | 61)::numeric % 4294967296)::bigint)) & 4294967295);
+        draw := (mixed # (mixed >> 14))::double precision / 4294967296;
+        total := total + draw;
+      end loop;
+      expected := means[side] * 5 / 48;
+      scores[side] := scores[side] + greatest(0, floor(expected + (total - 2) * sqrt(3 * expected) + 0.5)::integer);
+    end loop;
+    if scores[1] <> scores[2] then return scores[1] - scores[2]; end if;
+  end loop;
+  state := (state + 1831565813) & 4294967295;
+  mixed := ((state # (state >> 15)) * (state | 1)::numeric % 4294967296)::bigint;
+  mixed := mixed # ((mixed + (((mixed # (mixed >> 7)) * (mixed | 61)::numeric % 4294967296)::bigint)) & 4294967295);
+  draw := (mixed # (mixed >> 14))::double precision / 4294967296;
+  return case when draw < (forecast #>> '{home,winProbability}')::double precision then 1 else -1 end;
+end;
+$$;
+revoke all on function public.nba_saved_overtime_margin(jsonb) from public, anon, authenticated;
+
 create or replace function public.owner_simulation_record() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -23,7 +63,7 @@ begin
           and (payload->>'qbMatchup' is null or scenario->>'id' = payload #>> '{qbMatchup,scenarioId}') limit 1
       ) chosen on true
       union all
-      select 'NBA', round((payload #>> '{home,score,mean}')::numeric) - round((payload #>> '{away,score,mean}')::numeric),
+      select 'NBA', coalesce(nullif(round((payload #>> '{home,score,mean}')::numeric) - round((payload #>> '{away,score,mean}')::numeric), 0), public.nba_saved_overtime_margin(payload)),
         (actuals #>> '{home,score}')::numeric - (actuals #>> '{away,score}')::numeric
       from (select distinct on (event_id) * from public.gamewire_nba_forecasts
         where settled_at is not null and forecast_at < event_start and payload->>'status' = 'ready'

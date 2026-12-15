@@ -104,8 +104,8 @@ export default function OurResults({ user }: { user: User | null }) {
   const visiblePicks = picks.filter(({ story, pick }) => (!selectedSport || angleSport(story.game_id).key === selectedSport)
     && (!selectedCategory || pickCategory(pick) === selectedCategory));
   return <section className="angle-panel results-panel" aria-label="Our Results">
-    {user && simulationRecord?.ownerId === user.id && <section className="results-records" aria-label="Private simulation record">
-      <h3>Simulation record (only you)</h3>
+    {user && simulationRecord?.ownerId === user.id && <details open className="results-records" aria-label="Private simulation record">
+      <summary><span>Simulation record</span><strong>NBA &amp; NFL</strong><small>Record by sport · Only you</small></summary>
       {simulationRecord.rows ? <table aria-label="Settled simulation results by sport">
         <thead><tr><th>Sport</th><th>Wins</th><th>Losses</th><th>Win %</th><th>Ties</th><th>Ungraded</th></tr></thead>
         <tbody>{simulationRecord.rows.map(row => <tr key={row.sport}>
@@ -115,7 +115,7 @@ export default function OurResults({ user }: { user: User | null }) {
           <td>{row.ties}</td><td>{row.ungraded}</td>
         </tr>)}</tbody>
       </table> : <p role="status">Simulation record unavailable.</p>}
-    </section>}
+    </details>}
     <p className="angle-disclaimer">Results are marked by admins. Editorial opinions, not betting recommendations.</p>
     {loaded && refreshing && <p className="nfl-data-note" role="status">Showing saved results while checking for updates.</p>}
     {accessError && <p className="feed-warning" role="status">{accessError}</p>}
