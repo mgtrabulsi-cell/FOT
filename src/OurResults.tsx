@@ -107,8 +107,13 @@ export default function OurResults({ user }: { user: User | null }) {
     {user && simulationRecord?.ownerId === user.id && <section className="results-records" aria-label="Private simulation record">
       <h3>Simulation record (only you)</h3>
       {simulationRecord.rows ? <table aria-label="Settled simulation results by sport">
-        <thead><tr><th>Sport</th><th>Wins</th><th>Losses</th><th>Ties</th><th>Ungraded</th></tr></thead>
-        <tbody>{simulationRecord.rows.map(row => <tr key={row.sport}><th scope="row">{row.sport}</th><td>{row.wins}</td><td>{row.losses}</td><td>{row.ties}</td><td>{row.ungraded}</td></tr>)}</tbody>
+        <thead><tr><th>Sport</th><th>Wins</th><th>Losses</th><th>Win %</th><th>Ties</th><th>Ungraded</th></tr></thead>
+        <tbody>{simulationRecord.rows.map(row => <tr key={row.sport}>
+          <th scope="row">{row.sport}</th>
+          <td className="results-record-wins">{row.wins}</td><td className="results-record-losses">{row.losses}</td>
+          <td><strong>{row.wins + row.losses > 0 ? `${(100 * row.wins / (row.wins + row.losses)).toFixed(1)}%` : '-'}</strong></td>
+          <td>{row.ties}</td><td>{row.ungraded}</td>
+        </tr>)}</tbody>
       </table> : <p role="status">Simulation record unavailable.</p>}
     </section>}
     <p className="angle-disclaimer">Results are marked by admins. Editorial opinions, not betting recommendations.</p>
