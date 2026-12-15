@@ -115,7 +115,7 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
         <div className="nba-table-scroll" role="region" aria-label={`${team.name} projected player statistics`} tabIndex={0}>
           <table className="nba-table"><thead><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th><th>PRA</th>{stat !== 'pra' && <th>{stat === 'threePointers' ? '3PM' : stat.toUpperCase()} P10–P90</th>}</tr></thead>
             <tbody>{[...team.players].sort((a, b) => (b.stats[stat]?.mean ?? -1) - (a.stats[stat]?.mean ?? -1) || a.id.localeCompare(b.id)).map(player =>
-              <tr key={player.id}><th scope="row">{player.name}<small>{player.position} · {player.status}{player.limited ? ' · Limited sample' : ''}</small></th>
+              <tr key={player.id}><th scope="row">{player.name}<small>{player.position} · {player.status}</small></th>
                 <td>{value(player.stats.minutes.mean)}</td><td>{value(player.stats.points.mean)}</td><td>{value(player.stats.rebounds.mean)}</td><td>{value(player.stats.assists.mean)}</td>
                 <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>}</td>
                 <td><b>{value(player.stats.pra.mean)}</b></td>{stat !== 'pra' && <td>{player.stats[stat] ? `${value(player.stats[stat]!.p10)}–${value(player.stats[stat]!.p90)}` : <span aria-label="No verified 3PM data">—</span>}</td>}</tr>)}</tbody></table>
