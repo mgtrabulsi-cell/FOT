@@ -1229,10 +1229,10 @@ function App() {
     let ticks = 0;
     const refreshId = window.setInterval(() => {
       ticks++;
-      if (ticks % 3 === 0) pruneExpiredLockerRoomUpdates();
+      if (ticks % 6 === 0) pruneExpiredLockerRoomUpdates();
       if (document.visibilityState === 'hidden' || !navigator.onLine) return;
-      if (ticks % 3 === 0 || (wireVisibleRef.current && gamesRef.current.some(game => game.status === 'LIVE'))) void refresh();
-    }, 10_000);
+      if (ticks % 6 === 0 || (wireVisibleRef.current && gamesRef.current.some(game => game.status === 'LIVE'))) void refresh();
+    }, 5_000);
     return () => {
       current = false;
       controller.abort();
