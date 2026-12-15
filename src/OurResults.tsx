@@ -15,6 +15,8 @@ import { renderAnalystResultsGraphic } from './services/analystResultsGraphic';
 const message = (cause: unknown) => cause && typeof cause === 'object' && 'message' in cause && typeof cause.message === 'string'
   ? cause.message : 'Could not load results. Please retry.';
 
+type SimulationRecord = { sport: string; wins: number; losses: number; ties: number; ungraded: number };
+
 export default function OurResults({ user }: { user: User | null }) {
   const [saved] = useState(() => readRenderSnapshot('results', 'last'));
   const [rows, setRows] = useState<Angle[]>(saved?.rows ?? []);
@@ -29,15 +31,21 @@ export default function OurResults({ user }: { user: User | null }) {
   const [refresh, setRefresh] = useState(0);
   const [selectedSport, setSelectedSport] = useState<AngleSportKey | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<PickCategory | null>(null);
+  const [simulationRecord, setSimulationRecord] = useState<{ ownerId: string; rows?: SimulationRecord[] }>();
   useEffect(() => subscribeForegroundRefresh(() => setRefresh((value) => value + 1)), []);
 
   useEffect(() => {
     let active = true;
-    if (!user || !supabase) { setAdmin(false); return; }
-    void Promise.resolve(supabase.from('livewire_roles').select('role').eq('user_id', user.id).maybeSingle()).then(({ data, error }) => {
+    const client = supabase;
+    if (!user || !client) { setAdmin(false); setSimulationRecord(undefined); return; }
+    void Promise.resolve(client.from('livewire_roles').select('role').eq('user_id', user.id).maybeSingle()).then(async ({ data, error }) => {
       if (error) throw error;
       if (active) { setAdmin(data?.role === 'owner' || data?.role === 'admin'); setAccessError(''); }
-    }).catch((cause: unknown) => { if (active) { setAdmin(false); setAccessError(`Could not check result editing access: ${message(cause)}`); } });
+      if (!active) return;
+      if (data?.role !== 'owner') { setSimulationRecord(undefined); return; }
+      const record = await client.rpc('owner_simulation_record');
+      if (active) setSimulationRecord({ ownerId: user.id, rows: !record.error && Array.isArray(record.data) ? record.data : undefined });
+    }).catch((cause: unknown) => { if (active) { setAdmin(false); setSimulationRecord(undefined); setAccessError(`Could not check result editing access: ${message(cause)}`); } });
     return () => { active = false; };
   }, [user?.id, refresh]);
 
@@ -96,6 +104,13 @@ export default function OurResults({ user }: { user: User | null }) {
   const visiblePicks = picks.filter(({ story, pick }) => (!selectedSport || angleSport(story.game_id).key === selectedSport)
     && (!selectedCategory || pickCategory(pick) === selectedCategory));
   return <section className="angle-panel results-panel" aria-label="Our Results">
+    {user && simulationRecord?.ownerId === user.id && <section className="results-records" aria-label="Private simulation record">
+      <h3>Simulation record (only you)</h3>
+      {simulationRecord.rows ? <table aria-label="Settled simulation results by sport">
+        <thead><tr><th>Sport</th><th>Wins</th><th>Losses</th><th>Ties</th><th>Ungraded</th></tr></thead>
+        <tbody>{simulationRecord.rows.map(row => <tr key={row.sport}><th scope="row">{row.sport}</th><td>{row.wins}</td><td>{row.losses}</td><td>{row.ties}</td><td>{row.ungraded}</td></tr>)}</tbody>
+      </table> : <p role="status">Simulation record unavailable.</p>}
+    </section>}
     <p className="angle-disclaimer">Results are marked by admins. Editorial opinions, not betting recommendations.</p>
     {loaded && refreshing && <p className="nfl-data-note" role="status">Showing saved results while checking for updates.</p>}
     {accessError && <p className="feed-warning" role="status">{accessError}</p>}

@@ -58,7 +58,7 @@ test('Our Results restores all saved picks before requests, keeps them on failur
     document: { visibilityState: 'visible' },
     window: { setTimeout: () => 1, clearTimeout() {}, setInterval: () => 2, clearInterval() {} },
     readRenderSnapshot: () => saved, saveRenderSnapshot: (_kind, _key, data) => { saved = data; },
-    message: (error) => error.message, PickResult: 'result', Check: 'check', X: 'x',
+    message: (error) => error.message, PickResult: 'result', Check: 'check', X: 'x', ResultsGraphicDownload: 'graphic-download',
     subscribeForegroundRefresh: (fn) => { foreground = fn; return () => {}; },
     supabase: { from: () => {
       const request = {};
