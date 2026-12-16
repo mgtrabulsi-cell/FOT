@@ -246,17 +246,18 @@ export default function TheAngle({ games, season, week, user, storyId = null, st
       setRows(next); setLoaded(true); setLoadError('');
       saveRenderSnapshot('angleFeed', section, {
         season: boardSeason, week: boardWeek,
-        rows: next.filter((row) => row.status === 'published' && angleSection(row) === section).slice(0, 20),
+        rows: orderedAngleFeed(next.filter((row) => row.status === 'published' && angleSection(row) === section)).slice(0, 20),
       });
     }
+    let loading = true;
     void load().catch((cause: unknown) => {
       if (active && version === feedVersion.current) setLoadError(controller.signal.aborted
         ? 'The Angle refresh timed out. Saved posts remain available; retry to update.'
         : `Could not load The Angle: ${errorMessage(cause)}`);
-    }).finally(() => window.clearTimeout(timeout));
+    }).finally(() => { loading = false; window.clearTimeout(timeout); });
     const timer = window.setInterval(() => {
-      if (visibleRef.current && document.visibilityState !== 'hidden') setRefresh((value) => value + 1);
-    }, 30_000);
+      if (!loading && visibleRef.current && document.visibilityState !== 'hidden') setRefresh((value) => value + 1);
+    }, 5_000);
     return () => { active = false; controller.abort(); window.clearTimeout(timeout); window.clearInterval(timer); };
   }, [section, season, week, user?.id, refresh]);
 

@@ -5,7 +5,6 @@ returns boolean language sql stable security invoker set search_path = ''
 as $$
   select (story.season = board_season and story.week = board_week)
     or (story.section = 'angle' and story.status = 'published'
-      and split_part(story.game_id, ':', 1) in ('NBA','NHL','UCL','SOCCER')
       and story.published_at <= now() and story.published_at > now() - interval '168 hours');
 $$;
 revoke all on function public.angle_visible_in_week(public.angles,integer,integer) from public;
