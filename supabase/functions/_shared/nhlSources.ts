@@ -7,10 +7,14 @@ const previous = (date: string) => new Date(Date.parse(date) - 86400000).toISOSt
 const completed = (state: string) => state === 'OFF' || state === 'FINAL';
 const number = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const label = (value: unknown) => text(object(value).default);
+const places: Record<string, string> = { ANA:'Anaheim', BOS:'Boston', BUF:'Buffalo', CAR:'Carolina', CBJ:'Columbus', CGY:'Calgary', CHI:'Chicago', COL:'Colorado', DAL:'Dallas', DET:'Detroit', EDM:'Edmonton', FLA:'Florida', LAK:'Los Angeles', MIN:'Minnesota', MTL:'Montreal', NJD:'New Jersey', NSH:'Nashville', NYI:'New York', NYR:'New York', OTT:'Ottawa', PHI:'Philadelphia', PIT:'Pittsburgh', SEA:'Seattle', SJS:'San Jose', STL:'St. Louis', TBL:'Tampa Bay', TOR:'Toronto', UTA:'Utah', VAN:'Vancouver', VGK:'Vegas', WPG:'Winnipeg', WSH:'Washington', ARI:'Arizona' };
 const colors: Record<string, string> = { ANA:'FC4C02', BOS:'FFB81C', BUF:'003087', CAR:'CC0000', CBJ:'002654', CGY:'C8102E', CHI:'CF0A2C', COL:'6F263D', DAL:'006847', DET:'CE1126', EDM:'FF4C00', FLA:'C8102E', LAK:'55565A', MIN:'154734', MTL:'AF1E2D', NJD:'CE1126', NSH:'FFB81C', NYI:'F47D30', NYR:'0038A8', OTT:'C52032', PHI:'F74902', PIT:'FFB81C', SEA:'007F86', SJS:'006D75', STL:'002F87', TBL:'002868', TOR:'00205B', UTA:'69B3E7', VAN:'00843D', VGK:'B4975A', WPG:'041E42', WSH:'C8102E' };
 const team = (value: unknown) => {
   const row = object(value);
-  return { id: String(row.id ?? ''), name: label(row.name) || label(row.commonName), abbr: text(row.abbrev), color: colors[text(row.abbrev)], score: number(row.score) ? String(row.score) : '', rawScore: row.score as number };
+  const abbr = text(row.abbrev);
+  const place = label(row.placeName) || places[abbr];
+  const nickname = label(row.name) || label(row.commonName);
+  return { id: String(row.id ?? ''), name: place && nickname !== place && !nickname.startsWith(`${place} `) ? `${place} ${nickname}`.trim() : nickname, abbr, color: colors[abbr], score: number(row.score) ? String(row.score) : '', rawScore: row.score as number };
 };
 const game = (value: unknown) => {
   const row = object(value);

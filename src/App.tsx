@@ -39,7 +39,7 @@ import ProfilePage from './ProfilePage';
 import TheWire from './TheWire';
 import WireWithPicks from './WireWithPicks';
 import NBAExperience from './NBAExperience';
-import NHLExperience, { useNHLPreview } from './NHLExperience';
+import NHLExperience, { NHLDateControls, useNHLPreview } from './NHLExperience';
 import TeamGameLogs from './TeamGameLogs';
 const Gamewaire = lazy(() => import('./Gamewaire'));
 import DraggableTabs from './DraggableTabs';
@@ -526,6 +526,7 @@ function App() {
   const teamLogsOpen = view === 'Players' && statHubMode === 'Teams';
   const [sportLeague, setSportLeague] = useState<'NFL' | 'NBA'>('NFL');
   const [nhlSelected, setNhlSelected] = useState(false);
+  const [nhlDate, setNhlDate] = useState(nbaCalendarDate);
   const nhlAllowed = useNHLPreview(authUser?.id);
   const nhlVisible = view === 'Wire' && nhlAllowed && nhlSelected;
   const [selectedNBADate, setSelectedNBADate] = useState(nbaCalendarDate);
@@ -1413,6 +1414,7 @@ function App() {
               setNhlSelected(false); setSportLeague(league); setWireSearchQuery(''); setPlayerSearchQuery(''); setWirePlayerCard(null);
             }}>{league}</button>)}
             {view === 'Wire' && nhlAllowed && <button type="button" aria-pressed={nhlVisible} onClick={() => setNhlSelected(true)}>NHL</button>}
+            {nhlVisible && <NHLDateControls date={nhlDate} onChange={setNhlDate} />}
             {!nhlVisible && sportLeague === 'NBA' && !teamLogsOpen && <><div className="nba-date-navigation" role="group" aria-label="NBA date navigation"><label className="league-date-label" htmlFor="nba-date">NBA date (Eastern)</label><button type="button" className="nba-date-arrow" aria-label="Previous NBA day" title="Previous day" disabled={selectedNBADate <= '2000-01-01'} onClick={() => {
               setNBADateOverride(true); setSelectedNBADate((date) => shiftNBACalendarDate(date, -1)); setNBASelectedGameId(null);
             }}><ChevronLeft size={16} aria-hidden="true" /></button><input id="nba-date" type="date" aria-label="NBA date (Eastern)" title="NBA date (Eastern)" value={selectedNBADate} min="2000-01-01" max="2200-12-31" onChange={(event) => {
@@ -1484,7 +1486,7 @@ function App() {
         </AccountRequired>
         {view === 'Profile' ? (
           authUser ? <ProfilePage user={authUser} onDeleted={(warnings) => { setDeletedAccount(warnings); setAuthUser(null); setFavorites([]); setScoreUpdates([]); setPlayUpdates([]); setNewsItems([]); setWirePlayerCard(null); }} onBack={() => { setView(profileReturnView); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /> : !online ? <p className="feed-warning">Reconnect to view or change your account. Guest saved browsing is available in The Wire and Stat Hub.</p> : <AuthScreen onContinueGuest={() => { localStorage.setItem('gamewire-guest-mode', 'true'); setGuestMode(true); }} />
-        ) : nhlVisible && authUser ? <NHLExperience key={authUser.id} userId={authUser.id} /> : view === 'Wire' && sportLeague === 'NBA' ? (
+        ) : nhlVisible && authUser ? <NHLExperience key={`${authUser.id}:${nhlDate}`} userId={authUser.id} date={nhlDate} /> : view === 'Wire' && sportLeague === 'NBA' ? (
           <WireWithPicks games={nbaGames} sport="NBA" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nbaGameOpen}>
           {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
           {wireTeams.notice && <p className="nfl-data-note" role="status">{wireTeams.notice}</p>}

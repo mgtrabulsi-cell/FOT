@@ -24,9 +24,8 @@ export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId
     const players = roster.filter(player => player.teamId === teamId).flatMap(player => {
       const samples = recent(appearances.filter(row => row.playerId === player.id && [row.playerGoals, row.assists]
         .every(value => Number.isInteger(value) && value >= 0) && row.playerGoals + row.assists <= row.goals));
-      if (samples.length < 3) return [];
       const sampleWeights = weights(samples, opponent, homeSide, backToBack);
-      const total = samples.reduce((sum, _, index) => sum + sampleWeights[index], 0);
+      const total = sampleWeights.reduce((sum, weight) => sum + weight, 0) || 1;
       return [{ ...player, games: samples.length,
         goals: samples.reduce((sum, row, index) => sum + row.playerGoals * sampleWeights[index], 0) / total,
         assists: samples.reduce((sum, row, index) => sum + row.assists * sampleWeights[index], 0) / total }];
@@ -56,7 +55,31 @@ export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId
   if (projectedOvertime) {
     if (homeWins >= runs / 2) homeScore++; else awayScore++;
   }
-  const players = [...homePool.players, ...awayPool.players].map(player => ({ ...player, points: player.goals + player.assists }));
+  const assign = (pool: typeof homePool, score: number) => {
+    const lines = pool.players.map(player => ({ id: player.id, teamId: player.teamId, name: player.name, games: player.games, goals: 0, assists: 0, points: 0 }));
+    const choose = (metric: 'goals' | 'assists', excluded: number[]) => {
+      const weights = pool.players.map((player, index) => excluded.includes(index) ? 0 : player[metric] + (metric === 'goals' ? 0.01 : 0));
+      let target = random() * weights.reduce((sum, weight) => sum + weight, 0);
+      return weights.findIndex(weight => (target -= weight) < 0);
+    };
+    for (let goal = 0; goal < score; goal++) {
+      const scorer = choose('goals', []);
+      if (scorer < 0) break;
+      lines[scorer].goals++;
+      lines[scorer].points++;
+      const credited = [scorer];
+      for (let assist = 0; assist < 2; assist++) {
+        if (random() >= (assist === 0 ? 0.85 : 0.65)) break;
+        const helper = choose('assists', credited);
+        if (helper < 0) break;
+        credited.push(helper);
+        lines[helper].assists++;
+        lines[helper].points++;
+      }
+    }
+    return lines;
+  };
+  const players = [...assign(homePool, homeScore), ...assign(awayPool, awayScore)];
   return { runs, homeScore, awayScore, projectedOvertime, overtimeProbability: overtime / runs, homeWinProbability: homeWins / runs,
     history: { home: home.length, away: away.length }, players };
 }

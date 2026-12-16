@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import TeamAbbrMark from './TeamAbbrMark';
+import NotificationBell from './NotificationBell';
 import { nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
 import { supabase } from './services/supabaseClient';
 
@@ -13,7 +14,7 @@ type Details = {
 type Projection = {
   runs: number; awayScore: number; homeScore: number; overtimeProbability: number; homeWinProbability: number;
   history: { away: number; home: number };
-  players: { id: string; teamId: string; name: string; games: number; goals: number; points: number }[];
+  players: { id: string; teamId: string; name: string; games: number; goals: number; assists: number; points: number }[];
 };
 
 const forecastKey = (userId: string, game: Game) => `nhl-preview:${userId}:${game.id}:${game.date}`;
@@ -22,19 +23,20 @@ function savedForecast(userId: string, game: Game): Projection | null {
   catch { return null; }
 }
 
-function NHLProjection({ game, date, userId, delay }: { game: Game; date: string; userId: string; delay: number }) {
+function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; date: string; userId: string; delay: number; onResult?: (id: string, value: Projection) => void }) {
   const [result, setResult] = useState<Projection | null>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     const saved = savedForecast(userId, game);
-    if (saved) { setResult(saved); return; }
+    if (saved && saved.players.every(player => Number.isInteger(player.assists))) { setResult(saved); onResult?.(game.id, saved); return; }
     const timer = window.setTimeout(() => { void supabase?.functions.invoke<{ projection: Projection | null }>('nhl-preview', { body: { date, eventId: game.id } })
       .then(({ data, error }) => {
         if (!active) return;
         if (error || !data) setFailed(true);
         else {
           setResult(data.projection);
+          if (data.projection) onResult?.(game.id, data.projection);
           if (data.projection && Date.now() < Date.parse(game.date) - 30 * 60000) {
             try { localStorage.setItem(forecastKey(userId, game), JSON.stringify(data.projection)); } catch { /* Storage is optional. */ }
           }
@@ -42,24 +44,31 @@ function NHLProjection({ game, date, userId, delay }: { game: Game; date: string
       }).catch(() => { if (active) setFailed(true); });
     }, delay);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [date, game.id, game.date, delay, userId]);
+  }, [date, game.id, game.date, delay, userId, onResult]);
+  if (onResult) return null;
   if (failed) return <p role="alert">Could not load this NHL projection.</p>;
   if (result === undefined) return <p role="status">Running GamewAIre...</p>;
   if (!result) return <p role="status">Projection unavailable: insufficient history or within 30 minutes of puck drop.</p>;
   const [away, home] = game.sides;
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   return <section className="nba-experience" aria-label={`${away.abbr} at ${home.abbr} projections`}>
-    <h3>{away.abbr} {result.awayScore} · {result.homeScore} {home.abbr}</h3>
+    <Scorebug game={game} score={`${result.awayScore} – ${result.homeScore}`} status="Projected score" />
     <p>{home.abbr} win {percent(result.homeWinProbability)} · Overtime {percent(result.overtimeProbability)} · {result.runs.toLocaleString()} simulations</p>
     <p>Team history: {away.abbr} {result.history.away} games · {home.abbr} {result.history.home} games</p>
-    {(['goals', 'points'] as const).map(metric => <section key={metric}>
-      <h4>{metric === 'goals' ? 'Goal scorers' : 'Point getters'}</h4>
-      {result.players.length ? <table><thead><tr><th>Skater</th><th>Team</th><th>Expected {metric}</th><th>Games sampled</th></tr></thead>
-        <tbody>{[...result.players].sort((first, second) => second[metric] - first[metric]).slice(0, 10).map(player => <tr key={player.id}>
-          <td>{player.name}</td><td>{player.teamId === home.id ? home.abbr : away.abbr}</td><td>{player[metric].toFixed(2)}</td><td>{player.games}</td>
-        </tr>)}</tbody></table> : <p>Not enough verified skater appearances.</p>}
-    </section>)}
+    <h3>Simulated Player Box Score</h3>
+    {game.sides.map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-wrap"><table className="nba-table"><thead><tr><th>Skater</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
+      <tbody>{result.players.filter(player => player.teamId === team.id).map(player => <tr key={player.id}><td>{player.name}</td><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
+    </table></div></section>)}
   </section>;
+}
+
+function Scorebug({ game, score, status }: { game: Game; score: string; status: string }) {
+  const side = (team: Team, home: boolean) => <div className={`matchup-side matchup-${home ? 'home' : 'away'}`}>
+    {!home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
+    <div className="matchup-identity"><strong>{team.name}</strong><small>{home ? 'Home' : 'Away'}</small></div>
+    {home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
+  </div>;
+  return <div className="nba-matchup matchup-scoreboard">{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{score}</b><small>{status}</small></div>{side(game.sides[1], true)}</div>;
 }
 
 function NHLGameDetails({ game, date }: { game: Game; date: string }) {
@@ -119,13 +128,31 @@ export function useNHLPreview(userId?: string) {
   return !!userId && ownerId === userId;
 }
 
-export default function NHLExperience({ userId }: { userId: string }) {
-  const [date, setDate] = useState(nbaCalendarDate);
+export function NHLDateControls({ date, onChange }: { date: string; onChange: (date: string) => void }) {
+  return <><div className="nba-date-navigation" role="group" aria-label="NHL date navigation">
+    <label className="league-date-label" htmlFor="nhl-date">NHL date (Eastern)</label>
+    <button type="button" className="nba-date-arrow" aria-label="Previous NHL day" title="Previous day" onClick={() => onChange(shiftNBACalendarDate(date, -1))}><ChevronLeft size={16} aria-hidden="true" /></button>
+    <input id="nhl-date" type="date" aria-label="NHL date (Eastern)" value={date} onChange={event => { if (event.target.value) onChange(event.target.value); }} />
+    <button type="button" className="nba-date-arrow" aria-label="Next NHL day" title="Next day" onClick={() => onChange(shiftNBACalendarDate(date, 1))}><ChevronRight size={16} aria-hidden="true" /></button>
+  </div><button type="button" onClick={() => onChange(nbaCalendarDate())}>Today</button></>;
+}
+
+export default function NHLExperience({ userId, date }: { userId: string; date: string }) {
   const [games, setGames] = useState<Game[] | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [mode, setMode] = useState<'matchups' | 'simulation' | 'results'>('matchups');
   const [selected, setSelected] = useState<string>();
+  const [forecasts, setForecasts] = useState<Record<string, Projection>>({});
+  const [capture] = useState(() => (id: string, value: Projection) => setForecasts(current => ({ ...current, [id]: value })));
+  const selectedGame = games?.find(game => game.id === selected);
+  const picks = (games ?? []).flatMap(game => {
+    const forecast = forecasts[game.id];
+    if (!forecast || !game.pregame) return [];
+    const home = forecast.homeWinProbability >= 0.5;
+    const confidence = home ? forecast.homeWinProbability : 1 - forecast.homeWinProbability;
+    return confidence >= 0.6 ? [{ game, forecast, team: game.sides[home ? 1 : 0], confidence }] : [];
+  }).sort((first, second) => second.confidence - first.confidence || first.game.id.localeCompare(second.game.id));
   const visibleGames = games?.filter(game => mode === 'matchups' || (mode === 'results' ? game.status === 'Final' : game.pregame || savedForecast(userId, game)));
   useEffect(() => {
     const client = supabase;
@@ -151,32 +178,38 @@ export default function NHLExperience({ userId }: { userId: string }) {
   }, [date, retry]);
   return <section className="nba-experience nba-wire" aria-label="NHL Wire">
     <header className="nba-heading"><div><span className="eyebrow">NHL</span><h2>The Wire</h2></div><button type="button" onClick={() => setRetry(value => value + 1)}>Refresh</button></header>
-    <div className="league-banner"><div className="nba-date-navigation" role="group" aria-label="NHL date navigation">
-      <button type="button" className="nba-date-arrow" aria-label="Previous NHL day" onClick={() => setDate(value => shiftNBACalendarDate(value, -1))}><ChevronLeft size={16} /></button>
-      <input type="date" aria-label="NHL date (Eastern)" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} />
-      <button type="button" className="nba-date-arrow" aria-label="Next NHL day" onClick={() => setDate(value => shiftNBACalendarDate(value, 1))}><ChevronRight size={16} /></button>
-    </div><button type="button" onClick={() => setDate(nbaCalendarDate())}>Today</button></div>
-    <div className="nba-segments" role="group" aria-label="NHL Wire views">
+    <section className="wire-pregame-mode" aria-label="NHL pregame display"><div role="group" aria-label="NHL Wire views">
       {([{ key: 'matchups', label: 'Matchups' }, { key: 'simulation', label: 'GamewAIre simulations' }, { key: 'results', label: 'Simulation Results' }] as const).map(item =>
-        <button key={item.key} type="button" aria-pressed={mode === item.key} onClick={() => { setMode(item.key); setSelected(undefined); }}>{item.label}</button>)}
-    </div>
+        <button key={item.key} type="button" aria-pressed={mode === item.key} className={item.key === 'simulation' ? 'wire-simulation-toggle' : undefined} onClick={() => { setMode(item.key); setSelected(undefined); }}>{item.label}</button>)}
+    </div></section>
+    {mode !== 'results' && games?.filter(game => game.pregame || (mode === 'simulation' && savedForecast(userId, game))).map((game, index) => <NHLProjection key={game.id} game={game} date={date} userId={userId} delay={index * 1500} onResult={capture} />)}
+    {selectedGame && <><div className="nba-detail-navigation"><button type="button" onClick={() => setSelected(undefined)}><ChevronLeft size={16} aria-hidden="true" />Back to {mode === 'simulation' ? 'simulations' : 'games'}</button></div>
+      {mode === 'simulation' ? <NHLProjection key={selectedGame.id} game={selectedGame} date={date} userId={userId} delay={0} /> : <>
+        <Scorebug game={selectedGame} score={selectedGame.sides.every(team => team.score !== '') ? selectedGame.sides.map(team => team.score).join(' – ') : 'vs'} status={selectedGame.status} />
+        <NHLGameDetails key={selectedGame.id} game={selectedGame} date={date} />
+      </>}
+    </>}
     {error && <p role="alert" className="feed-warning">Could not refresh NHL scores.</p>}
     {!games && !error && <p role="status">Loading NHL scores...</p>}
     {games?.length === 0 && <p role="status" className="nba-empty-day">No NHL games on this Eastern date.</p>}
     {!!games?.length && !visibleGames?.length && <p role="status">{mode === 'results' ? 'No final scores for this date.' : 'No pregame simulations for this date.'}</p>}
-    {!!visibleGames?.length && <div className="wire-board"><ol className="wire-board-list">{visibleGames.map((game, index) => <li key={game.id} className="notification-game-card">
-      <div className="wire-board-card nba-board-card"><span className="wire-board-status">{game.status}</span>
-        <span className="wire-board-teams">{game.sides.map(team => <span className="wire-board-team" key={team.id}>
+    {!selectedGame && !!visibleGames?.length && <div className="wire-board"><ol className="wire-board-list">{visibleGames.map(game => <li key={game.id} className="notification-game-card">
+      <div className="wire-board-card nba-board-card"><div className="nba-board-alerts"><NotificationBell /></div><span className="wire-board-status">{game.status}</span>
+        <span className="wire-board-teams">{game.sides.map((team, index) => <span className="wire-board-team" key={team.id}>
           <TeamAbbrMark className="wire-board-mark" abbr={team.abbr} color={team.color} name={team.name} />
-          <span className="wire-board-team-name"><b className="wire-board-team-label">{team.name}</b></span>{mode !== 'simulation' && <strong className="wire-board-score">{team.score}</strong>}
+          <span className="wire-board-team-name"><b><span className="wire-board-team-label">{team.name}</span>{mode !== 'results' && picks.some(pick => pick.game.id === game.id && pick.team.id === team.id) && <span className="wire-team-pick-note">GamewAIre Pick</span>}</b></span><strong className="wire-board-score">{mode === 'simulation' ? forecasts[game.id]?.[index === 0 ? 'awayScore' : 'homeScore'] ?? '–' : team.score}</strong>
         </span>)}</span>
-        {mode !== 'simulation' && <span className="wire-board-footer"><button type="button" className="wire-board-open nba-board-open" aria-expanded={selected === game.id}
-          aria-label={`${selected === game.id ? 'Close' : 'Open'} ${game.sides[0].abbr} at ${game.sides[1].abbr} box score`}
-          onClick={() => setSelected(value => value === game.id ? undefined : game.id)}>{selected === game.id ? 'Close' : 'Box score'}<ChevronRight size={14} aria-hidden="true" /></button></span>}
+        <span className="wire-board-footer"><button type="button" className="wire-board-open nba-board-open"
+          aria-label={`Open ${game.sides[0].abbr} at ${game.sides[1].abbr} ${mode === 'simulation' ? 'simulation' : 'box score'}`}
+          onClick={() => { setSelected(game.id); window.scrollTo({ top: 0 }); }}>{mode === 'simulation' ? 'Simulation' : 'Box score'}<ChevronRight size={14} aria-hidden="true" /></button></span>
       </div>
-      {mode === 'simulation' && <NHLProjection game={game} date={date} userId={userId} delay={index * 1500} />}
       {mode === 'results' && <NHLResult game={game} userId={userId} />}
-      {selected === game.id && <NHLGameDetails game={game} date={date} />}
+      {mode !== 'results' && picks.map((pick, index) => pick.game.id === game.id && <details className="wire-game-pick" key={pick.team.id}>
+        <summary><span>GamewAIre Pick #{index + 1} breakdown</span><b>{pick.team.name}</b></summary>
+        <div><p>{pick.team.name} won {Math.round(pick.confidence * 100)}% of {pick.forecast.runs.toLocaleString()} simulated games.</p>
+          <p>Projected score: {game.sides[0].abbr} {pick.forecast.awayScore}–{pick.forecast.homeScore} {game.sides[1].abbr}. Overtime: {Math.round(pick.forecast.overtimeProbability * 100)}%.</p>
+          <p>History: {pick.forecast.history.away} away-team games and {pick.forecast.history.home} home-team games, weighted for recency, opponent, venue and back-to-backs.</p></div>
+      </details>)}
     </li>)}</ol></div>}
   </section>;
 }
