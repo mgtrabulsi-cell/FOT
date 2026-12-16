@@ -205,6 +205,6 @@ export function NBASimulationResults({ games }: { games: Game[] }) {
       </details>)}
     </>}
     <NBAGraphicDownload generate={generate} disabled={!settled.length} filename="GameWire-NBA-Simulation-Results.png"
-      label="Download NBA results" description="One Instagram slide per game with verified finals and each team's five projected PRA leaders" alt="NBA matchup results comparing final scores and player stats with saved pregame projections" />
+      label="Sim Recap Graphic" description="One Instagram slide per game with verified finals and each team's five projected PRA leaders" alt="NBA matchup results comparing final scores and player stats with saved pregame projections" />
   </section>;
 }
