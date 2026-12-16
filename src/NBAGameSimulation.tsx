@@ -102,6 +102,12 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
   const selectedSide = selection.eventId === game.eventId ? selection.side : 'away';
   const ready = forecast?.status === 'ready' && forecast.home && forecast.away;
   const projected = forecast && projectedNBAScore(forecast);
+  const generateRecap = async (signal: AbortSignal) => {
+    const report = await loadNBAAccuracy([game], signal);
+    const result = report.games.find(row => row.eventId === game.eventId);
+    if (!result?.actuals) throw new Error('The verified final score and saved pregame simulation are not ready to export.');
+    return renderNBAMatchupGraphic(result.forecast, result.actuals, { [game.away.id]: game.away.color, [game.home.id]: game.home.color });
+  };
   const generate = async (signal: AbortSignal) => {
     const refreshed = await loadNBASimulation(game, signal);
     if (refreshed.status !== 'ready') throw new Error('NBA game simulation is not ready to export.');
@@ -147,6 +153,9 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
         {!!forecast.injuries.length && <ul>{forecast.injuries.map(player => <li key={player.id}>{player.name}: {player.status}{player.excluded ? ' · Excluded' : ' · Conditional on playing'}</li>)}</ul>}
       </details>
     </>}
+    {game.status === 'FINAL' && <NBAGraphicDownload generate={generateRecap} disabled={false}
+      filename={`GameWire-NBA-Sim-Recap-${game.eventId}.png`} label="Sim Recap Graphic"
+      description="Verified final scores and saved pregame projections" alt="NBA simulation recap comparing the final score with the pregame projection" />}
   </section>;
 }
 export function NBASimulationResults({ games }: { games: Game[] }) {
