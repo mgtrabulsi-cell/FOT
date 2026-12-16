@@ -158,26 +158,26 @@ function NHLGameDetails({ game, date, controls }: { game: Game; date: string; co
 }
 
 export function useNHLPreview(userId?: string) {
-  const [verified, setVerified] = useState<{ id: string; owner: boolean }>();
+  const [verified, setVerified] = useState<{ id: string; allowed: boolean }>();
   useEffect(() => {
     if (!userId || !supabase) return;
     let active = true;
     void Promise.resolve(supabase.from('livewire_roles').select('role').eq('user_id', userId).maybeSingle())
       .then(({ data, error }) => {
         if (!active) return;
-        const owner = !error && data?.role === 'owner';
-        setVerified({ id: userId, owner });
+        const allowed = !error && (data?.role === 'owner' || data?.role === 'admin');
+        setVerified({ id: userId, allowed });
         try {
-          if (owner) localStorage.setItem('nhl-preview-owner', userId);
-          else localStorage.removeItem('nhl-preview-owner');
+          if (allowed) localStorage.setItem('nhl-preview-staff', userId);
+          else localStorage.removeItem('nhl-preview-staff');
         } catch { /* Storage is optional. */ }
       })
       .catch(() => undefined);
     return () => { active = false; };
   }, [userId]);
   if (!userId) return false;
-  if (verified?.id === userId) return verified.owner;
-  try { return localStorage.getItem('nhl-preview-owner') === userId; }
+  if (verified?.id === userId) return verified.allowed;
+  try { return localStorage.getItem('nhl-preview-staff') === userId; }
   catch { return false; }
 }
 

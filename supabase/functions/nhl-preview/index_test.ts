@@ -1,7 +1,7 @@
 import { handleNHLPreview } from './index.ts';
 
-Deno.test('NHL preview checks the exact owner role before loading NHL data', async () => {
-  for (const [role, status] of [['guest', 401], ['anonymous', 401], ['member', 403], ['admin', 403], ['owner', 200]] as const) {
+Deno.test('NHL preview permits only admins and owners to load NHL data', async () => {
+  for (const [role, status] of [['guest', 401], ['anonymous', 401], ['member', 403], ['admin', 200], ['owner', 200]] as const) {
     let upstream = 0;
     const fetcher: typeof fetch = async input => {
       const url = new URL(input instanceof Request ? input.url : input.toString());
@@ -15,6 +15,6 @@ Deno.test('NHL preview checks the exact owner role before loading NHL data', asy
       body: JSON.stringify({ date: '2026-12-13' }),
     });
     const response = await handleNHLPreview(request, { get: name => name === 'SUPABASE_URL' ? 'https://test.supabase.co' : 'test-key' }, fetcher);
-    if (response.status !== status || upstream !== Number(role === 'owner')) throw new Error(`${role}: received ${response.status} with ${upstream} upstream calls`);
+    if (response.status !== status || upstream !== Number(status === 200)) throw new Error(`${role}: received ${response.status} with ${upstream} upstream calls`);
   }
 });

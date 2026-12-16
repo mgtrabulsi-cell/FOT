@@ -35,7 +35,7 @@ export async function handleNHLPreview(request: Request, env: { get(name: string
     const user = await client.auth.getUser();
     if (user.error || !user.data.user || user.data.user.is_anonymous) return json({ error: 'Sign in to view NHL.' }, 401);
     const role = await client.from('livewire_roles').select('role').eq('user_id', user.data.user.id).maybeSingle();
-    if (role.error || role.data?.role !== 'owner') return json({ error: 'Owner access is required.' }, 403);
+    if (role.error || (role.data?.role !== 'owner' && role.data?.role !== 'admin')) return json({ error: 'Admin access is required.' }, 403);
     const input = object(await request.json().catch(() => null));
     const date = text(input.date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
