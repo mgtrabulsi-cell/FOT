@@ -33,7 +33,7 @@ export async function renderNBADailyTripleGraphic(rows: Array<{ player: NBAPlaye
     context.fillStyle = color; context.fillText(label, x, 88, 170);
   }
   const cardHeight = rows.length === 3 ? 101 : 134;
-  const boxHeight = rows.length === 3 ? 77 : 104;
+  const boxHeight = rows.length === 3 ? 66 : 104;
   const panelBottom = 183 + rows.length * (cardHeight + 10);
   panel(40, 117, 688, panelBottom - 117, '#22cbff', true);
   text('T H E   D A I L Y   T R I P L E', 60, 143, 14);

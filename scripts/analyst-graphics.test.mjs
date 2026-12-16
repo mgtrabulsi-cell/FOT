@@ -33,7 +33,7 @@ test('Empty records show no invented top sports or win rate; Combo is not a spor
   assert.equal(recordSections([])[0].hitRate, null);
 });
 function renderer({ noBlob = false, imageError = false, stadiumError = false } = {}) {
-  const texts = [], lines = [], images = [], crops = [], fills = [];
+  const texts = [], lines = [], images = [], crops = [], fills = [], panels = [];
   const ctx = new Proxy({ measureText: text => {
     const size = Number(/([\d.]+)px/.exec(ctx.font)?.[1]) || 20, width = text.length * size * .5;
     return { width, actualBoundingBoxLeft: ctx.textAlign === 'center' ? width / 2 : 0,
@@ -41,12 +41,12 @@ function renderer({ noBlob = false, imageError = false, stadiumError = false } =
       actualBoundingBoxAscent: size * .75, actualBoundingBoxDescent: size * .2 };
   },
     fillText: (text, x, y) => texts.push({ text, x, y, font: ctx.font, bounds: ctx.measureText(text) }), moveTo: (...point) => lines.push(point),
-    drawImage: (...args) => images.push(args), fillRect: (...args) => fills.push(args),
+    drawImage: (...args) => images.push(args), fillRect: (...args) => fills.push(args), roundRect: (...args) => panels.push(args),
     createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (target, key) => key in target ? target[key] : () => {} });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: callback => callback(noBlob ? null : new Blob(['png'], { type: 'image/png' })) };
   let style;
   const context = vm.createContext({ exports: {}, crypto, Blob, Error, setTimeout, clearTimeout,
-    Image: class { naturalWidth = 1024; naturalHeight = 1536; set src(value) { if (value) { if (stadiumError) this.onerror(); else this.onload(); } } },
+    Image: class { naturalWidth = 1024; naturalHeight = 1536; width = 1024; height = 1536; async decode() {} set src(value) { if (value) { if (stadiumError) this.onerror?.(); else this.onload?.(); } } },
     document: { createElement: () => canvas, fonts: { load: async () => [{}], check: () => true } },
     require: name => name.endsWith('/betGraphicStyle') ? style : name.endsWith('/parlayGraphic') ? { isParlaySubject } : name.endsWith('/parlayGraphicImage') ? {
       loadGraphicImage: async url => { if (imageError) throw new Error('Image could not load'); return { url, naturalWidth: 300, naturalHeight: 200 }; },
@@ -56,8 +56,23 @@ function renderer({ noBlob = false, imageError = false, stadiumError = false } =
   style = context.exports;
   vm.runInContext(compile('../src/services/bestBetGraphic.ts'), context);
   vm.runInContext(`{ ${compile('../src/services/nbaSimulationGraphic.ts')} }`, context);
-  return { ...context.exports, texts, lines, canvas, images, crops, fills };
+  return { ...context.exports, texts, lines, canvas, images, crops, fills, panels };
 }
+test('Daily Triple download fits every selected final box score inside its square canvas', async () => {
+  for (const count of [1, 2, 3]) {
+    const r = renderer();
+    await r.renderNBADailyTripleGraphic(Array.from({ length: count }, (_, index) => ({
+      player: { name: `Player ${index}`, position: 'G', team: 'BOS', opponent: 'NYK', stats: { pra: { mean: 45 } } },
+      rank: index + 1, projection: '28 PTS / 10 REB / 7 AST',
+      actual: { minutes: 32, points: 28, rebounds: 10, assists: 7, threePointers: 3 },
+    })));
+    assert.equal(r.canvas.width, r.canvas.height);
+    const boxes = r.panels.filter(([, , width]) => width === 694);
+    assert.equal(boxes.length, count);
+    assert.ok(boxes.every(([, y, , height]) => (y + height) * 1080 / 768 <= r.canvas.height - 16));
+    assert.equal(r.texts.filter(row => row.text === '3PM').length, count);
+  }
+});
 test('NBA forecasts use stadium branding and organized detail rows with no cropped text or betting labels', async () => {
   const r = renderer();
   await r.renderNBASimulationGraphic('The Daily Triple / Top 3 PRA', '2026-11-17 | 5/5 games ready',
