@@ -15,6 +15,7 @@ type Details = {
 };
 
 const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
+const matchupDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
 const byScoring = (first: { goals: number; assists: number }, second: { goals: number; assists: number }) =>
   (second.goals ?? 0) - (first.goals ?? 0) || (second.assists ?? 0) - (first.assists ?? 0);
 const ordinalLabel = (value: number) => `${value}${({ one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' })[ordinal.select(value)]}`;
@@ -251,7 +252,7 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
     {games?.length === 0 && <p role="status" className="nba-empty-day">No NHL games on this Eastern date.</p>}
     {!!games?.length && !visibleGames?.length && <p role="status">{mode === 'results' ? 'No final scores for this date.' : 'No pregame simulations for this date.'}</p>}
     {!selectedGame && !!visibleGames?.length && <div className="wire-board"><ol className="wire-board-list">{visibleGames.map(game => <li key={game.id} className="notification-game-card">
-      <div className="wire-board-card nba-board-card"><div className="nba-board-alerts"><NotificationBell /></div><span className={`wire-board-status${game.live ? ' nhl-live-clock' : ''}`}>{game.status}</span>
+      <div className="wire-board-card nba-board-card"><div className="nba-board-alerts"><NotificationBell /></div><span className={`wire-board-status${game.live ? ' nhl-live-clock' : ''}`}>{game.pregame ? <time className="nhl-card-date" dateTime={game.date}><span>{matchupDate.format(new Date(game.date))} · </span>{game.status}</time> : game.status}</span>
         <span className="wire-board-teams">{game.sides.map((team, index) => <span className={`wire-board-team${mode !== 'simulation' && finalLoser(game, team) ? ' is-loser' : ''}`} key={team.id}>
           <TeamAbbrMark className="wire-board-mark" abbr={team.abbr} color={team.color} name={team.name} />
           <span className="wire-board-team-name"><b><span className="wire-board-team-label">{team.name}</span>{mode !== 'results' && picks.some(pick => pick.game.id === game.id && pick.team.id === team.id) && <span className="wire-team-pick-note">GamewAIre Pick</span>}</b></span><strong className="wire-board-score">{mode === 'simulation' ? forecasts[game.id]?.[index === 0 ? 'awayScore' : 'homeScore'] ?? '–' : team.score}</strong>

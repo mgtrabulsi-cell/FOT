@@ -226,6 +226,11 @@
 .nba-table.nhl-player-table tbody th { font-size: 15px; white-space: normal; }
 .nba-table.nhl-player-table tbody td { font-size: 18px; }
 .nba-table.nhl-player-table tbody :is(th, td) { padding-block: 12px; }
+.nhl-card-date > span { display: none; }
+@media (max-width: 700px) {
+  .nba-wire .wire-board-status .nhl-card-date { white-space: nowrap; }
+  .nhl-card-date > span { display: inline; }
+}
 .nba-experience .wire-board-status.nhl-live-clock,
 .nba-experience .matchup-score small.nhl-live-clock,
 .wire-board-status small.wire-live-clock,
