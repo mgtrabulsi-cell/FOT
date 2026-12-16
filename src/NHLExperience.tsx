@@ -80,6 +80,10 @@ function NHLFavorite({ item, type, controls }: { item: { id: string; name: strin
     onClick={() => controls.onToggleFavorite({ ...item, key, type, shortName: item.name, feedPath: 'hockey/nhl' })}><Star size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>;
 }
 
+function finalLoser(game: Game, team: Team) {
+  return game.status === 'Final' && team.score !== '' && game.sides.some(opponent => opponent.id !== team.id && opponent.score !== '' && Number(team.score) < Number(opponent.score));
+}
+
 function Scorebug({ game, score, status, controls }: { game: Game; score: string; status: string; controls?: Favorites }) {
   const side = (team: Team, home: boolean) => <div className={`matchup-side matchup-${home ? 'home' : 'away'}`}>
     {!home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
@@ -87,7 +91,7 @@ function Scorebug({ game, score, status, controls }: { game: Game; score: string
     {home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
     {controls && <NHLFavorite item={team} type="team" controls={controls} />}
   </div>;
-  return <div className="nba-matchup matchup-scoreboard">{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{score}</b><small className={game.live ? 'nhl-live-clock' : undefined}>{status}</small></div>{side(game.sides[1], true)}</div>;
+  return <div className="nba-matchup matchup-scoreboard">{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{status === 'Final' && score !== 'vs' ? <><span className={finalLoser(game, game.sides[0]) ? 'is-loser' : undefined}>{game.sides[0].score}</span>{' – '}<span className={finalLoser(game, game.sides[1]) ? 'is-loser' : undefined}>{game.sides[1].score}</span></> : score}</b><small className={game.live ? 'nhl-live-clock' : undefined}>{status}</small></div>{side(game.sides[1], true)}</div>;
 }
 
 function TeamTabs({ game, side, select }: { game: Game; side: number; select: (side: number) => void }) {
@@ -248,7 +252,7 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
     {!!games?.length && !visibleGames?.length && <p role="status">{mode === 'results' ? 'No final scores for this date.' : 'No pregame simulations for this date.'}</p>}
     {!selectedGame && !!visibleGames?.length && <div className="wire-board"><ol className="wire-board-list">{visibleGames.map(game => <li key={game.id} className="notification-game-card">
       <div className="wire-board-card nba-board-card"><div className="nba-board-alerts"><NotificationBell /></div><span className={`wire-board-status${game.live ? ' nhl-live-clock' : ''}`}>{game.status}</span>
-        <span className="wire-board-teams">{game.sides.map((team, index) => <span className="wire-board-team" key={team.id}>
+        <span className="wire-board-teams">{game.sides.map((team, index) => <span className={`wire-board-team${mode !== 'simulation' && finalLoser(game, team) ? ' is-loser' : ''}`} key={team.id}>
           <TeamAbbrMark className="wire-board-mark" abbr={team.abbr} color={team.color} name={team.name} />
           <span className="wire-board-team-name"><b><span className="wire-board-team-label">{team.name}</span>{mode !== 'results' && picks.some(pick => pick.game.id === game.id && pick.team.id === team.id) && <span className="wire-team-pick-note">GamewAIre Pick</span>}</b></span><strong className="wire-board-score">{mode === 'simulation' ? forecasts[game.id]?.[index === 0 ? 'awayScore' : 'homeScore'] ?? '–' : team.score}</strong>
         </span>)}</span>
