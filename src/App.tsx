@@ -1486,7 +1486,7 @@ function App() {
         </AccountRequired>
         {view === 'Profile' ? (
           authUser ? <ProfilePage user={authUser} onDeleted={(warnings) => { setDeletedAccount(warnings); setAuthUser(null); setFavorites([]); setScoreUpdates([]); setPlayUpdates([]); setNewsItems([]); setWirePlayerCard(null); }} onBack={() => { setView(profileReturnView); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /> : !online ? <p className="feed-warning">Reconnect to view or change your account. Guest saved browsing is available in The Wire and Stat Hub.</p> : <AuthScreen onContinueGuest={() => { localStorage.setItem('gamewire-guest-mode', 'true'); setGuestMode(true); }} />
-        ) : nhlVisible && authUser ? <NHLExperience key={`${authUser.id}:${nhlDate}`} userId={authUser.id} date={nhlDate} /> : view === 'Wire' && sportLeague === 'NBA' ? (
+        ) : nhlVisible && authUser ? <NHLExperience key={`${authUser.id}:${nhlDate}`} userId={authUser.id} date={nhlDate} favorites={favorites} onToggleFavorite={toggleFavorite} /> : view === 'Wire' && sportLeague === 'NBA' ? (
           <WireWithPicks games={nbaGames} sport="NBA" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nbaGameOpen}>
           {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
           {wireTeams.notice && <p className="nfl-data-note" role="status">{wireTeams.notice}</p>}

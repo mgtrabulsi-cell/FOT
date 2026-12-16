@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import type { FavoriteTarget } from './services/sportsData';
 import TeamAbbrMark from './TeamAbbrMark';
 import NotificationBell from './NotificationBell';
 import { nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
@@ -28,7 +30,7 @@ function savedForecast(userId: string, game: Game): Projection | null {
   catch { return null; }
 }
 
-function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; date: string; userId: string; delay: number; onResult?: (id: string, value: Projection) => void }) {
+function NHLProjection({ game, date, userId, delay, onResult, controls }: { game: Game; date: string; userId: string; delay: number; onResult?: (id: string, value: Projection) => void; controls?: Favorites }) {
   const [side, setSide] = useState(0);
   const [result, setResult] = useState<Projection | null>();
   const [failed, setFailed] = useState(false);
@@ -58,35 +60,45 @@ function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; da
   const [away, home] = game.sides;
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   return <section className="nba-simulation-panel" aria-label={`${away.abbr} at ${home.abbr} projections`}>
-    <Scorebug game={game} score={`${result.awayScore} – ${result.homeScore}`} status="Projected score" />
+    <Scorebug game={game} score={`${result.awayScore} – ${result.homeScore}`} status="Projected score" controls={controls} />
     <p>{home.abbr} win {percent(result.homeWinProbability)} · Overtime {percent(result.overtimeProbability)} · {result.runs.toLocaleString()} simulations</p>
     <p>Team history: {away.abbr} {result.history.away} games · {home.abbr} {result.history.home} games</p>
     <h3>Simulated Player Box Score</h3>
     <TeamTabs game={game} side={side} select={setSide} />
     {[game.sides[side]].map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table nhl-player-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
-      <tbody>{result.players.filter(player => player.teamId === team.id).sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
+      <tbody>{result.players.filter(player => player.teamId === team.id).sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name} {controls && <NHLFavorite item={player} type="player" controls={controls} />}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
     </table></div></section>)}
   </section>;
 }
 
-function Scorebug({ game, score, status }: { game: Game; score: string; status: string }) {
+type Favorites = { favorites: FavoriteTarget[]; onToggleFavorite: (target: FavoriteTarget) => void };
+
+function NHLFavorite({ item, type, controls }: { item: { id: string; name: string }; type: FavoriteTarget['type']; controls: Favorites }) {
+  const key = `hockey/nhl:${type}:${item.id}`;
+  const saved = controls.favorites.some(favorite => favorite.key === key);
+  return <button type="button" className="nba-favorite" aria-pressed={saved} aria-label={`${saved ? 'Unfavorite' : 'Favorite'} ${item.name}`}
+    onClick={() => controls.onToggleFavorite({ ...item, key, type, shortName: item.name, feedPath: 'hockey/nhl' })}><Star size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>;
+}
+
+function Scorebug({ game, score, status, controls }: { game: Game; score: string; status: string; controls?: Favorites }) {
   const side = (team: Team, home: boolean) => <div className={`matchup-side matchup-${home ? 'home' : 'away'}`}>
     {!home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
     <div className="matchup-identity"><strong>{team.name}</strong><small>{home ? 'Home' : 'Away'}</small></div>
     {home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
+    {controls && <NHLFavorite item={team} type="team" controls={controls} />}
   </div>;
   return <div className="nba-matchup matchup-scoreboard">{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{score}</b><small>{status}</small></div>{side(game.sides[1], true)}</div>;
 }
 
 function TeamTabs({ game, side, select }: { game: Game; side: number; select: (side: number) => void }) {
   return <div className="nba-segments nba-team-toggle" role="group" aria-label="Box score team">
-    {game.sides.map((team, index) => <button key={team.id} type="button" aria-pressed={side === index} onClick={() => select(index)}>
+    {game.sides.map((team, index) => <button key={team.id} type="button" style={{ '--team-bar-color': team.color ? `#${team.color.replace(/^#/, '')}` : '#4a6385' } as CSSProperties} aria-pressed={side === index} onClick={() => select(index)}>
       <TeamAbbrMark abbr={team.abbr} color={team.color} name={team.name} />{team.name}
     </button>)}
   </div>;
 }
 
-function NHLGameDetails({ game, date }: { game: Game; date: string }) {
+function NHLGameDetails({ game, date, controls }: { game: Game; date: string; controls: Favorites }) {
   const [side, setSide] = useState(0);
   const [details, setDetails] = useState<Details>();
   const [error, setError] = useState(false);
@@ -138,7 +150,7 @@ function NHLGameDetails({ game, date }: { game: Game; date: string }) {
       {details.sides.map((players, index) => index === side && <div key={game.sides[index].id} className="nba-box-scroll">
         <h4>{game.sides[index].name}</h4>
         {players.length ? <div className="nba-table-scroll" role="region" aria-label={`${game.sides[index].name} box score`} tabIndex={0}><table className="nba-table nhl-player-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>TOI</th></tr></thead>
-          <tbody>{[...players].sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
+          <tbody>{[...players].sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name} <NHLFavorite item={player} type="player" controls={controls} /></th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
         </table></div> : <p>No skater stats available yet.</p>}
       </div>)}
     </>}
@@ -146,17 +158,27 @@ function NHLGameDetails({ game, date }: { game: Game; date: string }) {
 }
 
 export function useNHLPreview(userId?: string) {
-  const [ownerId, setOwnerId] = useState<string>();
+  const [verified, setVerified] = useState<{ id: string; owner: boolean }>();
   useEffect(() => {
-    setOwnerId(undefined);
     if (!userId || !supabase) return;
     let active = true;
     void Promise.resolve(supabase.from('livewire_roles').select('role').eq('user_id', userId).maybeSingle())
-      .then(({ data, error }) => { if (active && !error && data?.role === 'owner') setOwnerId(userId); })
+      .then(({ data, error }) => {
+        if (!active) return;
+        const owner = !error && data?.role === 'owner';
+        setVerified({ id: userId, owner });
+        try {
+          if (owner) localStorage.setItem('nhl-preview-owner', userId);
+          else localStorage.removeItem('nhl-preview-owner');
+        } catch { /* Storage is optional. */ }
+      })
       .catch(() => undefined);
     return () => { active = false; };
   }, [userId]);
-  return !!userId && ownerId === userId;
+  if (!userId) return false;
+  if (verified?.id === userId) return verified.owner;
+  try { return localStorage.getItem('nhl-preview-owner') === userId; }
+  catch { return false; }
 }
 
 export function NHLDateControls({ date, onChange }: { date: string; onChange: (date: string) => void }) {
@@ -168,7 +190,7 @@ export function NHLDateControls({ date, onChange }: { date: string; onChange: (d
   </div><button type="button" onClick={() => onChange(nbaCalendarDate())}>Today</button></>;
 }
 
-export default function NHLExperience({ userId, date }: { userId: string; date: string }) {
+export default function NHLExperience({ userId, date, ...controls }: { userId: string; date: string } & Favorites) {
   const [games, setGames] = useState<Game[] | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -215,9 +237,9 @@ export default function NHLExperience({ userId, date }: { userId: string; date: 
     </div></section>
     {mode !== 'results' && games?.filter(game => game.pregame || (mode === 'simulation' && savedForecast(userId, game))).map((game, index) => <NHLProjection key={game.id} game={game} date={date} userId={userId} delay={index * 1500} onResult={capture} />)}
     {selectedGame && <><div className="nba-detail-navigation"><button type="button" onClick={() => setSelected(undefined)}><ChevronLeft size={16} aria-hidden="true" />Back to {mode === 'simulation' ? 'simulations' : 'games'}</button></div>
-      {mode === 'simulation' ? <NHLProjection key={selectedGame.id} game={selectedGame} date={date} userId={userId} delay={0} /> : <>
-        <Scorebug game={selectedGame} score={selectedGame.sides.every(team => team.score !== '') ? selectedGame.sides.map(team => team.score).join(' – ') : 'vs'} status={selectedGame.status} />
-        <NHLGameDetails key={selectedGame.id} game={selectedGame} date={date} />
+      {mode === 'simulation' ? <NHLProjection key={selectedGame.id} game={selectedGame} date={date} userId={userId} delay={0} controls={controls} /> : <>
+        <Scorebug game={selectedGame} score={selectedGame.sides.every(team => team.score !== '') ? selectedGame.sides.map(team => team.score).join(' – ') : 'vs'} status={selectedGame.status} controls={controls} />
+        <NHLGameDetails key={selectedGame.id} game={selectedGame} date={date} controls={controls} />
       </>}
     </>}
     {error && <p role="alert" className="feed-warning">Could not refresh NHL scores.</p>}
