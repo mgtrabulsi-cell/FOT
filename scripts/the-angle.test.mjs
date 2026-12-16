@@ -264,7 +264,7 @@ test('General NFL, Fantasy and News posts retain their labels, independent theme
       const [restored] = readAngles([{ ...draft, ...fields }]);
       assert.equal(restored.matchup, matchup);
       assert.equal(angleVisibleInWeek(restored, 2026, 7), true);
-      assert.equal(angleVisibleInWeek({ ...restored, published_at: new Date().toISOString() }, 2026, 8), false);
+      assert.equal(angleVisibleInWeek({ ...restored, published_at: new Date().toISOString() }, 2026, 8), section === 'angle' && game_id === 'NEWS:0');
     }
   }
 });

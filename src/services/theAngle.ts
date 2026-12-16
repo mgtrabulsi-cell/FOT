@@ -53,6 +53,7 @@ export function angleVisibleInWeek(angle: Pick<Angle, 'season' | 'week' | 'secti
   if (angle.season === season && angle.week === week) return true;
   const published = Date.parse(angle.published_at ?? '');
   return angleSection(angle) === 'angle' && angle.status === 'published'
+    && (angle.game_id.startsWith('NEWS:') || angleSports.some((sport) => angle.game_id.startsWith(`${sport.key}:`)))
     && published <= now && published > now - 168 * 60 * 60 * 1000;
 }
 export function publishedAnglePicks(stories: Angle[]) {
