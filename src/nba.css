@@ -226,6 +226,8 @@
 .nba-table.nhl-player-table tbody th { font-size: 15px; white-space: normal; }
 .nba-table.nhl-player-table tbody td { font-size: 18px; }
 .nba-table.nhl-player-table tbody :is(th, td) { padding-block: 12px; }
+.nba-experience .wire-board-status.nhl-live-clock,
+.nba-experience .matchup-score small.nhl-live-clock { color: #fff; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nba-simulation-panel details > summary { cursor: pointer; padding: 12px 0; }
 @media (max-width:760px) {
   .nba-simulation-leader-grid { grid-template-columns: 1fr; }
