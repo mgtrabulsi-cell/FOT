@@ -13,6 +13,8 @@ type Details = {
 };
 
 const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
+const byScoring = (first: { goals: number; assists: number }, second: { goals: number; assists: number }) =>
+  (second.goals ?? 0) - (first.goals ?? 0) || (second.assists ?? 0) - (first.assists ?? 0);
 const ordinalLabel = (value: number) => `${value}${({ one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' })[ordinal.select(value)]}`;
 type Projection = {
   runs: number; awayScore: number; homeScore: number; overtimeProbability: number; homeWinProbability: number;
@@ -60,7 +62,7 @@ function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; da
     <p>Team history: {away.abbr} {result.history.away} games · {home.abbr} {result.history.home} games</p>
     <h3>Simulated Player Box Score</h3>
     {game.sides.map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
-      <tbody>{result.players.filter(player => player.teamId === team.id).sort((first, second) => second.points - first.points || second.goals - first.goals).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
+      <tbody>{result.players.filter(player => player.teamId === team.id).sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
     </table></div></section>)}
   </section>;
 }
@@ -124,7 +126,7 @@ function NHLGameDetails({ game, date }: { game: Game; date: string }) {
       {details.sides.map((players, index) => <div key={game.sides[index].id} className="nba-box-scroll">
         <h4>{game.sides[index].name}</h4>
         {players.length ? <div className="nba-table-scroll" role="region" aria-label={`${game.sides[index].name} box score`} tabIndex={0}><table className="nba-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>TOI</th></tr></thead>
-          <tbody>{players.map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
+          <tbody>{[...players].sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
         </table></div> : <p>No skater stats available yet.</p>}
       </div>)}
     </>}
