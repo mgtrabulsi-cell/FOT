@@ -227,7 +227,7 @@
 .nba-table.nhl-player-table tbody td { font-size: 18px; }
 .nba-table.nhl-player-table tbody :is(th, td) { padding-block: 12px; }
 .nhl-card-date > span { display: none; }
-@media (max-width: 700px) {
+@media (max-width: 640px) {
   .nba-wire .wire-board-status .nhl-card-date { white-space: nowrap; }
   .nhl-card-date > span { display: inline; }
 }
