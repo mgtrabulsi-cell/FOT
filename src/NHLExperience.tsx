@@ -212,6 +212,16 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
     return [{ game, forecast, team: game.sides[home ? 1 : 0], confidence }];
   }).sort((first, second) => second.confidence - first.confidence || first.game.id.localeCompare(second.game.id)).slice(0, 3);
   const visibleGames = games?.filter(game => mode === 'matchups' || (mode === 'results' ? game.status === 'Final' : game.pregame || savedForecast(userId, game)));
+  const rankedSkaters = (games ?? []).flatMap(game => {
+    const forecast = forecasts[game.id] ?? savedForecast(userId, game);
+    return (forecast?.players ?? []).flatMap(player => {
+      const team = game.sides.find(side => side.id === player.teamId);
+      const opponent = game.sides.find(side => side.id !== player.teamId);
+      return team && opponent && Number.isFinite(player.points) && player.points > 0
+        ? [{ ...player, team: team.abbr, opponent: opponent.abbr }] : [];
+    });
+  }).sort((first, second) => second.points - first.points || second.games - first.games || first.name.localeCompare(second.name) || first.id.localeCompare(second.id));
+  const leaders = rankedSkaters.filter((player, index) => rankedSkaters.findIndex(entry => entry.id === player.id) === index).slice(0, 3);
   useEffect(() => {
     const client = supabase;
     if (!client) return;
@@ -235,11 +245,35 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
     return () => { active = false; window.clearInterval(timer); };
   }, [date, retry]);
   return <section className="nba-experience nba-wire" aria-label="NHL Wire">
+    {!selectedGame && <details className="wire-mobile-picks">
+      <summary><span className="gamewaire-name">Gamew<strong>AI</strong>re</span> Picks &amp; Breakdowns <span className="wire-picks-count">{picks.length ? `${picks.length} auto picks` : 'View picks'}</span><small>Automatic matchup picks + published selections</small></summary>
+      <aside className="gai-panel wire-top-picks" aria-label="NHL GamewAIre picks">
+        {picks.length ? picks.map((pick, index) => <details className="wire-game-pick wire-auto-pick" key={pick.game.id}>
+          <summary><span className="wire-auto-rank">#{index + 1}</span><b>{pick.team.name}</b><small>{pick.game.sides.map(team => team.abbr).join(' at ')} / {(pick.confidence * 100).toFixed(1)}% simulated win share</small></summary>
+          <div><p>Simulated score: {pick.game.sides[0].abbr} {pick.forecast.awayScore}, {pick.game.sides[1].abbr} {pick.forecast.homeScore}.</p></div>
+        </details>) : <p className="gai-note">No NHL matchup picks are available for this slate yet.</p>}
+      </aside>
+    </details>}
     <header className="nba-heading"><div><span className="eyebrow">NHL</span><h2>The Wire</h2></div><button type="button" onClick={() => setRetry(value => value + 1)}>Refresh</button></header>
     <section className="wire-pregame-mode" aria-label="NHL pregame display"><div role="group" aria-label="NHL Wire views">
       {([{ key: 'matchups', label: 'Matchups' }, { key: 'simulation', label: 'GamewAIre simulations' }, { key: 'results', label: 'Simulation Results' }] as const).map(item =>
         <button key={item.key} type="button" aria-pressed={mode === item.key} className={item.key === 'simulation' ? 'wire-simulation-toggle' : undefined} onClick={() => { setMode(item.key); setSelected(undefined); }}>{item.label}</button>)}
     </div></section>
+    {!selectedGame && mode !== 'results' && !!games?.length && <details className="nba-simulation-leaders" aria-label="Daily top three projected NHL point getters">
+      <summary className="nba-simulation-leaders-toggle">
+        <span><span className="eyebrow">THE DAILY TRIPLE</span><strong>Daily projected NHL points leaders</strong></span>
+        <i className="nba-simulation-leaders-chevron" aria-hidden="true" />
+      </summary>
+      <div className="nba-simulation-leaders-content">
+        <p className="nba-note">{date} / Goals + assists. Ties favor projections backed by more games.</p>
+        <div className="nba-simulation-leader-grid">{leaders.map((player, index) => <article key={player.id}>
+          <span className="eyebrow">#{index + 1} / {player.team} vs {player.opponent}</span><h4>{player.name}</h4>
+          <strong>{player.points} <small>projected points</small></strong>
+          <p>{player.goals} G / {player.assists} A</p><small>Confidence sample: {player.games} games</small>
+        </article>)}</div>
+        {!leaders.length && <p role="status">No NHL player projections are available for this slate yet.</p>}
+      </div>
+    </details>}
     {mode !== 'results' && games?.filter(game => game.pregame || (mode === 'simulation' && savedForecast(userId, game))).map((game, index) => <NHLProjection key={game.id} game={game} date={date} userId={userId} delay={index * 1500} onResult={capture} />)}
     {selectedGame && <><div className="nba-detail-navigation"><button type="button" onClick={() => setSelected(undefined)}><ChevronLeft size={16} aria-hidden="true" />Back to {mode === 'simulation' ? 'simulations' : 'games'}</button></div>
       {mode === 'simulation' ? <NHLProjection key={selectedGame.id} game={selectedGame} date={date} userId={userId} delay={0} controls={controls} /> : <>
