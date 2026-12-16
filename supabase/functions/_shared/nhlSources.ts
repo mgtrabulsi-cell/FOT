@@ -53,7 +53,7 @@ export async function nhlScoreboard(date: string, fetcher: typeof fetch) {
   });
 }
 
-export async function nhlProjection(target: Awaited<ReturnType<typeof nhlScoreboard>>[number], fetcher: typeof fetch, now = Date.now()) {
+export async function nhlProjection(target: Awaited<ReturnType<typeof nhlScoreboard>>[number], fetcher: typeof fetch, now = Date.now(), calibration?: { goals: number; assists: number }) {
   if (!target.pregame || !/^\d{8}$/.test(String(target.season)) || now >= Date.parse(target.date) - 30 * 60000) return null;
   const sides = [target.home, target.away];
   if (!sides.every(side => /^[A-Z]{3}$/.test(side.abbr))) return null;
@@ -94,5 +94,5 @@ export async function nhlProjection(target: Awaited<ReturnType<typeof nhlScorebo
     }));
   }
   return simulateNHLGame({ eventId: target.id, kickoff: target.date, homeId: target.home.id, awayId: target.away.id,
-    homeBackToBack: pools[0].backToBack, awayBackToBack: pools[1].backToBack }, pools.flatMap(pool => pool.history), pools.flatMap(pool => pool.roster), appearances, now);
+    homeBackToBack: pools[0].backToBack, awayBackToBack: pools[1].backToBack }, pools.flatMap(pool => pool.history), pools.flatMap(pool => pool.roster), appearances, now, calibration);
 }

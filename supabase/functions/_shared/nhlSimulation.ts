@@ -5,7 +5,8 @@ export type NHLGameSample = {
 export type NHLPlayerSample = NHLGameSample & { playerId: string; playerGoals: number; assists: number };
 
 export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId: string; awayId: string; homeBackToBack: boolean; awayBackToBack: boolean },
-  history: NHLGameSample[], roster: { id: string; teamId: string; name: string }[], appearances: NHLPlayerSample[], now: number) {
+  history: NHLGameSample[], roster: { id: string; teamId: string; name: string }[], appearances: NHLPlayerSample[], now: number,
+  calibration = { goals: 1, assists: 1 }) {
   const cutoff = Math.min(now, Date.parse(game.kickoff));
   if (!Number.isFinite(cutoff) || now >= Date.parse(game.kickoff) || game.homeId === game.awayId) return null;
   let state = 2166136261;
@@ -42,8 +43,8 @@ export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId
   let homeTotal = 0, awayTotal = 0, homeWins = 0, overtime = 0;
   for (let run = 0; run < runs; run++) {
     const host = pick(homePool), visitor = pick(awayPool);
-    let homeGoals = Math.floor((host.goals + visitor.allowed) / 2 + random());
-    let awayGoals = Math.floor((visitor.goals + host.allowed) / 2 + random());
+    let homeGoals = Math.floor((host.goals + visitor.allowed) / 2 * calibration.goals + random());
+    let awayGoals = Math.floor((visitor.goals + host.allowed) / 2 * calibration.goals + random());
     if (homeGoals === awayGoals) {
       overtime++;
       if (random() < .5) homeGoals++; else awayGoals++;
@@ -69,7 +70,7 @@ export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId
       lines[scorer].points++;
       const credited = [scorer];
       for (let assist = 0; assist < 2; assist++) {
-        if (random() >= (assist === 0 ? 0.85 : 0.65)) break;
+        if (random() >= Math.min(1, (assist === 0 ? 0.85 : 0.65) * calibration.assists)) break;
         const helper = choose('assists', credited);
         if (helper < 0) break;
         credited.push(helper);

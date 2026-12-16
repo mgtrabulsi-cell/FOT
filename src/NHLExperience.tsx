@@ -29,6 +29,7 @@ function savedForecast(userId: string, game: Game): Projection | null {
 }
 
 function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; date: string; userId: string; delay: number; onResult?: (id: string, value: Projection) => void }) {
+  const [side, setSide] = useState(0);
   const [result, setResult] = useState<Projection | null>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -61,7 +62,8 @@ function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; da
     <p>{home.abbr} win {percent(result.homeWinProbability)} · Overtime {percent(result.overtimeProbability)} · {result.runs.toLocaleString()} simulations</p>
     <p>Team history: {away.abbr} {result.history.away} games · {home.abbr} {result.history.home} games</p>
     <h3>Simulated Player Box Score</h3>
-    {game.sides.map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
+    <TeamTabs game={game} side={side} select={setSide} />
+    {[game.sides[side]].map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table nhl-player-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
       <tbody>{result.players.filter(player => player.teamId === team.id).sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
     </table></div></section>)}
   </section>;
@@ -76,7 +78,16 @@ function Scorebug({ game, score, status }: { game: Game; score: string; status: 
   return <div className="nba-matchup matchup-scoreboard">{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{score}</b><small>{status}</small></div>{side(game.sides[1], true)}</div>;
 }
 
+function TeamTabs({ game, side, select }: { game: Game; side: number; select: (side: number) => void }) {
+  return <div className="nba-segments nba-team-toggle" role="group" aria-label="Box score team">
+    {game.sides.map((team, index) => <button key={team.id} type="button" aria-pressed={side === index} onClick={() => select(index)}>
+      <TeamAbbrMark abbr={team.abbr} color={team.color} name={team.name} />{team.name}
+    </button>)}
+  </div>;
+}
+
 function NHLGameDetails({ game, date }: { game: Game; date: string }) {
+  const [side, setSide] = useState(0);
   const [details, setDetails] = useState<Details>();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -123,9 +134,10 @@ function NHLGameDetails({ game, date }: { game: Game; date: string }) {
         })}
       </section>
       <h3>Player Box Score</h3>
-      {details.sides.map((players, index) => <div key={game.sides[index].id} className="nba-box-scroll">
+      <TeamTabs game={game} side={side} select={setSide} />
+      {details.sides.map((players, index) => index === side && <div key={game.sides[index].id} className="nba-box-scroll">
         <h4>{game.sides[index].name}</h4>
-        {players.length ? <div className="nba-table-scroll" role="region" aria-label={`${game.sides[index].name} box score`} tabIndex={0}><table className="nba-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>TOI</th></tr></thead>
+        {players.length ? <div className="nba-table-scroll" role="region" aria-label={`${game.sides[index].name} box score`} tabIndex={0}><table className="nba-table nhl-player-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>TOI</th></tr></thead>
           <tbody>{[...players].sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
         </table></div> : <p>No skater stats available yet.</p>}
       </div>)}

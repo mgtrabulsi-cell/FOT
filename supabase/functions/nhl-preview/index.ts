@@ -1,6 +1,23 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { object, text } from '../_shared/gamewaire.ts';
 import { nhlGameDetails, nhlProjection, nhlScoreboard } from '../_shared/nhlSources.ts';
+import { learnAdjustment, type LearningSample } from '../_shared/gamewireLearning.ts';
+
+type Forecast = NonNullable<Awaited<ReturnType<typeof nhlProjection>>>;
+type Actual = { total: number; assists: Record<string, number> };
+type Settled = { event_id: string; starts_at: string; recorded_at: string; settled_at: string; forecast: Forecast; actual: Actual };
+
+export function nhlCalibration(rows: Settled[], now: number) {
+  const goals: LearningSample[] = [], assists: LearningSample[] = [];
+  for (const row of rows) {
+    const identity = { id: row.event_id, eventId: row.event_id, start: row.starts_at, recordedAt: row.recorded_at, settledAt: row.settled_at };
+    goals.push({ ...identity, prediction: row.forecast.homeScore + row.forecast.awayScore, actual: row.actual.total });
+    const observations = row.forecast.players.flatMap(player => player.assists > 0 && Object.hasOwn(row.actual.assists, player.id)
+      ? [{ prediction: player.assists, actual: row.actual.assists[player.id] }] : []);
+    if (observations.length) assists.push({ ...identity, prediction: 1, actual: 1, observations });
+  }
+  return { goals: learnAdjustment(goals, 'stat', now).adjustment, assists: learnAdjustment(assists, 'stat', now).adjustment };
+}
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store' };
@@ -27,8 +44,29 @@ export async function handleNHLPreview(request: Request, env: { get(name: string
     if (input.eventId !== undefined) {
       const game = games.find(row => row.id === input.eventId);
       if (!game) return json({ error: 'NHL game not found.' }, 404);
-      if (input.action === 'details') return json({ details: await nhlGameDetails(game.id, fetcher) });
-      return json({ projection: await nhlProjection(game, fetcher) });
+      const serviceKey = env.get('SUPABASE_SERVICE_ROLE_KEY');
+      const archive = serviceKey ? createClient(url, serviceKey, { auth: { persistSession: false }, global: { fetch: fetcher } }).from('nhl_game_simulations') : null;
+      if (input.action === 'details') {
+        const details = await nhlGameDetails(game.id, fetcher);
+        if (archive && game.status === 'Final' && game.sides.every(side => side.score !== '') && details.sides.every(side => side.length)) {
+          const actual = { total: Number(game.away.score) + Number(game.home.score), assists: Object.fromEntries(details.sides.flat().filter(player => Number.isInteger(player.assists)).map(player => [player.id, player.assists])) };
+          const settled = await archive.update({ actual, settled_at: new Date().toISOString() }).eq('event_id', game.id).eq('starts_at', game.date).is('settled_at', null);
+          if (settled.error) console.error('NHL forecast settlement unavailable', settled.error.message);
+        }
+        return json({ details });
+      }
+      const now = Date.now();
+      if (archive) {
+        const existing = await archive.select('forecast').eq('event_id', game.id).eq('starts_at', game.date).maybeSingle();
+        if (existing.data) return json({ projection: existing.data.forecast });
+      }
+      const history = archive && game.pregame ? await archive.select('*').not('settled_at', 'is', null).lt('settled_at', new Date(now).toISOString()).order('starts_at', { ascending: false }).limit(160) : null;
+      const projection = await nhlProjection(game, fetcher, now, nhlCalibration((history?.data ?? []) as Settled[], now));
+      if (projection && archive && Date.now() < Date.parse(game.date) - 30 * 60000) {
+        const saved = await archive.upsert({ event_id: game.id, starts_at: game.date, forecast: projection }, { onConflict: 'event_id,starts_at', ignoreDuplicates: true });
+        if (saved.error) console.error('NHL forecast archive unavailable', saved.error.message);
+      }
+      return json({ projection });
     }
     return json({ games });
   } catch (cause) {

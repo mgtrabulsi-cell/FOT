@@ -223,6 +223,9 @@
 .nhl-goal-score .is-scoring-team { font-weight: 800; }
 .nhl-goal-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--nba-line, #48536a); }
 .nhl-goal-foot time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nba-table.nhl-player-table tbody th { font-size: 15px; white-space: normal; }
+.nba-table.nhl-player-table tbody td { font-size: 18px; }
+.nba-table.nhl-player-table tbody :is(th, td) { padding-block: 12px; }
 .nba-simulation-panel details > summary { cursor: pointer; padding: 12px 0; }
 @media (max-width:760px) {
   .nba-simulation-leader-grid { grid-template-columns: 1fr; }
