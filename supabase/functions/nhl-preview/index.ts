@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { object, text } from '../_shared/gamewaire.ts';
-import { nhlProjection, nhlScoreboard } from '../_shared/nhlSources.ts';
+import { nhlGameDetails, nhlProjection, nhlScoreboard } from '../_shared/nhlSources.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store' };
@@ -27,6 +27,7 @@ export async function handleNHLPreview(request: Request, env: { get(name: string
     if (input.eventId !== undefined) {
       const game = games.find(row => row.id === input.eventId);
       if (!game) return json({ error: 'NHL game not found.' }, 404);
+      if (input.action === 'details') return json({ details: await nhlGameDetails(game.id, fetcher) });
       return json({ projection: await nhlProjection(game, fetcher) });
     }
     return json({ games });

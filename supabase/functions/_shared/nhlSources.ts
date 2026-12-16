@@ -7,9 +7,10 @@ const previous = (date: string) => new Date(Date.parse(date) - 86400000).toISOSt
 const completed = (state: string) => state === 'OFF' || state === 'FINAL';
 const number = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const label = (value: unknown) => text(object(value).default);
+const colors: Record<string, string> = { ANA:'FC4C02', BOS:'FFB81C', BUF:'003087', CAR:'CC0000', CBJ:'002654', CGY:'C8102E', CHI:'CF0A2C', COL:'6F263D', DAL:'006847', DET:'CE1126', EDM:'FF4C00', FLA:'C8102E', LAK:'55565A', MIN:'154734', MTL:'AF1E2D', NJD:'CE1126', NSH:'FFB81C', NYI:'F47D30', NYR:'0038A8', OTT:'C52032', PHI:'F74902', PIT:'FFB81C', SEA:'007F86', SJS:'006D75', STL:'002F87', TBL:'002868', TOR:'00205B', UTA:'69B3E7', VAN:'00843D', VGK:'B4975A', WPG:'041E42', WSH:'C8102E' };
 const team = (value: unknown) => {
   const row = object(value);
-  return { id: String(row.id ?? ''), name: label(row.name) || label(row.commonName), abbr: text(row.abbrev), score: number(row.score) ? String(row.score) : '', rawScore: row.score as number };
+  return { id: String(row.id ?? ''), name: label(row.name) || label(row.commonName), abbr: text(row.abbrev), color: colors[text(row.abbrev)], score: number(row.score) ? String(row.score) : '', rawScore: row.score as number };
 };
 const game = (value: unknown) => {
   const row = object(value);
@@ -18,6 +19,26 @@ const game = (value: unknown) => {
     clock: text(object(row.clock).timeRemaining), period: object(row.periodDescriptor).number };
 };
 const load = async (path: string, fetcher: typeof fetch) => object(await publicJSON(`https://api-web.nhle.com/v1/${path}`, fetcher));
+
+export async function nhlGameDetails(id: string, fetcher: typeof fetch) {
+  if (!/^\d+$/.test(id)) throw new Error('Invalid NHL game ID');
+  const [box, landing] = await Promise.all([load(`gamecenter/${id}/boxscore`, fetcher), load(`gamecenter/${id}/landing`, fetcher)]);
+  const players = object(box.playerByGameStats);
+  const sides = ['awayTeam', 'homeTeam'].map(side => {
+    const roster = object(players[side]);
+    return [...array(roster.forwards), ...array(roster.defense)].map(object).map(player => ({
+      id: String(player.playerId), name: label(player.name), goals: player.goals, assists: player.assists, points: player.points, shots: player.sog, ice: player.toi,
+    }));
+  });
+  const name = (player: Record<string, unknown>) => [label(player.firstName), label(player.lastName)].filter(Boolean).join(' ') || label(player.name);
+  const goals = array(object(landing.summary).scoring).map(object).flatMap(period => {
+    const descriptor = object(period.periodDescriptor);
+    return array(period.goals).map(object).map(goal => ({ id: String(goal.eventId), period: descriptor.periodType === 'REG' ? `P${descriptor.number}` : text(descriptor.periodType),
+      shootout: descriptor.periodType === 'SO', time: text(goal.timeInPeriod), team: label(goal.teamAbbrev), scorer: name(goal),
+      assists: array(goal.assists).map(object).map(name), away: goal.awayScore, home: goal.homeScore }));
+  });
+  return { sides, goals };
+}
 
 export async function nhlScoreboard(date: string, fetcher: typeof fetch) {
   return array((await load(`score/${date}`, fetcher)).games).map(game).filter(row => row.day === date && row.home.id && row.away.id).map(row => {
