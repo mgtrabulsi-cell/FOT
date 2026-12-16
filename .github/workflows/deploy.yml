@@ -91,5 +91,8 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Check deployed homepage and application assets
         run: |
-          sleep 30
-          node scripts/site-health.mjs
+          for attempt in 1 2 3 4 5 6 7; do
+            if node scripts/site-health.mjs; then exit 0; fi
+            if [ "$attempt" -eq 7 ]; then exit 1; fi
+            sleep 5
+          done
