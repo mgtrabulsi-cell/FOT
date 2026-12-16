@@ -1000,7 +1000,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
               ) : (
                 <span>{formatGameTime(game)}</span>
               )}
-              {live && (game.period || game.clock) && <small>{gameClockLabel(game.period, game.clock)}</small>}
+              {live && (game.period || game.clock) && <small className="wire-live-clock">{gameClockLabel(game.period, game.clock)}</small>}
               {simulationMode && <small>{simulation && originalKickoff ? 'Original pregame sim · kickoff moved' : projectedScore?.overtime ? 'PROJECTED F/OT' : simulation ? projectedScore ? 'SIM SCORE' : 'OT final unavailable' : upcoming ? 'Pending' : 'No saved forecast'}</small>}
             </span>
             <span className="wire-board-teams">
@@ -1162,7 +1162,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                       ) : (
                         <span>{formatGameTime(game)}</span>
                       )}
-                      {live && <small className="wire-wheel-clock">{gameClockLabel(game.period, game.clock)}</small>}
+                      {live && <small className="wire-wheel-clock wire-live-clock">{gameClockLabel(game.period, game.clock)}</small>}
                     </div>
                     <div className="wire-wheel-teams">
                       <div className={`wire-wheel-row${game.status === 'FINAL' && game.away.score < game.home.score ? ' is-loser' : ''}`}>
@@ -1241,7 +1241,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                     : <><span className={awayLost ? 'is-loser' : undefined}><ScoreTicker value={awayBoxTeam?.score ?? selectedGame.away.score} gameKey={`${selectedGame.id}:away`} /></span>{' – '}<span className={homeLost ? 'is-loser' : undefined}><ScoreTicker value={homeBoxTeam?.score ?? selectedGame.home.score} gameKey={`${selectedGame.id}:home`} /></span></>}
                 </div>
                 {subTab === 'simulation' && <small>Saved pregame score · Conditional QB participation</small>}
-                <span className={`wire-status-pill${isLive ? ' is-live' : ''}`}>
+                <span className={`wire-status-pill${isLive ? ' is-live wire-live-clock' : ''}`}>
                   {isLive && <i />}
                   {isLive
                     ? gameClockLabel(selectedGame.period, selectedGame.clock) === 'Halftime' ? 'Halftime' : gameClockLabel(selectedGame.period, boxScore?.clock || selectedGame.clock)
