@@ -9,8 +9,11 @@ type Team = { id: string; name: string; abbr: string; score: string; color?: str
 type Game = { id: string; date: string; status: string; live: boolean; pregame: boolean; sides: Team[] };
 type Details = {
   sides: { id: string; name: string; goals: number; assists: number; points: number; shots: number; ice: string }[][];
-  goals: { id: string; period: string; shootout: boolean; time: string; team: string; scorer: string; assists: string[]; away?: number; home?: number }[];
+  goals: { id: string; period: string; shootout: boolean; time: string; team: string; scorer: string; assists: string[]; away?: number; home?: number; seasonGoals?: number | null; strength?: string }[];
 };
+
+const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
+const ordinalLabel = (value: number) => `${value}${({ one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' })[ordinal.select(value)]}`;
 type Projection = {
   runs: number; awayScore: number; homeScore: number; overtimeProbability: number; homeWinProbability: number;
   history: { away: number; home: number };
@@ -51,13 +54,13 @@ function NHLProjection({ game, date, userId, delay, onResult }: { game: Game; da
   if (!result) return <p role="status">Projection unavailable: insufficient history or within 30 minutes of puck drop.</p>;
   const [away, home] = game.sides;
   const percent = (value: number) => `${Math.round(value * 100)}%`;
-  return <section className="nba-experience" aria-label={`${away.abbr} at ${home.abbr} projections`}>
+  return <section className="nba-simulation-panel" aria-label={`${away.abbr} at ${home.abbr} projections`}>
     <Scorebug game={game} score={`${result.awayScore} – ${result.homeScore}`} status="Projected score" />
     <p>{home.abbr} win {percent(result.homeWinProbability)} · Overtime {percent(result.overtimeProbability)} · {result.runs.toLocaleString()} simulations</p>
     <p>Team history: {away.abbr} {result.history.away} games · {home.abbr} {result.history.home} games</p>
     <h3>Simulated Player Box Score</h3>
-    {game.sides.map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-wrap"><table className="nba-table"><thead><tr><th>Skater</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
-      <tbody>{result.players.filter(player => player.teamId === team.id).map(player => <tr key={player.id}><td>{player.name}</td><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
+    {game.sides.map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
+      <tbody>{result.players.filter(player => player.teamId === team.id).sort((first, second) => second.points - first.points || second.goals - first.goals).map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
     </table></div></section>)}
   </section>;
 }
@@ -97,18 +100,32 @@ function NHLGameDetails({ game, date }: { game: Game; date: string }) {
     {error && <p role="alert">Could not refresh the box score.</p>}
     {!details && !error && <p role="status">Loading box score...</p>}
     {details && <>
-      <h3>Scoring Plays</h3>
-      {details.goals.length ? <ol>{details.goals.map(goal => <li key={`${goal.period}:${goal.id}`}>
-        <strong>{goal.period} {goal.time} · {goal.team} · {goal.scorer}</strong>
-        {goal.shootout ? <span> · Shootout (no player point)</span> : <span> · Goal (+1 point){goal.assists.length ? ` · Assists: ${goal.assists.join(', ')} (+1 point each)` : ' · Unassisted'}</span>}
-        {typeof goal.away === 'number' && typeof goal.home === 'number' && <span> · {game.sides[0].abbr} {goal.away}–{goal.home} {game.sides[1].abbr}</span>}
-      </li>)}</ol> : <p>No scoring plays yet.</p>}
+      <section className="nhl-goals" aria-label="Scoring plays">
+        <h3>Goals</h3>
+        {!details.goals.length && <p>No scoring plays yet.</p>}
+        {[...new Set(details.goals.map(goal => goal.period))].map(period => {
+          const goals = details.goals.filter(goal => goal.period === period);
+          const title = /^P\d+$/.test(period) ? `${ordinalLabel(Number(period.slice(1)))} Period` : period === 'SO' ? 'Shootout' : period === 'OT' ? 'Overtime' : period;
+          return <section className="nhl-goal-period" key={period} aria-label={title}>
+            <h4>{title}</h4>
+            <ol>{goals.map(goal => <li key={goal.id}>
+              <div className="nhl-goal-head"><div><strong>{goal.scorer}</strong><small>{goal.shootout ? 'Shootout goal' : goal.seasonGoals ? `${ordinalLabel(goal.seasonGoals)} Goal` : 'Goal'}</small></div>
+                <div className="nhl-goal-score" aria-label="Score after play">{game.sides.map((team, index) => <div key={team.id}>
+                  <TeamAbbrMark abbr={team.abbr} color={team.color} name={team.name} />
+                  <span className={goal.team === team.abbr ? 'is-scoring-team' : undefined}>{(index === 0 ? goal.away : goal.home) ?? '–'}</span>
+                </div>)}</div>
+              </div>
+              <div className="nhl-goal-foot"><span>{goal.shootout ? 'No player point awarded' : `${goal.strength === 'pp' ? 'Power play goal · ' : goal.strength === 'sh' ? 'Shorthanded goal · ' : ''}${goal.assists.length ? `Assisted by ${goal.assists.join(' and ')}` : 'Unassisted'}`}</span><time>{goal.time}</time></div>
+            </li>)}</ol>
+          </section>;
+        })}
+      </section>
       <h3>Player Box Score</h3>
       {details.sides.map((players, index) => <div key={game.sides[index].id} className="nba-box-scroll">
         <h4>{game.sides[index].name}</h4>
-        {players.length ? <table><thead><tr><th>Skater</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>TOI</th></tr></thead>
-          <tbody>{players.map(player => <tr key={player.id}><td>{player.name}</td><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
-        </table> : <p>No skater stats available yet.</p>}
+        {players.length ? <div className="nba-table-scroll" role="region" aria-label={`${game.sides[index].name} box score`} tabIndex={0}><table className="nba-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>TOI</th></tr></thead>
+          <tbody>{players.map(player => <tr key={player.id}><th scope="row">{player.name}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td><td>{player.shots}</td><td>{player.ice}</td></tr>)}</tbody>
+        </table></div> : <p>No skater stats available yet.</p>}
       </div>)}
     </>}
   </section>;
@@ -147,12 +164,12 @@ export default function NHLExperience({ userId, date }: { userId: string; date: 
   const [capture] = useState(() => (id: string, value: Projection) => setForecasts(current => ({ ...current, [id]: value })));
   const selectedGame = games?.find(game => game.id === selected);
   const picks = (games ?? []).flatMap(game => {
-    const forecast = forecasts[game.id];
-    if (!forecast || !game.pregame) return [];
+    const forecast = forecasts[game.id] ?? savedForecast(userId, game);
+    if (!forecast || !Number.isFinite(forecast.homeWinProbability)) return [];
     const home = forecast.homeWinProbability >= 0.5;
     const confidence = home ? forecast.homeWinProbability : 1 - forecast.homeWinProbability;
-    return confidence >= 0.6 ? [{ game, forecast, team: game.sides[home ? 1 : 0], confidence }] : [];
-  }).sort((first, second) => second.confidence - first.confidence || first.game.id.localeCompare(second.game.id));
+    return [{ game, forecast, team: game.sides[home ? 1 : 0], confidence }];
+  }).sort((first, second) => second.confidence - first.confidence || first.game.id.localeCompare(second.game.id)).slice(0, 3);
   const visibleGames = games?.filter(game => mode === 'matchups' || (mode === 'results' ? game.status === 'Final' : game.pregame || savedForecast(userId, game)));
   useEffect(() => {
     const client = supabase;

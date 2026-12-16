@@ -39,6 +39,7 @@ export async function nhlGameDetails(id: string, fetcher: typeof fetch) {
     const descriptor = object(period.periodDescriptor);
     return array(period.goals).map(object).map(goal => ({ id: String(goal.eventId), period: descriptor.periodType === 'REG' ? `P${descriptor.number}` : text(descriptor.periodType),
       shootout: descriptor.periodType === 'SO', time: text(goal.timeInPeriod), team: label(goal.teamAbbrev), scorer: name(goal),
+      seasonGoals: number(goal.goalsToDate) ? goal.goalsToDate : null, strength: text(goal.strength),
       assists: array(goal.assists).map(object).map(name), away: goal.awayScore, home: goal.homeScore }));
   });
   return { sides, goals };
