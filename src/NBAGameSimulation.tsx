@@ -8,6 +8,7 @@ import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { nbaDailyPerformers, projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '../supabase/functions/_shared/nbaSimulation';
 import { loadNBAAccuracy, loadNBASimulation } from './services/nbaSimulation';
+import { fetchNBASummary } from './services/nbaData';
 import { renderNBADailyTripleGraphic } from './services/nbaSimulationGraphic';
 import { renderNBAMatchupGraphic } from './services/nbaMatchupGraphic';
 import type { Game } from './services/sportsData';
@@ -46,10 +47,25 @@ export function NBADailyPerformers({ forecasts, games, date }: { forecasts: NBAG
   const generate = async (signal: AbortSignal) => {
     const finals = games.filter(game => game.status === 'FINAL' && selected.some(player => player.eventId === game.eventId));
     const results = finals.length ? (await loadNBAAccuracy(finals, signal)).games : [];
-    return renderNBADailyTripleGraphic(selected.map(player => {
+    const rows = selected.map(player => {
       const result = results.find(row => row.eventId === player.eventId && Date.parse(row.kickoff) === Date.parse(player.kickoff));
       const team = [result?.actuals?.away, result?.actuals?.home].find(entry => entry?.id === player.teamId);
       return { player, rank: players.indexOf(player) + 1, projection: line(player), actual: team?.players[player.id] };
+    });
+    const summaries = await Promise.all(finals.filter(game => rows.some(({ player, actual }) =>
+      !actual && player.eventId === game.eventId)).map(game => fetchNBASummary(game.eventId, signal).catch(error => {
+      signal.throwIfAborted();
+      console.error(`Could not load final NBA box score ${game.eventId}`, error);
+      return null;
+    })));
+    return renderNBADailyTripleGraphic(rows.map(row => {
+      if (row.actual) return row;
+      const summary = summaries.find(entry => entry?.eventId === row.player.eventId && entry.status === 'post');
+      const box = summary?.teams.find(team => team.id === row.player.teamId)?.players.find(player => player.id === row.player.id);
+      if (!box || box.didNotPlay) return row;
+      const { minutes, points, rebounds, assists, threePointersMade } = box.stats;
+      if (minutes === undefined || points === undefined || rebounds === undefined || assists === undefined) return row;
+      return { ...row, actual: { minutes, points, rebounds, assists, threePointers: threePointersMade } };
     }));
   };
   return <details className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
