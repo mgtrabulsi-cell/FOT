@@ -503,6 +503,9 @@ button { color: inherit; }
   .league-banner input { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; max-width: 160px; max-height: 34px; padding: 6px 4px; font-size: 12px; line-height: 20px; }
   .league-banner input::-webkit-date-and-time-value { min-height: 0; text-align: left; }
   .league-banner input::-webkit-datetime-edit { padding: 0; }
+  .league-banner:has(#nhl-date) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .league-banner .nba-date-navigation:has(#nhl-date) { grid-column: 1 / 4; margin-left: 0; }
+  .league-banner #nhl-date { max-width: none; padding-inline: 8px; }
   .wire-page .wire-game-wheel { display: none; }
 }
 .angle-panel[hidden] { display: none; }
