@@ -10,7 +10,7 @@ import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '
 import { loadNBAAccuracy, loadNBASimulation } from './services/nbaSimulation';
 import { fetchNBASummary } from './services/nbaData';
 import { renderNBADailyTripleGraphic } from './services/nbaSimulationGraphic';
-import { renderNBAMatchupGraphic } from './services/nbaMatchupGraphic';
+import { renderNBAMatchupGraphic, renderNBASimRecap } from './services/nbaMatchupGraphic';
 import type { Game } from './services/sportsData';
 
 const value = (n: number) => Math.round(n).toString();
@@ -106,7 +106,7 @@ export default function NBAGameSimulation({ game, forecast, error }: { game: Gam
     const report = await loadNBAAccuracy([game], signal);
     const result = report.games.find(row => row.eventId === game.eventId);
     if (!result?.actuals) throw new Error('The verified final score and saved pregame simulation are not ready to export.');
-    return renderNBAMatchupGraphic(result.forecast, result.actuals, { [game.away.id]: game.away.color, [game.home.id]: game.home.color });
+    return renderNBASimRecap(game, result.forecast, result.actuals, projectedNBAScore(result.forecast));
   };
   const generate = async (signal: AbortSignal) => {
     const refreshed = await loadNBASimulation(game, signal);

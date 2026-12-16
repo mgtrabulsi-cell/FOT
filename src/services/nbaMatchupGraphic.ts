@@ -1,6 +1,98 @@
 import type { NBAActuals, NBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
 import { loadGamewireGraphicAssets } from './gamewaireResultsGraphic';
 import { teamMarkAbbr } from '../TeamAbbrMark';
+import type { Game } from './sportsData';
+
+export async function renderNBASimRecap(game: Game, forecast: NBAGameSimulation, actuals: NBAActuals,
+  projected: { away: number; home: number } | null | undefined): Promise<Blob> {
+  if (forecast.status !== 'ready' || !forecast.away || !forecast.home || !forecast.forecastAt
+    || actuals.away.id !== forecast.away.id || actuals.home.id !== forecast.home.id)
+    throw new Error('Verified final scores do not match a saved NBA forecast.');
+  const teams = [forecast.away, forecast.home];
+  if (!projected) throw new Error('The saved NBA simulation score is unavailable.');
+  const arena = new Image();
+  arena.src = `${import.meta.env.BASE_URL}simulation-recap-stadium.png`;
+  await Promise.all([arena.decode(), loadGamewireGraphicAssets()]);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080; canvas.height = 1350;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('NBA recap canvas is unavailable.');
+  ctx.scale(1080 / 768, 1350 / 960);
+  ctx.drawImage(arena, 0, 0, 768, 960);
+  ctx.fillStyle = '#00152d60'; ctx.fillRect(0, 0, 768, 960);
+  const cyan = '#39dfff', white = '#f6f9ff', muted = '#a8bed6';
+  const text = (value: string, x: number, y: number, size: number, width: number, color = white, heading = false) => {
+    ctx.font = `${heading ? 'italic 700' : '600'} ${size}px ${heading ? 'Oswald' : '"DM Sans"'}`;
+    ctx.fillStyle = color; ctx.fillText(value, x, y, width);
+  };
+  const plate = (x: number, y: number, width: number, height: number, border: string, glow = false) => {
+    const fill = ctx.createLinearGradient(x, y, x + width, y + height);
+    fill.addColorStop(0, '#173754'); fill.addColorStop(1, '#071625');
+    ctx.beginPath(); ctx.roundRect(x, y, width, height, glow ? 20 : 13);
+    ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = border; ctx.lineWidth = glow ? 3 : 1.5;
+    if (glow) { ctx.shadowColor = cyan; ctx.shadowBlur = 14; }
+    ctx.stroke(); ctx.shadowBlur = 0;
+  };
+  const rule = (x: number, y: number, width: number, color = '#39dfff') => {
+    ctx.fillStyle = color; ctx.fillRect(x, y, width, 2);
+  };
+  const title = teams.map(team => team.name.split(' ').slice(team.name.endsWith('Trail Blazers') ? -2 : -1).join(' ').toUpperCase());
+  ctx.textAlign = 'center';
+  text(`${title[0]} VS ${title[1]}`, 384, 102, 79, 646, white, true);
+  text('S I M U L A T I O N   R E C A P', 384, 146, 31, 430, white, true);
+  rule(34, 133, 114); rule(621, 133, 113);
+  const pickIndex = teams[0].winProbability === teams[1].winProbability ? -1 : teams[0].winProbability > teams[1].winProbability ? 0 : 1;
+  for (const final of [true, false]) {
+    const top = final ? 180 : 533;
+    const card = final ? 269 : 582;
+    const divider = final ? 438 : 739;
+    const badgeWidth = final ? 398 : 548;
+    plate(38, top, 692, final ? 324 : 332, cyan, true);
+    plate(49, top + 43, 670, final ? 273 : 271, cyan);
+    plate(384 - badgeWidth / 2, top - 4, badgeWidth, 49, cyan, true);
+    ctx.textAlign = 'center';
+    text(final ? 'FINAL SCORE' : 'PREGAME GAMEWAIRE SIMULATION', 384, top + 37, final ? 43 : 35, badgeWidth - 36, white, true);
+    ctx.textAlign = 'left';
+    if (final) text('NBA GAMES  /  SELECT A MATCHUP', 68, 252, 17, 620, muted);
+    plate(59, card, 650, divider - card + 51, '#34658f');
+    ctx.fillStyle = '#159bdf'; ctx.fillRect(60, card + 13, 4, divider - card + 24);
+    if (final) text('FINAL', 77, 302, 18, 110, muted);
+    const first = final ? 318 : 620;
+    const scores = final ? [actuals.away.score, actuals.home.score] : [projected.away, projected.home];
+    plate(89, first + 29, 50, 50, '#4b7093');
+    ctx.strokeStyle = muted; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(104, first + 61);
+    ctx.quadraticCurveTo(108, first + 57, 108, first + 51);
+    ctx.bezierCurveTo(108, first + 42, 120, first + 42, 120, first + 51);
+    ctx.quadraticCurveTo(120, first + 57, 124, first + 61);
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(114, first + 63, 3, 0, Math.PI); ctx.stroke();
+    teams.forEach((team, index) => {
+      const y = first + index * 59;
+      const color = final && scores[index] < scores[1 - index] ? muted : white;
+      plate(159, y, 47, 47, '#365373');
+      ctx.textAlign = 'center'; text(team.abbr, 182, y + 29, 17, 42); ctx.textAlign = 'left';
+      text(team.name, 219, y + 20, 23, index === pickIndex ? 201 : 390, color);
+      text(team.abbr, 219, y + 45, 17, 180, muted);
+      if (index === pickIndex) {
+        ctx.fillStyle = '#bc233e'; ctx.beginPath(); ctx.roundRect(428, y - 1, 137, 31, 6); ctx.fill();
+        text('GAMEWAIRE PICK', 439, y + 21, 17, 117, white, true);
+      }
+      ctx.textAlign = 'right'; text(String(scores[index]), 693, y + 34, 30, 95, color); ctx.textAlign = 'left';
+    });
+    rule(77, divider, 617, '#34658f');
+    text(final ? game.venue : 'PREGAME SIM  /  Simulation complete', 77, divider + 32, 18, 464, muted);
+    plate(554, divider + 11, 140, 30, '#245375');
+    text(final ? 'Box score  >' : 'Simulation  >', 563, divider + 32, 17, 123);
+    if (!final) {
+      plate(59, 797, 652, 57, '#219ed5');
+      text(pickIndex < 0 ? 'Saved pregame simulation' : `GamewAIre Pick #1 breakdown  ${teams[pickIndex].name}`, 84, 833, 19, 601);
+    }
+  }
+  rule(36, 915, 201); rule(530, 915, 202);
+  ctx.textAlign = 'center'; text('GamewAIre', 384, 933, 46, 260, white, true);
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not export the NBA sim recap.')), 'image/png'));
+}
 
 export function nbaMatchupGraphicData(forecast: NBAGameSimulation, actuals?: NBAActuals) {
   if (forecast.status !== 'ready' || !forecast.away || !forecast.home || !forecast.forecastAt)
