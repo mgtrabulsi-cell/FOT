@@ -88,6 +88,6 @@ export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId
     return lines;
   };
   const players = [...assign(homePool, homeScore), ...assign(awayPool, awayScore)];
-  return { runs, homeScore, awayScore, projectedOvertime, overtimeProbability: overtime / runs, homeWinProbability: homeWins / runs,
+  return { scorelineVersion: 2, runs, homeScore, awayScore, projectedOvertime, overtimeProbability: overtime / runs, homeWinProbability: homeWins / runs,
     history: { home: home.length, away: away.length }, players };
 }

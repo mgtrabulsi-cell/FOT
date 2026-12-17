@@ -56,17 +56,25 @@ export async function handleNHLPreview(request: Request, env: { get(name: string
         return json({ details });
       }
       const now = Date.now();
+      const canRefresh = game.pregame && now < Date.parse(game.date) - 30 * 60000;
+      let legacyForecast: Forecast | undefined;
       if (archive) {
         const existing = await archive.select('forecast').eq('event_id', game.id).eq('starts_at', game.date).maybeSingle();
-        if (existing.data) return json({ projection: existing.data.forecast });
+        if (existing.data) {
+          if (!canRefresh || existing.data.forecast?.scorelineVersion === 2) return json({ projection: existing.data.forecast });
+          legacyForecast = existing.data.forecast;
+        }
       }
       const history = archive && game.pregame ? await archive.select('*').not('settled_at', 'is', null).lt('settled_at', new Date(now).toISOString()).order('starts_at', { ascending: false }).limit(160) : null;
       const projection = await nhlProjection(game, fetcher, now, nhlCalibration((history?.data ?? []) as Settled[], now));
       if (projection && archive && Date.now() < Date.parse(game.date) - 30 * 60000) {
-        const saved = await archive.upsert({ event_id: game.id, starts_at: game.date, forecast: projection }, { onConflict: 'event_id,starts_at', ignoreDuplicates: true });
+        const saved = legacyForecast
+          ? await archive.update({ forecast: projection }).eq('event_id', game.id).eq('starts_at', game.date)
+            .gt('starts_at', new Date(Date.now() + 30 * 60000).toISOString()).is('settled_at', null)
+          : await archive.upsert({ event_id: game.id, starts_at: game.date, forecast: projection }, { onConflict: 'event_id,starts_at', ignoreDuplicates: true });
         if (saved.error) console.error('NHL forecast archive unavailable', saved.error.message);
       }
-      return json({ projection });
+      return json({ projection: projection ?? legacyForecast ?? null });
     }
     return json({ games });
   } catch (cause) {
