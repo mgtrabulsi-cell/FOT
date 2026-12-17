@@ -37,7 +37,7 @@ function ForecastStatus({ forecast, error }: { forecast?: NBAGameSimulation; err
     {forecast?.status !== 'ready' && <p role="status">{forecast?.stage ?? 'Loading saved NBA simulation...'}</p>}
     {forecast?.status !== 'ready' && forecast && <progress aria-label="NBA historical games prepared" value={forecast.progress.completed} max={forecast.progress.total} />}</>;
 }
-export function NBADailyPerformers({ forecasts, games, date }: { forecasts: NBAGameSimulation[]; games: Game[]; date: string }) {
+export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { forecasts: NBAGameSimulation[]; games: Game[]; date: string; initiallyOpen?: boolean }) {
   const players = nbaDailyPerformers(forecasts, date);
   const access = useSimulationGraphicAccess();
   const [selection, setSelection] = useState<{ date: string; ids: string[] } | null>(null);
@@ -68,7 +68,7 @@ export function NBADailyPerformers({ forecasts, games, date }: { forecasts: NBAG
       return { ...row, actual: { minutes, points, rebounds, assists, threePointers: threePointersMade } };
     }));
   };
-  return <details className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
+  return <details open={initiallyOpen} className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
     <summary className="nba-simulation-leaders-toggle">
       <span><span className="eyebrow">THE DAILY TRIPLE</span><strong>Daily projected PRA leaders</strong></span>
       <i className="nba-simulation-leaders-chevron" aria-hidden="true" />

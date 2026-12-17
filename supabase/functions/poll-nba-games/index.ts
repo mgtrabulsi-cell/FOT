@@ -45,7 +45,7 @@ export async function deliverNBAPush(admin: SupabaseClient): Promise<number> {
     }
     try {
       await sendWebPush(server, subscription.data!.subscription, {
-        title: 'GameWire NBA', body: delivery.body, url: delivery.url,
+        title: delivery.kind === 'pra' ? 'Top Three PRA Leaders' : 'GameWire NBA', body: delivery.body, url: delivery.url,
         tag: `gamewire-nba-${delivery.event_id}-${delivery.alert_key}`,
       });
     } catch (cause) {

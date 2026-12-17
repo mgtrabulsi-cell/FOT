@@ -12,7 +12,7 @@ export function viewFromHash(hash: string): AppView | null {
 }
 
 export function nbaNotificationFromHash(hash: string): { date: string; eventId: string } | null {
-  const match = /^#wire\/nba\/(\d{4}-\d{2}-\d{2})\/(\d+)$/.exec(hash);
+  const match = /^#wire\/nba\/(\d{4}-\d{2}-\d{2})\/(\d+|pra)$/.exec(hash);
   if (!match) return null;
   const date = new Date(`${match[1]}T12:00:00Z`);
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== match[1]) return null;

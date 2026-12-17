@@ -40,22 +40,29 @@ export function simulateNHLGame(game: { eventId: string; kickoff: string; homeId
     return pool.rows[pool.weights.findIndex(weight => (target -= weight) < 0)] ?? pool.rows[pool.rows.length - 1];
   };
   const runs = 1000;
-  let homeTotal = 0, awayTotal = 0, homeWins = 0, overtime = 0;
+  const scorelines = new Map<string, { home: number; away: number; count: number; overtime: number }>();
+  let homeWins = 0, overtime = 0;
   for (let run = 0; run < runs; run++) {
     const host = pick(homePool), visitor = pick(awayPool);
     let homeGoals = Math.floor((host.goals + visitor.allowed) / 2 * calibration.goals + random());
     let awayGoals = Math.floor((visitor.goals + host.allowed) / 2 * calibration.goals + random());
-    if (homeGoals === awayGoals) {
+    const wentToOvertime = homeGoals === awayGoals;
+    if (wentToOvertime) {
       overtime++;
       if (random() < .5) homeGoals++; else awayGoals++;
     }
-    homeTotal += homeGoals; awayTotal += awayGoals; homeWins += Number(homeGoals > awayGoals);
+    homeWins += Number(homeGoals > awayGoals);
+    const key = `${homeGoals}:${awayGoals}`;
+    const scoreline = scorelines.get(key) ?? { home: homeGoals, away: awayGoals, count: 0, overtime: 0 };
+    scoreline.count++;
+    scoreline.overtime += Number(wentToOvertime);
+    scorelines.set(key, scoreline);
   }
-  let homeScore = Math.round(homeTotal / runs), awayScore = Math.round(awayTotal / runs);
-  const projectedOvertime = homeScore === awayScore;
-  if (projectedOvertime) {
-    if (homeWins >= runs / 2) homeScore++; else awayScore++;
-  }
+  const projectedHomeWin = homeWins >= runs / 2;
+  const scoreline = [...scorelines.values()].filter(score => (score.home > score.away) === projectedHomeWin)
+    .sort((first, second) => second.count - first.count)[0];
+  const { home: homeScore, away: awayScore } = scoreline;
+  const projectedOvertime = scoreline.overtime > scoreline.count / 2;
   const assign = (pool: typeof homePool, score: number) => {
     const lines = pool.players.map(player => ({ id: player.id, teamId: player.teamId, name: player.name, games: player.games, goals: 0, assists: 0, points: 0 }));
     const choose = (metric: 'goals' | 'assists', excluded: number[]) => {

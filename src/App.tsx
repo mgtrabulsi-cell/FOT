@@ -681,10 +681,11 @@ function App() {
         setView('Wire');
         const nbaLink = nbaNotificationFromHash(window.location.hash);
         if (nbaLink) {
+          setNhlSelected(false);
           setSportLeague('NBA');
           setNBADateOverride(true);
           setSelectedNBADate(nbaLink.date);
-          setNBASelectedGameId(`NBA:${nbaLink.eventId}`);
+          setNBASelectedGameId(nbaLink.eventId === 'pra' ? null : `NBA:${nbaLink.eventId}`);
           setWireSearchQuery('');
           setWirePlayerCard(null);
         }
@@ -761,11 +762,12 @@ function App() {
   const nbaNotification = nbaNotificationFromHash(notificationHash);
   useEffect(() => {
     if (!nbaNotification) return;
+    setNhlSelected(false);
     setView('Wire');
     setSportLeague('NBA');
     setNBADateOverride(true);
     setSelectedNBADate(nbaNotification.date);
-    setNBASelectedGameId(`NBA:${nbaNotification.eventId}`);
+    setNBASelectedGameId(nbaNotification.eventId === 'pra' ? null : `NBA:${nbaNotification.eventId}`);
     setWireSearchQuery('');
   }, [nbaNotification?.date, nbaNotification?.eventId]);
   const notificationEventRef = useRef(notificationEventId);
