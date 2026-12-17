@@ -254,7 +254,7 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
         </details>) : <p className="gai-note">No NHL matchup picks are available for this slate yet.</p>}
       </aside>
     </details>}
-    <header className="nba-heading"><div><span className="eyebrow">NHL</span><h2>The Wire</h2></div><button type="button" onClick={() => setRetry(value => value + 1)}>Refresh</button></header>
+    <header className="nba-heading"><div><span className="eyebrow">NHL</span></div><button type="button" onClick={() => setRetry(value => value + 1)}>Refresh</button></header>
     <section className="wire-pregame-mode" aria-label="NHL pregame display"><div role="group" aria-label="NHL Wire views">
       {([{ key: 'matchups', label: 'Matchups' }, { key: 'simulation', label: 'GamewAIre simulations' }, { key: 'results', label: 'Simulation Results' }] as const).map(item =>
         <button key={item.key} type="button" aria-pressed={mode === item.key} className={item.key === 'simulation' ? 'wire-simulation-toggle' : undefined} onClick={() => { setMode(item.key); setSelected(undefined); }}>{item.label}</button>)}

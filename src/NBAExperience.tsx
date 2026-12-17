@@ -469,7 +469,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
     {profile && season !== undefined && <PlayerProfile key={`${profile.player.id}:${profile.season ?? season}`} {...profile} season={profile.season ?? season} favorites={favorites} toggle={onToggleFavorite} close={() => setProfile(null)} />}
   </div>;
   return <section className={`nba-experience nba-${mode}`} aria-label={mode === 'wire' ? 'NBA Wire' : 'NBA Stat Hub'}>
-    <header className="nba-heading"><div><span className="eyebrow">NBA</span><h2>{heading}</h2></div><button type="button" onClick={() => { onRetry(); summary.retry(); league.retry(); }}>Refresh</button></header>
+    <header className="nba-heading"><div><span className="eyebrow">NBA</span>{heading !== 'The Wire' && <h2>{heading}</h2>}</div><button type="button" onClick={() => { onRetry(); summary.retry(); league.retry(); }}>Refresh</button></header>
     <section className="wire-pregame-mode" aria-label="NBA pregame display"><div role="group" aria-label="NBA Wire views">
       {([{ key: 'matchups', label: 'Matchups' }, { key: 'simulation', label: 'GamewAIre simulations' }, { key: 'results', label: 'Simulation Results' }] as const).map(view =>
         <button type="button" key={view.key} aria-pressed={boardView === view.key} className={view.key === 'simulation' ? 'wire-simulation-toggle' : undefined}
