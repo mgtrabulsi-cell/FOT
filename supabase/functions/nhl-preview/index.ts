@@ -26,6 +26,36 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 export async function handleNHLPreview(request: Request, env: { get(name: string): string | undefined }, fetcher = fetch) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'POST') return json({ error: 'Use POST for NHL scores.' }, 405);
+  const cronSecret = env.get('GAMEWIRE_CRON_SECRET');
+  if (cronSecret && request.headers.get('x-gamewire-cron-secret') === cronSecret) {
+    const url = env.get('SUPABASE_URL'), key = env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!url || !key) return json({ error: 'NHL archive is unavailable.' }, 503);
+    try {
+      const archive = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetcher } }).from('nhl_game_simulations');
+      const days = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+      let settled = 0, failed = 0;
+      for (const date of new Set([0, 1, 2].map(offset => days.format(new Date(Date.now() - offset * 86400000))))) {
+        const finals = (await nhlScoreboard(date, fetcher)).filter(game => game.status === 'Final'
+          && game.sides.every(side => /^\d+$/.test(side.score)));
+        if (!finals.length) continue;
+        const pending = await archive.select('event_id,starts_at').in('event_id', finals.map(game => game.id)).is('settled_at', null);
+        if (pending.error) throw pending.error;
+        for (const game of finals.filter(game => pending.data.some(row => row.event_id === game.id && Date.parse(row.starts_at) === Date.parse(game.date)))) {
+          try {
+            const details = await nhlGameDetails(game.id, fetcher);
+            if (!details.sides.every(side => side.length)) continue;
+            const actual = { total: Number(game.away.score) + Number(game.home.score), assists: Object.fromEntries(details.sides.flat()
+              .filter(player => Number.isInteger(player.assists)).map(player => [player.id, player.assists])) };
+            const saved = await archive.update({ actual, settled_at: new Date().toISOString() }).eq('event_id', game.id)
+              .eq('starts_at', game.date).is('settled_at', null).select('event_id');
+            if (saved.error) throw saved.error;
+            settled += saved.data.length;
+          } catch (error) { failed++; console.error('Scheduled NHL settlement failed', game.id, error); }
+        }
+      }
+      return json({ settled, failed }, failed ? 502 : 200);
+    } catch (error) { console.error('Scheduled NHL settlement failed', error); return json({ error: 'NHL settlement failed.' }, 502); }
+  }
   const token = request.headers.get('authorization');
   if (!token?.startsWith('Bearer ')) return json({ error: 'Sign in to view NHL.' }, 401);
   const url = env.get('SUPABASE_URL'), key = env.get('SUPABASE_ANON_KEY');
