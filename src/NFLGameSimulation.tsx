@@ -1,4 +1,5 @@
 import { guestSimulationLimit, promptSimulationRegistration } from './services/guestSimulation';
+import LockedGameSimulation from './LockedGameSimulation';
 import { useEffect, useState } from 'react';
 import type { Game } from './services/sportsData';
 import { loadGameSimulation, readSavedGameSimulation } from './services/gamewireBot';
@@ -123,7 +124,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
   }, [game.date]);
   useEffect(() => {
     const controller = new AbortController();
-    let timer: number | undefined, attempts = 0, failures = 0, inFlight = false;
+    let timer: number | undefined, attempts = 0, failures = 0, inFlight = false, guestRestricted = false;
     setError('');
     setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
     setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
@@ -133,7 +134,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
       setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : saved);
     }).catch(() => undefined);
     const load = async () => {
-      if (inFlight || controller.signal.aborted) return;
+      if (inFlight || guestRestricted || controller.signal.aborted) return;
       inFlight = true;
       setLoading(true);
       try {
@@ -151,14 +152,16 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         timer = window.setTimeout(() => { void load(); }, delay);
       } catch (cause) {
         if (controller.signal.aborted) return;
-        console.error('NFL game simulation failed', game.eventId, cause);
-        setError(cause instanceof Error ? cause.message : 'The NFL simulation could not load. Retry.');
-        if (cause instanceof Error && cause.message === guestSimulationLimit) {
+        if (guest && cause instanceof Error && cause.message === guestSimulationLimit) {
+          guestRestricted = true;
+          setError(guestSimulationLimit);
           setForecast(null);
           setResponse(null);
           promptSimulationRegistration(game);
           return;
         }
+        console.error('NFL game simulation failed', game.eventId, cause);
+        setError(cause instanceof Error ? cause.message : 'The NFL simulation could not load. Retry.');
         const delay = Math.min(300000, 15000 * 2 ** Math.min(failures++, 5));
         timer = window.setTimeout(() => { void load(); }, delay);
       } finally {
@@ -174,7 +177,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     window.addEventListener('online', reconnect);
     void load();
     return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); window.removeEventListener('online', reconnect); };
-  }, [game.eventId, game.date, game.home.id, game.away.id, retry, locked, onForecast, originalKickoff]);
+  }, [game.eventId, game.date, game.home.id, game.away.id, retry, locked, onForecast, originalKickoff, guest]);
   const displayed = forecast;
   const scenario = selectedSimulationScenario(displayed ?? undefined) ?? displayed?.scenarios[0];
   useEffect(() => { if (scenario && !originalKickoff) onScenarioChange?.(scenario.id); }, [scenario?.id, onScenarioChange, originalKickoff]);
@@ -183,7 +186,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
   const selectedTeam = scenario?.home?.id === selectedTeamId ? scenario.home : scenario?.away;
   const projectedScore = projectedSimulationScore(scenario);
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || guest) return;
     let active = true, revision = 0;
     const check = async () => {
       const current = ++revision;
@@ -199,7 +202,8 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     refresh();
     const { data } = supabase.auth.onAuthStateChange(() => { ++revision; setAdmin(false); window.setTimeout(() => { if (active) refresh(); }, 0); });
     return () => { active = false; data.subscription.unsubscribe(); };
-  }, []);
+  }, [guest]);
+  if (guest && error === guestSimulationLimit) return <LockedGameSimulation game={game} />;
   return (
     <section className="nfl-simulation" aria-labelledby="nfl-simulation-heading">
       {scenario?.home && scenario.away && <div className="nfl-simulation-scoreboard" role="group" aria-label="Projected final score">

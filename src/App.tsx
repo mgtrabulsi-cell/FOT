@@ -1,7 +1,8 @@
 import OfflineImage from './OfflineImage';
 import TeamAbbrMark from './TeamAbbrMark';
 import FantasyStartSit from './FantasyStartSit';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GuestSimulationMatchup } from './services/guestSimulation';
 import { playerInitials } from './services/playerInitials';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -517,15 +518,24 @@ function App() {
   const [savedGuestMode, setGuestMode] = useState(() => localStorage.getItem('gamewire-guest-mode') === 'true');
   const guestMode = savedGuestMode || !online;
   const guestUpgrade = useRef<HTMLDialogElement>(null);
-  const blockedSimulation = useRef<{ league: string; eventId: string; date: string } | null>(null);
+  const blockedSimulation = useRef<GuestSimulationMatchup | null>(null);
+  const startSimulationSignup = useCallback((game: GuestSimulationMatchup) => {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(game.date));
+    localStorage.setItem('gamewire-simulation-resume', game.league === 'NBA' ? `#wire/nba/${day}/${game.eventId}/simulation` : `#wire/game/${game.eventId}/simulation`);
+    localStorage.removeItem('gamewire-guest-mode');
+    guestUpgrade.current?.close();
+    setGuestMode(false);
+  }, []);
   useEffect(() => {
     const show = (event: Event) => {
-      blockedSimulation.current = (event as CustomEvent<{ league: string; eventId: string; date: string }>).detail;
+      const { game, signUp } = (event as CustomEvent<{ game: GuestSimulationMatchup; signUp: boolean }>).detail;
+      if (signUp) { startSimulationSignup(game); return; }
+      blockedSimulation.current = game;
       if (guestUpgrade.current && !guestUpgrade.current.open) guestUpgrade.current.showModal();
     };
     window.addEventListener('gamewire-simulation-limit', show);
     return () => window.removeEventListener('gamewire-simulation-limit', show);
-  }, []);
+  }, [startSimulationSignup]);
   const [notificationHash, setNotificationHash] = useState(window.location.hash);
   const [storyOpenKey, setStoryOpenKey] = useState(0);
   const [view, setView] = useState<AppView>(() => viewFromHash(window.location.hash) ?? 'Wire');
@@ -1463,18 +1473,14 @@ function App() {
         {favoriteSyncError && <div className="feed-warning" role="status">{favoriteSyncError}
           {authUser && <button type="button" onClick={() => { void favoritePersistence.current?.retry(); }}>Retry favorites sync</button>}
         </div>}
-        <dialog ref={guestUpgrade} className="auth-panel" aria-labelledby="guest-upgrade-title" style={{ width: 'min(420px, calc(100% - 32px))', color: '#edf7ff' }}>
+        <dialog ref={guestUpgrade} className="notification-onboarding" aria-labelledby="guest-upgrade-title" aria-describedby="guest-upgrade-limit guest-upgrade-description">
           <h2 id="guest-upgrade-title">Unlock All GameWire Simulations</h2>
-          <p>Enjoying GameWire? Create your FREE account to unlock unlimited access to all NFL and NBA simulations, player projections, statistics, and analytics.</p>
-          <div className="auth-form">
+          <p id="guest-upgrade-limit">You've reached your daily guest limit for GameWire simulations.</p>
+          <p id="guest-upgrade-description">Enjoying GameWire? Create your FREE account to unlock unlimited access to all NFL and NBA simulations, player projections, statistics, and analytics.</p>
+          <div className="angle-actions">
             <button type="button" className="auth-submit" onClick={() => {
               const game = blockedSimulation.current;
-              if (!game) return;
-              const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(game.date));
-              localStorage.setItem('gamewire-simulation-resume', game.league === 'NBA' ? `#wire/nba/${day}/${game.eventId}/simulation` : `#wire/game/${game.eventId}/simulation`);
-              localStorage.removeItem('gamewire-guest-mode');
-              guestUpgrade.current?.close();
-              setGuestMode(false);
+              if (game) startSimulationSignup(game);
             }}>CREATE YOUR FREE ACCOUNT</button>
             <button type="button" onClick={() => guestUpgrade.current?.close()}>Maybe Later</button>
           </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { guestSimulationLimit, promptSimulationRegistration } from './services/guestSimulation';
+import LockedGameSimulation from './LockedGameSimulation';
 import type { ComponentProps, CSSProperties } from 'react';
 import TeamAbbrMark from './TeamAbbrMark';
 import DraggableTabs from './DraggableTabs';
@@ -139,6 +140,7 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
     if (refreshed.status !== 'ready') throw new Error('NBA game simulation is not ready to export.');
     return renderNBAMatchupGraphic(refreshed, undefined, { [game.away.id]: game.away.color, [game.home.id]: game.home.color });
   };
+  if (guest && openError === guestSimulationLimit) return <LockedGameSimulation game={game} />;
   return <section className="nba-simulation-panel" aria-label="NBA GamewAIre simulation">
     <header><span className="eyebrow">GAMEWAIRE / NBA SIMULATION</span><h3>{game.away.abbr} at {game.home.abbr}</h3></header>
     <ForecastStatus forecast={forecast} error={error} />

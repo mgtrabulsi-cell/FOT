@@ -11,7 +11,6 @@ export async function handleNBASimulation(request: Request, env: { get: (name: s
   if (request.method !== 'POST') return json({ error: 'Use POST for NBA simulations.' }, 405);
   const cron = !!env.get('GAMEWIRE_CRON_SECRET') && request.headers.get('x-gamewire-cron-secret') === env.get('GAMEWIRE_CRON_SECRET');
   const authorization = request.headers.get('authorization');
-  if (!cron && !authorization?.startsWith('Bearer ')) return json({ error: 'Sign in to view NBA simulations.' }, 401);
   const url = env.get('SUPABASE_URL'), anon = env.get('SUPABASE_ANON_KEY'), service = env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !anon || !service) return json({ error: 'NBA simulation account services are not configured.' }, 503);
   try {
@@ -31,10 +30,13 @@ export async function handleNBASimulation(request: Request, env: { get: (name: s
       }
       return json({ error: 'Invalid NBA simulation background action.' }, 400);
     }
-    const client = createClient(url, anon, { auth: { persistSession: false }, global: { headers: { Authorization: authorization! } } });
-    const user = await client.auth.getUser();
-    const account = !user.error && user.data.user && !user.data.user.is_anonymous ? user.data.user : null;
+    const user = authorization?.startsWith('Bearer ')
+      ? await createClient(url, anon, { auth: { persistSession: false }, global: { headers: { Authorization: authorization } } }).auth.getUser()
+      : null;
+    const account = user && !user.error && user.data.user && !user.data.user.is_anonymous ? user.data.user : null;
     if (!account && input.action !== 'simulation') return json({ error: 'Sign in with an account to view NBA simulation results.' }, 401);
+    const guest = text(input.guestId);
+    if (!account && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)) return json({ error: 'Sign in or open a guest simulation.' }, 401);
     if (input.action === 'accuracy') {
       if (!Array.isArray(input.games) || !input.games.length || input.games.length > 64) return json({ error: 'Choose between one and 64 NBA games.' }, 400);
       let scopes;
@@ -45,8 +47,6 @@ export async function handleNBASimulation(request: Request, env: { get: (name: s
     if (input.action !== 'simulation') return json({ error: 'Choose an NBA simulation or its results.' }, 400);
     let scope;
     try { scope = readNBASimulationScope(input); } catch (cause) { return json({ error: cause instanceof Error ? cause.message : 'Invalid NBA game.' }, 400); }
-    const guest = text(input.guestId);
-    if (!account && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)) return json({ error: 'Sign in or open a guest simulation.' }, 401);
     if (!account) {
       const access = await admin.rpc('gamewire_claim_guest_simulation', { target_guest: guest, target_sport: 'NBA', target_event: scope.eventId, reserve: false });
       if (access.error) throw access.error;

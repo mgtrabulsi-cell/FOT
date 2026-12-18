@@ -1299,11 +1299,20 @@ test('SQL requires leases, pre-kickoff immutable forecasts and service-role-only
   assert.match(sql, /interval '3 minutes'/);
   assert.match(sql, /least\(30,power\(2,least\(attempts,5\)\)/);
 });
-test('The authenticated simulation action rejects malformed event IDs before any sports fetch', async () => {
+test('The simulation action validates account requests and checks the guest limit without a bearer token', async () => {
   const code = ts.transpileModule(readFileSync(new URL('../supabase/functions/gamewire-bot/index.ts', import.meta.url), 'utf8')
     .replace(/if \(import\.meta\.main\) Deno\.serve[^;]+;/, ''), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   let fetched = false;
-  const client = { auth: { getUser: async () => ({ data: { user: { id: 'registered', is_anonymous: false } } }) } };
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: 'registered', is_anonymous: false } } }) },
+    rpc: async (name, args) => {
+      assert.equal(name, 'gamewire_claim_guest_simulation');
+      assert.equal(args.target_event, '90000');
+      assert.equal(args.target_sport, 'NFL');
+      assert.equal(args.reserve, false);
+      return { data: false };
+    },
+  };
   const context = vm.createContext({ exports: {}, Response, Request, Error, console, require(name) {
     if (name.startsWith('npm:')) return { createClient: () => client };
     if (name.endsWith('/gamewaire.ts')) return { object: v => v && typeof v === 'object' ? v : {}, text: v => typeof v === 'string' ? v : '' };
@@ -1315,6 +1324,11 @@ test('The authenticated simulation action rejects malformed event IDs before any
     new Request('https://test', { method: 'POST', headers, body: JSON.stringify(body) }), env, async () => { fetched = true; throw new Error('Unexpected fetch'); });
   assert.equal((await send({ action: 'simulation', eventId: '../other' })).status, 400);
   assert.equal((await send({ action: 'simulation', eventId: '90000' }, {})).status, 401);
+  const guestId = 'c909450d-4865-4db4-b017-e4a309ec0594';
+  assert.equal((await send({ action: 'directory', guestId }, {})).status, 401);
+  const blocked = await send({ action: 'simulation', eventId: '90000', kickoff: '2026-12-20T18:00:00Z', homeTeamId: '1', awayTeamId: '2', guestId }, {});
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).code, 'guest_simulation_limit');
   assert.equal(fetched, false);
 });
 

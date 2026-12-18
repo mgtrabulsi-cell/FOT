@@ -1,7 +1,9 @@
 export const guestSimulationLimit = 'Guest simulation limit reached.';
 
-export function promptSimulationRegistration(game: { league: string; eventId: string; date: string }) {
-  window.dispatchEvent(new CustomEvent('gamewire-simulation-limit', { detail: game }));
+export type GuestSimulationMatchup = { league: string; eventId: string; date: string };
+
+export function promptSimulationRegistration(game: GuestSimulationMatchup, signUp = false) {
+  window.dispatchEvent(new CustomEvent('gamewire-simulation-limit', { detail: { game, signUp } }));
 }
 
 export async function guestSimulationId(): Promise<string> {

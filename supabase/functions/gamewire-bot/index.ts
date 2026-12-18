@@ -25,7 +25,6 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
   const authorization = request.headers.get('authorization');
   const cronSecret = env.get('GAMEWIRE_CRON_SECRET');
   const cron = !!cronSecret && request.headers.get('x-gamewire-cron-secret') === cronSecret;
-  if (!cron && !authorization?.startsWith('Bearer ')) return json({ error: 'Sign in to use GamewAIre player analysis.' }, 401);
   const url = env.get('SUPABASE_URL'), anon = env.get('SUPABASE_ANON_KEY'), service = env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !anon || !service) return json({ error: 'Bot account services are not configured.' }, 503);
   const client = createClient(url, anon, { auth: { persistSession: false }, global: { headers: authorization ? { Authorization: authorization } : {} } });
@@ -49,12 +48,14 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
       const issues = [...settled.issues, ...games.issues];
       return json({ settled: settled.weeks.filter(row => row.settled_at).length, gamesSettled: games.settled, issues }, issues.length ? 207 : 200);
     }
-    const user = await client.auth.getUser();
-    const account = !user.error && user.data.user && !user.data.user.is_anonymous ? user.data.user : null;
+    const user = authorization?.startsWith('Bearer ') ? await client.auth.getUser() : null;
+    const account = user && !user.error && user.data.user && !user.data.user.is_anonymous ? user.data.user : null;
     let raw: unknown;
     try { raw = await request.json(); } catch { return json({ error: 'Invalid bot request.' }, 400); }
     const input = object(raw);
-    if (!account && input.action !== 'simulation') return json({ error: 'Sign in with an account to use player analysis.' }, 401);
+    const guest = text(input.guestId);
+    if (!account && (input.action !== 'simulation' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)))
+      return json({ error: 'Sign in or open a guest simulation.' }, 401);
     if (!['directory', 'breakdown', 'history', 'rankings', 'save-rankings', 'simulation', 'simulation-accuracy'].includes(text(input.action))) return json({ error: 'Choose player search, a player breakdown or an NFL simulation.' }, 400);
     if (input.action === 'simulation-accuracy') {
       let scopes;
@@ -85,8 +86,6 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
       claimed = result.data === true; return claimed;
     };
     if (input.action === 'simulation') {
-      const guest = text(input.guestId);
-      if (!account && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)) return json({ error: 'Sign in or open a guest simulation.' }, 401);
       if (!account) {
         const access = await admin.rpc('gamewire_claim_guest_simulation', { target_guest: guest, target_sport: 'NFL', target_event: text(input.eventId), reserve: false });
         if (access.error) throw access.error;

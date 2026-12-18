@@ -375,7 +375,8 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     const kickoff = originalNFLKickoff(game);
     return kickoff ? { ...game, date: kickoff } : game;
   });
-  const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, pregameView === 'simulation' && !detailOpen && !resultsOpen);
+  const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
+  const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, !guest && pregameView === 'simulation' && !detailOpen && !resultsOpen);
   const [subTab, setSubTab] = useState<'boxscore' | 'teamStats' | 'simulation'>(() =>
     pregameView === 'simulation' && nflGames.find(game => game.id === selectedGameId)?.status !== 'LIVE' ? 'simulation' : 'boxscore'
   );
@@ -1450,9 +1451,9 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
 
           {/* Main Body */}
           {subTab === 'simulation' ? (
-            <NFLGameSimulationPanel key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame} guest={typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true'}
+            <NFLGameSimulationPanel key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame} guest={guest}
               onForecast={rememberSimulation}
-              initialSimulation={(typeof localStorage === 'undefined' || localStorage.getItem('gamewire-guest-mode') !== 'true') && Date.parse(boardSimulations[selectedGame.eventId]?.kickoff ?? '') === Date.parse(selectedGame.date) ? boardSimulations[selectedGame.eventId] : undefined} />
+              initialSimulation={!guest && Date.parse(boardSimulations[selectedGame.eventId]?.kickoff ?? '') === Date.parse(selectedGame.date) ? boardSimulations[selectedGame.eventId] : undefined} />
           ) : loading && !boxScore && !isUpcoming ? (
             <div className="panel empty-games">Loading game box score and player stats…</div>
           ) : failed && !boxScore && !isUpcoming ? (
