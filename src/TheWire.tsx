@@ -5,6 +5,8 @@ import NFLGameSimulationPanel from './NFLGameSimulation';
 import { NFLSimulationResults } from './NFLSimulationAccuracy';
 import type { SimulationResultsWeek } from './NFLSimulationAccuracy';
 import { useNFLBoardSimulations } from './useNFLBoardSimulations';
+import { GuestMatchupSignup } from './LockedGameSimulation';
+import { readGuestSimulationClaim } from './services/guestSimulation';
 import { originalNFLKickoff } from './services/nflOriginalKickoff';
 import { nflReceivingLeaders } from './services/nflReceivingLeaders';
 import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
@@ -377,6 +379,8 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   });
   const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
   const [restrictedSimulationId, setRestrictedSimulationId] = useState<string>();
+  const claimedSimulationId = guest ? readGuestSimulationClaim('NFL') : null;
+  const isLockedSimulation = (eventId: string) => guest && (eventId === restrictedSimulationId || !!claimedSimulationId && eventId !== claimedSimulationId);
   const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, !guest && pregameView === 'simulation' && !detailOpen && !resultsOpen);
   const [subTab, setSubTab] = useState<'boxscore' | 'teamStats' | 'simulation'>(() =>
     pregameView === 'simulation' && nflGames.find(game => game.id === selectedGameId)?.status !== 'LIVE' ? 'simulation' : 'boxscore'
@@ -546,7 +550,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const selectedGameRef = useRef(selectedGame);
   selectedGameRef.current = selectedGame;
   const isUpcoming = selectedGame?.status === 'UPCOMING';
-  const restrictedSimulation = guest && subTab === 'simulation' && !!selectedGame && selectedGame.eventId === restrictedSimulationId;
+  const restrictedSimulation = subTab === 'simulation' && !!selectedGame && isLockedSimulation(selectedGame.eventId);
   const categoryFilters = ['All', 'Offense', 'Defense', 'Special Teams'];
   const activeCategoryFilter = isUpcoming ? 'All' : categoryFilter;
   const awayTeamId = selectedGame?.away.id;
@@ -989,7 +993,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
       return (
         <li key={game.id} className={`notification-game-card${live ? ' is-live-game' : final ? ' is-final-game' : ''}${simulationMode ? ' is-simulation-game' : ''}`}>
           <NotificationBell />
-          <button
+          <GuestMatchupSignup game={game} locked={simulationMode && isLockedSimulation(game.eventId)}><button
             type="button"
             data-game-id={game.id}
             className={`wire-board-card${live ? ' is-live' : ''}${final ? ' is-final' : ''}`}
@@ -1038,7 +1042,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 {live ? 'Live player stats' : simulationMode ? 'GamewAIre simulation' : upcoming ? 'Matchups' : 'Box score'} <ChevronRight size={14} aria-hidden="true" />
               </span>
             </span>
-          </button>
+          </button></GuestMatchupSignup>
           {pick && <details className="wire-game-pick">
             <summary><span>GamewAIre Pick #{pick.rank} breakdown</span><b>{pick.team}</b></summary>
             <div><GamewaireBreakdown text={pick.reason} /></div>
@@ -1216,7 +1220,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
 
           {/* Main Game Header Banner */}
           <section className="wire-hero-banner">
-            <div className="wire-matchup-grid matchup-scoreboard">
+            <GuestMatchupSignup game={selectedGame} locked={restrictedSimulation}><div className="wire-matchup-grid matchup-scoreboard">
               {/* Away Team */}
               <div className={`wire-matchup-team wire-team-left${awayLost ? ' is-loser' : ''}`}>
                 <div className="wire-matchup-mark-wrapper">
@@ -1272,7 +1276,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                   </button>
                 </div>
               </div>
-            </div>
+            </div></GuestMatchupSignup>
 
             <div className="wire-matchup-meta">
               {selectedIntl ? <span className="wire-primetime-pill pill-intl"><CountryFlag country={selectedIntl.country} /> International Series · {selectedIntl.city ?? selectedIntl.country}</span>

@@ -553,6 +553,7 @@ function App() {
   const [nbaDateOverride, setNBADateOverride] = useState(false);
   const [nbaSelectedGameId, setNBASelectedGameId] = useState<string | null>(null);
   const [nbaGameOpen, setNBAGameOpen] = useState(false);
+  const [nbaOpenSimulationId, setNBAOpenSimulationId] = useState<string | null>(null);
   const [nflGameOpen, setNFLGameOpen] = useState(false);
   const [loadedNBAGames, setNBAGames] = useState<Game[]>(() => readRenderSnapshot('scoreboard', `NBA:${nbaCalendarDate()}`)?.games ?? []);
   const [nbaGamesDate, setNBAGamesDate] = useState(nbaCalendarDate);
@@ -1536,7 +1537,7 @@ function App() {
           <WireWithPicks games={nbaGames} sport="NBA" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nbaGameOpen}>
           {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
           {wireTeams.notice && <p className="nfl-data-note" role="status">{wireTeams.notice}</p>}
-          <NBAExperience mode="wire" games={nbaGames} teamPicks={wireTeams.badges} previousGames={previousNBAGames} status={nbaStatus} query={wireSearchQuery} favorites={favorites} onToggleFavorite={toggleFavorite} onRetry={() => setNBARetry((value) => value + 1)} initialGameId={nbaSelectedGameId} openGameId={nbaNotification ? `NBA:${nbaNotification.eventId}` : null} onSelectGame={setNBASelectedGameId} onDetailOpenChange={setNBAGameOpen} onOpenStatHub={(id) => { setNBASelectedGameId(id); setStatHubMode('Players'); setView('Players'); }} onOpenTeamLog={(team, season) => openTeamGameLog('NBA', team, season)} />
+          <NBAExperience mode="wire" games={nbaGames} teamPicks={wireTeams.badges} previousGames={previousNBAGames} status={nbaStatus} query={wireSearchQuery} favorites={favorites} onToggleFavorite={toggleFavorite} onRetry={() => setNBARetry((value) => value + 1)} initialGameId={nbaSelectedGameId} initialSimulationGameId={nbaOpenSimulationId === nbaSelectedGameId ? nbaOpenSimulationId : null} openGameId={nbaNotification ? `NBA:${nbaNotification.eventId}` : null} onSelectGame={setNBASelectedGameId} onDetailOpenChange={setNBAGameOpen} onSimulationGameChange={setNBAOpenSimulationId} onOpenStatHub={(id) => { setNBASelectedGameId(id); setStatHubMode('Players'); setView('Players'); }} onOpenTeamLog={(team, season) => openTeamGameLog('NBA', team, season)} />
           </WireWithPicks>
         ) : view === 'Wire' ? (
           <WireWithPicks games={games} sport="NFL" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nflGameOpen}>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { guestSimulationLimit, promptSimulationRegistration } from './services/guestSimulation';
+import { guestSimulationLimit, promptSimulationRegistration, rememberGuestSimulationClaim } from './services/guestSimulation';
 import LockedGameSimulation from './LockedGameSimulation';
 import type { ComponentProps, CSSProperties } from 'react';
 import TeamAbbrMark from './TeamAbbrMark';
@@ -9,7 +9,7 @@ import SimulationParlayBuilder from './SimulationParlayBuilder';
 import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { nbaDailyPerformers, projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '../supabase/functions/_shared/nbaSimulation';
-import { loadNBAAccuracy, loadNBASimulation } from './services/nbaSimulation';
+import { loadNBAAccuracy, loadNBASimulation, readGuestNBASimulation } from './services/nbaSimulation';
 import { fetchNBASummary } from './services/nbaData';
 import { renderNBADailyTripleGraphic } from './services/nbaSimulationGraphic';
 import { renderNBAMatchupGraphic, renderNBASimRecap } from './services/nbaMatchupGraphic';
@@ -98,10 +98,10 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
     </div>
   </details>;
 }
-export default function NBAGameSimulation({ game, forecast: savedForecast, error: savedError }: { game: Game; forecast?: NBAGameSimulation; error?: string }) {
-  const [opened, setOpened] = useState<NBAGameSimulation>();
-  const [openError, setOpenError] = useState<string>();
+export default function NBAGameSimulation({ game, forecast: savedForecast, error: savedError, onGuestRestricted }: { game: Game; forecast?: NBAGameSimulation; error?: string; onGuestRestricted?: (eventId: string) => void }) {
   const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
+  const [opened, setOpened] = useState(() => guest ? readGuestNBASimulation(game) : undefined);
+  const [openError, setOpenError] = useState<string>();
   useEffect(() => {
     if (!guest) return;
     const controller = new AbortController();
@@ -110,20 +110,26 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
       try {
         const result = await loadNBASimulation(game, controller.signal, true);
         if (controller.signal.aborted) return;
-        setOpened(result);
-        if (result.status !== 'ready') timer = setTimeout(load, 30000);
+        setOpenError(undefined);
+        setOpened(previous => previous?.status === 'ready' && result.status !== 'ready' ? previous : result);
+        if (result.status === 'ready') rememberGuestSimulationClaim(game);
+        else timer = setTimeout(load, 30000);
       } catch (cause) {
         if (controller.signal.aborted) return;
         const message = cause instanceof Error ? cause.message : 'NBA simulation could not load.';
         setOpenError(message);
-        if (message === guestSimulationLimit) promptSimulationRegistration(game);
+        if (message === guestSimulationLimit) {
+          setOpened(undefined);
+          onGuestRestricted?.(game.eventId);
+          promptSimulationRegistration(game);
+        } else timer = setTimeout(load, 15000);
       }
     };
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [game.eventId, game.date, guest]);
+  }, [game.eventId, game.date, guest, onGuestRestricted]);
   const forecast = guest ? opened : savedForecast;
-  const error = openError ?? (opened ? undefined : savedError);
+  const error = guest ? opened?.status === 'ready' ? undefined : openError : savedError;
   const [stat, setStat] = useState<'pra' | 'points' | 'rebounds' | 'assists' | 'threePointers'>('pra');
   const [selection, setSelection] = useState({ eventId: game.eventId, side: 'away' as 'home' | 'away' });
   const selectedSide = selection.eventId === game.eventId ? selection.side : 'away';

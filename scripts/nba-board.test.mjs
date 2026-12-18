@@ -60,7 +60,7 @@ test('NBA simulations keep projected and actual scores separate, expose daily le
   assert.notEqual(scoreboard().props.children[0].props.children, '114 – 121');
   assert.equal(scoreboard().props.children[3].props.children.join(''), 'Pregame sim: 114 – 121');
   assert.equal(button('Matchups').props['aria-pressed'], true);
-  assert.ok(!app.nodes().some(node => node.type === 'NBASimulationPanel'), 'Tipoff restores actual player box scores');
+  assert.ok(app.nodes().some(node => node.type === 'NBASimulationPanel'), 'Tipoff keeps the explicitly opened simulation visible');
   button('GamewAIre simulations').props.onClick(); app.render();
   assert.equal(button('GamewAIre simulations').props['aria-pressed'], true, 'An explicit live simulation switch remains available');
   button('Simulation Results').props.onClick(); app.render();

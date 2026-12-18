@@ -1,4 +1,6 @@
 import { projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
+import { GuestMatchupSignup } from './LockedGameSimulation';
+import { readGuestSimulationClaim } from './services/guestSimulation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PregameInjuries from './PregameInjuries';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
@@ -375,12 +377,12 @@ export function PlayerProfile({ player, team, season, favorites, toggle, close, 
   </dialog>;
 }
 
-export default function NBAExperience({ mode, games, teamPicks = {}, previousGames = [], status, query, favorites, onToggleFavorite, onRetry, onOpenStatHub, onOpenTeamLog, initialGameId, openGameId, onSelectGame, onBackToGames, onDetailOpenChange, backLabel = 'All games', heading = 'The Wire' }: Props) {
+export default function NBAExperience({ mode, games, teamPicks = {}, previousGames = [], status, query, favorites, onToggleFavorite, onRetry, onOpenStatHub, onOpenTeamLog, initialGameId, initialSimulationGameId, openGameId, onSelectGame, onBackToGames, onDetailOpenChange, onSimulationGameChange, backLabel = 'All games', heading = 'The Wire' }: Props & { initialSimulationGameId?: string | null; onSimulationGameChange?: (id: string | null) => void }) {
   const [lastStatHub, setLastStatHub] = useState(readLastNBAStatHub);
   useEffect(() => subscribeRenderSnapshots(() => setLastStatHub(readLastNBAStatHub()), { kind: 'nbaStatHub', key: 'last' }), []);
   const nbaGames = useMemo(() => games.filter((game) => game.feedPath === 'basketball/nba'), [games]);
   const [selectedId, setSelectedId] = useState(initialGameId ?? '');
-  const [openedGameId, setOpenedGameId] = useState<string | null>(null);
+  const [openedGameId, setOpenedGameId] = useState<string | null>(initialSimulationGameId ?? null);
   useEffect(() => {
     if (openGameId === 'NBA:pra') { setOpenedGameId(null); setBoardView('simulation'); setTab('simulation'); }
     else if (openGameId) { setSelectedId(openGameId); setOpenedGameId(openGameId); setBoardView('matchups'); setTab(window.location?.hash.endsWith('/simulation') ? 'simulation' : 'players'); }
@@ -388,15 +390,22 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
   const boardRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<string | null>(null);
-  const [tab, setTab] = useState<'players' | 'teams' | 'plays' | 'simulation'>('players');
+  const [tab, setTab] = useState<'players' | 'teams' | 'plays' | 'simulation'>(initialSimulationGameId ? 'simulation' : 'players');
   const [boardView, setBoardView] = useState<'matchups' | 'simulation' | 'results'>(() =>
     nbaGames.some(game => game.status === 'LIVE') ? 'matchups' : 'simulation');
   const hasLiveGames = nbaGames.some(game => game.status === 'LIVE'), hadLiveGames = useRef(hasLiveGames);
   useEffect(() => {
-    if (hasLiveGames && !hadLiveGames.current) { setBoardView('matchups'); setTab('players'); }
+    if (hasLiveGames && !hadLiveGames.current) {
+      setBoardView('matchups');
+      if (!openedGameId) setTab('players');
+    }
     hadLiveGames.current = hasLiveGames;
-  }, [hasLiveGames]);
+  }, [hasLiveGames, openedGameId]);
+  useEffect(() => { onSimulationGameChange?.(tab === 'simulation' ? openedGameId : null); }, [tab, openedGameId, onSimulationGameChange]);
   const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
+  const [restrictedSimulationId, setRestrictedSimulationId] = useState<string>();
+  const claimedSimulationId = guest ? readGuestSimulationClaim('NBA') : null;
+  const isLockedSimulation = (eventId: string) => guest && (eventId === restrictedSimulationId || !!claimedSimulationId && eventId !== claimedSimulationId);
   const simulations = useBoardSimulations(nbaGames, !guest && mode === 'wire' && (boardView !== 'results' || tab === 'simulation'),
     loadNBASimulation, readSavedNBASimulation);
   const currentForecasts = nbaGames.flatMap(game => {
@@ -458,7 +467,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
   const awayLost = finalScore && awayScore !== undefined && homeScore !== undefined && awayScore < homeScore;
   const homeLost = finalScore && awayScore !== undefined && homeScore !== undefined && homeScore < awayScore;
   const boxTeam = game && (game.home.id === boxTeamId ? game.home : game.away);
-  const selectGame = (item: Game) => { setSelectedId(item.id); setOpenedGameId(item.id); setTab(boardView === 'simulation' && item.status !== 'LIVE' ? 'simulation' : 'players'); setTeamId(''); setBoxTeamId(''); setProfile(null); onSelectGame?.(item.id); };
+  const selectGame = (item: Game) => { setSelectedId(item.id); setOpenedGameId(item.id); setTab((openedGameId && tab === 'simulation') || (boardView === 'simulation' && item.status !== 'LIVE') ? 'simulation' : 'players'); setTeamId(''); setBoxTeamId(''); setProfile(null); onSelectGame?.(item.id); };
   if (mode === 'stats') return <div className="nfl-players-directory nba-stat-hub stat-hub-workspace" aria-label="NBA Stat Hub">
     <StatHubHeader sport="NBA" />
     <div className="nfl-directory-controls">{game ? <section className="nfl-game-wheel" data-swipe-back-ignore><span className="eyebrow">SELECT GAME</span><DraggableTabs className="nfl-game-wheel-tabs" ariaLabel="NBA games" options={nbaGames.map((item) => ({ key: item.id, label: `${item.away.abbr} @ ${item.home.abbr}`, secondary: item.status === 'LIVE' ? `LIVE · ${item.period} ${item.clock}` : item.status === 'FINAL' ? 'FINAL' : gameDate(item.date, true) }))} selected={game.id} onSelect={(id) => { const item = nbaGames.find((entry) => entry.id === id); if (item) selectGame(item); }} /></section> : status === 'loading' ? <p className="nfl-empty-note" role="status">Loading NBA games…</p> : status === 'error' ? <p className="nfl-empty-note" role="status">Cannot refresh NBA scores. Retry or browse teams below.</p> : <div className="nba-empty-day" role="status"><b>No NBA games on this date.</b><span>There are no scheduled matchups for this Eastern day. Browse teams below or pick another date.</span></div>}</div>
@@ -485,6 +494,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
     {mode === 'wire' && !showingDetails && boardView !== 'results' && !!nbaGames.length && <div className="wire-board" ref={boardRef}>
       <header className="wire-board-header"><span className="eyebrow">NBA GAMES · SELECT A MATCHUP</span></header>
       <ol className="wire-board-list">{visibleGames.map((item) => <li key={item.id} className={`notification-game-card${item.status === 'LIVE' ? ' is-live-game' : item.status === 'FINAL' ? ' is-final-game' : ''}`}>
+        <GuestMatchupSignup game={item} locked={boardView === 'simulation' && isLockedSimulation(item.eventId)}>
         <div className={`wire-board-card nba-board-card${item.status === 'LIVE' ? ' is-live' : ''}`}>
           <div className="nba-board-alerts"><NotificationBell /></div>
           <span className="wire-board-status">{item.status === 'LIVE' ? <><span className="live-pill"><i /> LIVE</span><small className="wire-live-clock">{gameClockLabel(item.period, item.clock)}</small></> : item.status === 'FINAL' ? <span className="wire-board-final">FINAL</span> : <><span>{gameDate(item.date, true)}</span>{item.nbaMarket?.spread != null && <small className="wire-board-spread">Spread <b>{item.home.abbr} {item.nbaMarket.spread > 0 ? '+' : ''}{item.nbaMarket.spread}</b></small>}</>}</span>
@@ -501,6 +511,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
           {boardView === 'simulation' && wireScores.get(item.id)?.overtime && <span className="wire-board-meta">Projected F/OT</span>}
           <span className="wire-board-footer"><span className="wire-board-meta">{boardView === 'simulation' ? `PREGAME SIM · ${simulationFor(item)?.stage ?? 'Preparing'}` : item.venue}</span><button type="button" className="wire-board-open nba-board-open" data-game-id={item.id} onClick={() => selectGame(item)} aria-label={`${item.away.name} at ${item.home.name}, ${item.status === 'LIVE' ? `live ${gameClockLabel(item.period, item.clock)}` : item.status === 'FINAL' ? 'final' : gameDate(item.date, true)}${item.status === 'UPCOMING' && item.nbaMarket?.spread != null ? `. Spread ${item.home.abbr} ${item.nbaMarket.spread > 0 ? '+' : ''}${item.nbaMarket.spread}` : ''}. Open ${item.status === 'LIVE' ? 'box score' : boardView === 'simulation' ? 'simulation' : item.status === 'UPCOMING' ? 'matchups' : 'box score'}`}>{item.status === 'LIVE' ? 'Box score' : boardView === 'simulation' ? 'Simulation' : item.status === 'UPCOMING' ? 'Matchups' : 'Box score'}<ChevronRight size={14} aria-hidden="true" /></button></span>
         </div>
+        </GuestMatchupSignup>
         {!guest && boardView === 'simulation' && simulations.errors[item.eventId] && <p className="feed-warning" role="status">{simulations.errors[item.eventId]}</p>}
         {[item.away, item.home].map(side => {
           const pick = teamPicks[`${item.eventId}:${side.id}`];
@@ -518,7 +529,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
       {[item.away, item.home].map((side) => <span className={item.status === 'FINAL' && side.score < (side.id === item.away.id ? item.home.score : item.away.score) ? 'is-loser' : undefined} key={side.id}><TeamAbbrMark abbr={side.abbr} color={side.color} name={side.name} /><b>{side.abbr}</b><strong>{item.status === 'UPCOMING' ? '—' : side.score}</strong></span>)}
       <em className="nba-wheel-selection">{game?.id === item.id ? 'Viewing matchup' : 'View matchup'}</em>
     </button>)}</ScrollRow>{!visibleGames.length && <p>No matchups match your search. Player searches apply to the roster below.</p>}</>}
-    {game && showingDetails && <><div className="nba-matchup matchup-scoreboard">
+    {game && showingDetails && <><GuestMatchupSignup game={game} locked={mode === 'wire' && tab === 'simulation' && isLockedSimulation(game.eventId)}><div className="nba-matchup matchup-scoreboard">
       <div className={`matchup-side matchup-away${awayLost ? ' is-loser' : ''}`}>
         <TeamAbbrMark large abbr={game.away.abbr} color={game.away.color} name={game.away.name} />
         <div className="matchup-identity"><strong>{onOpenTeamLog ? <button type="button" className="team-game-log-link" aria-label={`View ${game.away.name} game log`} onClick={() => onOpenTeamLog(game.away, game.seasonYear)}>{game.away.name}</button> : game.away.name}</strong><small>{game.away.record || 'Away'}</small><BackToBackBadge game={game} team={game.away} previousGames={previousGames} /></div>
@@ -535,7 +546,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
         <TeamAbbrMark large abbr={game.home.abbr} color={game.home.color} name={game.home.name} />
         <FavoriteButton target={nbaTeamFavorite(game.home)} favorites={favorites} toggle={onToggleFavorite} />
       </div>
-    </div>
+    </div></GuestMatchupSignup>
       {upcoming && <PregameInjuries key={`${game.eventId}:${game.date}`} game={game} />}
       {upcoming && game.nbaMarket?.spread != null && <div className="wire-spread-badge" aria-label="Pregame spread"><span>Spread</span><b>{game.home.abbr} {game.nbaMarket.spread > 0 ? `+${game.nbaMarket.spread}` : game.nbaMarket.spread}</b></div>}
       {game.venue && <p className="nba-note">{game.venue}</p>}
@@ -544,7 +555,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
       <ResourceMessage {...summary} />
       {currentSummary?.plays.length ? <LatestPlay play={currentSummary.plays[currentSummary.plays.length - 1]} game={game} /> : <p className="nba-note" role="status">{upcoming ? 'Latest play will appear when the game starts.' : summary.loading ? 'Loading data…' : 'No recent play is available yet.'}</p>}
       <div className="nba-segments" role="group" aria-label="NBA game detail views">{([{ key: 'players', label: 'Player Box Score' }, { key: 'teams', label: 'Team Comparison' }, { key: 'plays', label: 'Play-by-Play' }, { key: 'simulation', label: 'GamewAIre Simulation' }] as const).map((item) => <button type="button" key={item.key} aria-pressed={tab === item.key} onClick={() => setTab(item.key)}>{item.label}</button>)}</div>
-      {tab === 'simulation' && <NBAGameSimulation key={game.eventId} game={game} forecast={matchupForecast} error={simulations.errors[game.eventId]} />}
+      {tab === 'simulation' && <NBAGameSimulation key={`${game.eventId}:${game.date}`} game={game} forecast={matchupForecast} error={simulations.errors[game.eventId]} onGuestRestricted={setRestrictedSimulationId} />}
       {tab === 'players' && boxTeam && <><div className="nba-segments nba-team-toggle" role="group" aria-label="Box score team">{[game.away, game.home].map((side) => <button type="button" key={side.id} style={{ '--team-bar-color': side.color ? `#${side.color.replace(/^#/, '')}` : '#4a6385' } as CSSProperties} aria-pressed={boxTeam.id === side.id} onClick={() => setBoxTeamId(side.id)}><TeamAbbrMark abbr={side.abbr} color={side.color} name={side.name} />{side.name}</button>)}</div>
         {upcoming ? <><p className="nba-note">Pregame rosters · open a player for actual season statistics. Starters are not confirmed.</p><Roster key={`${boxTeam.id}:${game.seasonYear}`} team={boxTeam} season={game.seasonYear} query={query} favorites={favorites} toggle={onToggleFavorite} open={openPlayer} /></> : <PlayerBox key={boxTeam.id} team={boxTeam} box={currentSummary?.teams.find((item) => item.id === boxTeam.id)} favorites={favorites} toggle={onToggleFavorite} open={openPlayer} live={game.status === 'LIVE'} />}
       </>}

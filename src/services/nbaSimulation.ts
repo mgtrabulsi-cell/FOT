@@ -1,13 +1,22 @@
 import { supabase } from './supabaseClient';
-import { guestSimulationId } from './guestSimulation';
+import { guestSimulationId, guestSimulationLimit, savedGuestSimulationId } from './guestSimulation';
 import { createDraftStorage } from './draftStorage';
 import { readNBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAActuals, NBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
 import type { Game } from './sportsData';
+import { nbaCalendarDate } from './sportsData';
 
 const storage = createDraftStorage('gamewire-nba-simulations');
 const memory = new Map<string, NBAGameSimulation>();
 const key = (game: Game) => `${game.eventId}:${Date.parse(game.date)}:${game.home.id}:${game.away.id}`;
+let guestPreview: { key: string; forecast: NBAGameSimulation } | undefined;
+function guestPreviewKey(game: Game) {
+  const guestId = savedGuestSimulationId();
+  return guestId ? `${guestId}:${nbaCalendarDate()}:${key(game)}` : null;
+}
+export function readGuestNBASimulation(game: Game) {
+  return guestPreview?.key === guestPreviewKey(game) ? guestPreview.forecast : undefined;
+}
 const parse = (game: Game, value: unknown) => readNBAGameSimulation(value, game.eventId, game.date, { home: game.home.id, away: game.away.id });
 const scope = (game: Game) => ({ eventId: game.eventId, kickoff: game.date, homeTeamId: game.home.id, awayTeamId: game.away.id });
 async function request(body: Record<string, unknown>, signal: AbortSignal, allowGuest = false): Promise<unknown> {
@@ -55,8 +64,19 @@ export async function readSavedNBASimulation(game: Game): Promise<NBAGameSimulat
   } catch (cause) { console.error('Could not restore NBA simulation for offline use', game.eventId, cause); return null; }
 }
 export async function loadNBASimulation(game: Game, signal: AbortSignal, allowGuest = false): Promise<NBAGameSimulation> {
-  const result = parse(game, await request({ action: 'simulation', ...scope(game) }, signal, allowGuest));
-  if (allowGuest) return result;
+  if (allowGuest) {
+    await guestSimulationId();
+    const previewKey = guestPreviewKey(game);
+    try {
+      const result = parse(game, await request({ action: 'simulation', ...scope(game) }, signal, true));
+      if (result.status === 'ready' && previewKey && previewKey === guestPreviewKey(game)) guestPreview = { key: previewKey, forecast: result };
+      return result;
+    } catch (error) {
+      if (error instanceof Error && error.message === guestSimulationLimit && guestPreview?.key === previewKey) guestPreview = undefined;
+      throw error;
+    }
+  }
+  const result = parse(game, await request({ action: 'simulation', ...scope(game) }, signal));
   if (result.status !== 'ready') return result;
   const previous = memory.get(key(game)), latest = previous && Date.parse(previous.forecastAt!) > Date.parse(result.forecastAt!) ? previous : result;
   memory.set(key(game), latest);

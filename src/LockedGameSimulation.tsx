@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { promptSimulationRegistration } from './services/guestSimulation';
 import type { Game } from './services/sportsData';
 
@@ -9,6 +10,16 @@ const nflTables = [
   { title: 'Receiving', columns: ['REC', 'YDS', 'AVG', 'TD'], rows: 6 },
 ];
 const nbaTables = [{ title: 'Player projections', columns: ['MIN', 'PTS', 'REB', 'AST', '3PM', 'PRA'], rows: 9 }];
+
+export function GuestMatchupSignup({ game, locked, children }: { game: Game; locked: boolean; children: ReactNode }) {
+  if (!locked) return children;
+  return <div className="guest-matchup-signup">
+    {children}
+    <button type="button" className="guest-matchup-signup-button" onClick={() => promptSimulationRegistration(game, true)}>
+      <Lock size={15} aria-hidden="true" /> Create Your Account
+    </button>
+  </div>;
+}
 
 export default function LockedGameSimulation({ game }: { game: Game }) {
   const [side, setSide] = useState<'away' | 'home'>('away');

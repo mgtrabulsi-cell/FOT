@@ -592,6 +592,10 @@ span.angle-pin-button { cursor: default; }
 .locked-game-simulation .nfl-simulation-header { flex-wrap: wrap; gap: 12px; }
 .locked-game-simulation .nfl-simulation-header p { margin: 4px 0 0; }
 .locked-game-simulation .auth-submit { display: inline-flex; align-items: center; gap: 8px; }
+.guest-matchup-signup { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.guest-matchup-signup > button.guest-matchup-signup-button { display: inline-flex; justify-self: end; align-items: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid #526b90; border-radius: 6px; background: #202e43; color: #e5eaf3; font-weight: 700; }
+.guest-matchup-signup > button.guest-matchup-signup-button:hover { background: #2b3d56; }
+@media (max-width: 640px) { .guest-matchup-signup { grid-template-columns: minmax(0, 1fr); } }
 .post-viewers > button { cursor: pointer; }
 .post-viewers-panel { margin-top: 8px; padding: 12px; border: 1px solid #35445b; border-radius: 6px; background: #101a29; color: #e5eaf3; font-size: 12px; overflow-wrap: anywhere; }
 .post-viewers-panel ul { padding-left: 20px; }

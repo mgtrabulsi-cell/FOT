@@ -1,4 +1,4 @@
-import { guestSimulationLimit, promptSimulationRegistration } from './services/guestSimulation';
+import { guestSimulationLimit, promptSimulationRegistration, rememberGuestSimulationClaim } from './services/guestSimulation';
 import LockedGameSimulation from './LockedGameSimulation';
 import { useEffect, useState } from 'react';
 import type { Game } from './services/sportsData';
@@ -143,6 +143,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         failures = 0;
         setError('');
         setResponse(result);
+        if (guest && result.status === 'ready') rememberGuestSimulationClaim(game);
         if (result.status === 'ready' && !originalKickoff && Date.parse(result.kickoff) === Date.parse(game.date)) onForecast?.(result);
         if (result.status === 'ready') setForecast(previous => previous?.eventId === result.eventId
           && Date.parse(previous.kickoff) === Date.parse(result.kickoff)
