@@ -383,7 +383,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
   const [openedGameId, setOpenedGameId] = useState<string | null>(null);
   useEffect(() => {
     if (openGameId === 'NBA:pra') { setOpenedGameId(null); setBoardView('simulation'); setTab('simulation'); }
-    else if (openGameId) { setSelectedId(openGameId); setOpenedGameId(openGameId); setBoardView('matchups'); setTab(window.location.hash.endsWith('/simulation') ? 'simulation' : 'players'); }
+    else if (openGameId) { setSelectedId(openGameId); setOpenedGameId(openGameId); setBoardView('matchups'); setTab(window.location?.hash.endsWith('/simulation') ? 'simulation' : 'players'); }
   }, [openGameId]);
   const boardRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
