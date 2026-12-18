@@ -1355,8 +1355,13 @@ function App() {
 
   if (deletedAccount) return <main className="page-wrap"><section className="account-profile" role="status"><h2>Account deleted</h2><p>Your account and associated personal data have been deleted.</p>{deletedAccount.length > 0 && <p className="auth-error">Some data on this device could not be cleared: {deletedAccount.join(', ')}. Clear this site's browsing data in your browser settings.</p>}<button onClick={() => window.location.replace(import.meta.env.BASE_URL)}>Back to GameWire</button></section></main>;
   if (recoveringPassword && authUser) return <ResetPasswordScreen onDone={() => setRecoveringPassword(false)} />;
-  if (online && supabase && authLoading && !guestMode) return <SplashScreen onContinueGuest={() => { localStorage.setItem('gamewire-guest-mode', 'true'); setGuestMode(true); }} />;
-  if (supabase && !authUser && !guestMode) return <AuthScreen connectionError={authRestoreError} onContinueGuest={() => { localStorage.setItem('gamewire-guest-mode', 'true'); setGuestMode(true); }} />;
+  const continueAsGuest = () => {
+    localStorage.setItem('gamewire-guest-mode', 'true');
+    setGuestMode(true);
+    setView('Wire');
+  };
+  if (online && supabase && authLoading && !guestMode) return <SplashScreen onContinueGuest={continueAsGuest} />;
+  if (supabase && !authUser && !guestMode) return <AuthScreen connectionError={authRestoreError} onContinueGuest={continueAsGuest} />;
 
   return (
     <div className="app-shell sports-theme">
@@ -1520,7 +1525,7 @@ function App() {
         {view === 'Analyst' && analystMode === 'Results' && <OurResults key={authUser?.id ?? 'guest'} user={authUser} />}
         </AccountRequired>
         {view === 'Profile' ? (
-          authUser ? <ProfilePage user={authUser} onDeleted={(warnings) => { setDeletedAccount(warnings); setAuthUser(null); setFavorites([]); setScoreUpdates([]); setPlayUpdates([]); setNewsItems([]); setWirePlayerCard(null); }} onBack={() => { setView(profileReturnView); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /> : !online ? <p className="feed-warning">Reconnect to view or change your account. Guest saved browsing is available in The Wire and Stat Hub.</p> : <AuthScreen onContinueGuest={() => { localStorage.setItem('gamewire-guest-mode', 'true'); setGuestMode(true); }} />
+          authUser ? <ProfilePage user={authUser} onDeleted={(warnings) => { setDeletedAccount(warnings); setAuthUser(null); setFavorites([]); setScoreUpdates([]); setPlayUpdates([]); setNewsItems([]); setWirePlayerCard(null); }} onBack={() => { setView(profileReturnView); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /> : !online ? <p className="feed-warning">Reconnect to view or change your account. Guest saved browsing is available in The Wire and Stat Hub.</p> : <AuthScreen onContinueGuest={continueAsGuest} />
         ) : nhlVisible && authUser ? <NHLExperience key={`${authUser.id}:${nhlDate}`} userId={authUser.id} date={nhlDate} favorites={favorites} onToggleFavorite={toggleFavorite} /> : view === 'Wire' && sportLeague === 'NBA' ? (
           <WireWithPicks games={nbaGames} sport="NBA" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nbaGameOpen}>
           {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
