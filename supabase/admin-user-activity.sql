@@ -26,14 +26,21 @@ $$;
 revoke all on function public.owner_user_activity() from public, anon;
 grant execute on function public.owner_user_activity() to authenticated;
 
+alter table public.guest_site_opens add column if not exists browser_id uuid;
+drop function if exists public.owner_guest_activity();
 create or replace function public.owner_guest_activity()
-returns table(sessions bigint, total_opens bigint, active_week bigint, last_opened_at timestamptz)
+returns table(sessions bigint, total_opens bigint, active_week bigint, last_opened_at timestamptz,
+  browsers_today bigint, browsers_week bigint, browsers_month bigint)
 language plpgsql stable security definer set search_path = ''
 as $$
+declare eastern_today timestamp := date_trunc('day', now() at time zone 'America/New_York');
 begin
   if coalesce(public.livewire_role(), '') not in ('owner', 'admin') then raise exception 'Admin access is required'; end if;
   return query select count(*), coalesce(sum(opens.open_count), 0)::bigint,
-    count(*) filter (where opens.last_opened_at > now() - interval '7 days'), max(opens.last_opened_at)
+    count(*) filter (where opens.last_opened_at > now() - interval '7 days'), max(opens.last_opened_at),
+    count(distinct opens.browser_id) filter (where opens.last_opened_at >= (eastern_today at time zone 'America/New_York')),
+    count(distinct opens.browser_id) filter (where opens.last_opened_at >= ((eastern_today - interval '6 days') at time zone 'America/New_York')),
+    count(distinct opens.browser_id) filter (where opens.last_opened_at >= ((eastern_today - interval '29 days') at time zone 'America/New_York'))
   from public.guest_site_opens opens;
 end;
 $$;

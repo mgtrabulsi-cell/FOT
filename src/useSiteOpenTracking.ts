@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { guestSimulationId } from './services/guestSimulation';
 import { supabase } from './services/supabaseClient';
 
 const RESUME_AFTER_MS = 30 * 60 * 1000;
@@ -21,11 +22,14 @@ export function useSiteOpenTracking(userId: string | null | undefined, enabled =
         guestSession = crypto.randomUUID();
       }
     }
-    const key = sessionKey(userId ?? `guest:${guestSession}`);
+    const key = sessionKey(userId ?? `guest-browser:${guestSession}`);
     const record = () => {
       void (async () => {
         const { error } = userId ? await client.rpc('record_site_open')
-          : await client.rpc('record_guest_site_open', { guest_session: guestSession });
+          : await client.rpc('record_guest_site_open', {
+            guest_session: guestSession,
+            guest_browser: await guestSimulationId().catch(() => null),
+          });
         if (error) throw error;
         try { sessionStorage.setItem(key, String(Date.now())); }
         catch (cause) { console.warn('Could not retain visit tracking receipt', cause); }

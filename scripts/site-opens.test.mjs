@@ -11,12 +11,13 @@ const compiled = ts.transpileModule(source.replace(/^import .*;\r?$/gm, ''), {
 
 test('Tracking gates auth resolution, separates guests, deduplicates sessions and counts long resumes', async () => {
   const storage = new Map(), calls = [], listeners = new Map(), failures = [];
-  let now = 1000, fail = false, cleanup;
+  let now = 1000, fail = false, cleanup, tab = 'guest-session', savedBrowser = 'guest-browser';
   const context = vm.createContext({
     exports: {}, useEffect: (effect) => { cleanup = effect(); },
+    guestSimulationId: async () => { if (!savedBrowser) throw new Error('Storage unavailable'); return savedBrowser; },
     supabase: { rpc: async (...args) => { calls.push(args); return { error: fail ? new Error('Unavailable') : null }; } },
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
-    crypto: { randomUUID: () => 'guest-session' }, Date: { now: () => now },
+    crypto: { randomUUID: () => tab }, Date: { now: () => now },
     console: { warn: (...args) => failures.push(args), error: (...args) => failures.push(args) },
     document: { visibilityState: 'visible', addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: (name) => listeners.delete(name) },
   });
@@ -27,9 +28,11 @@ test('Tracking gates auth resolution, separates guests, deduplicates sessions an
   };
   await mount(null, false);
   assert.equal(calls.length, 0);
+  storage.set('gamewire-site-open:guest:guest-session', String(now));
   await mount(null);
-  assert.equal(calls[0][0], 'record_guest_site_open');
-  assert.equal(calls[0][1].guest_session, 'guest-session');
+  assert.deepEqual([...calls[0].slice(0, 1), { ...calls[0][1] }], [
+    'record_guest_site_open', { guest_session: 'guest-session', guest_browser: 'guest-browser' },
+  ]);
   cleanup();
   await mount(null);
   assert.equal(calls.length, 1);
@@ -38,6 +41,17 @@ test('Tracking gates auth resolution, separates guests, deduplicates sessions an
   context.document.visibilityState = 'visible'; listeners.get('visibilitychange')();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 2);
+  cleanup();
+  storage.clear();
+  tab = 'new-tab';
+  await mount(null);
+  assert.deepEqual({ ...calls.at(-1)[1] }, { guest_session: 'new-tab', guest_browser: 'guest-browser' });
+  cleanup();
+  storage.clear();
+  tab = 'no-storage';
+  savedBrowser = null;
+  await mount(null);
+  assert.deepEqual({ ...calls.at(-1)[1] }, { guest_session: 'no-storage', guest_browser: null });
   cleanup();
   fail = true;
   await mount('member');

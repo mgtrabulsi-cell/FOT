@@ -14,7 +14,7 @@ type UserActivity = {
   notification_devices: number;
   score_alert_devices: number;
 };
-type GuestActivity = { sessions: number; total_opens: number; active_week: number; last_opened_at: string | null };
+type GuestActivity = { sessions: number; total_opens: number; browsers_today: number; browsers_week: number; browsers_month: number; last_opened_at: string | null };
 type GuestPageActivity = { average_seconds: number | null; pages: { page: string; views: number }[] };
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -89,11 +89,13 @@ export default function OwnerUserActivity({ user }: { user: User }) {
       }
       else {
         const row = guestData?.[0];
-        if (!row || !['sessions', 'total_opens', 'active_week'].every((key) => Number.isFinite(Number(row[key])) && Number(row[key]) >= 0)
+        if (!row || !['sessions', 'total_opens', 'browsers_today', 'browsers_week', 'browsers_month'].every((key) => row[key] != null && Number.isSafeInteger(Number(row[key])) && Number(row[key]) >= 0)
           || (row.last_opened_at !== null && (typeof row.last_opened_at !== 'string' || !Number.isFinite(Date.parse(row.last_opened_at))))) {
           setGuestError('The server returned invalid guest activity. Try refreshing.');
         } else {
-          setGuests({ sessions: Number(row.sessions), total_opens: Number(row.total_opens), active_week: Number(row.active_week), last_opened_at: row.last_opened_at });
+          setGuests({ sessions: Number(row.sessions), total_opens: Number(row.total_opens),
+            browsers_today: Number(row.browsers_today), browsers_week: Number(row.browsers_week), browsers_month: Number(row.browsers_month),
+            last_opened_at: row.last_opened_at });
           setGuestError('');
         }
       }
@@ -157,20 +159,23 @@ export default function OwnerUserActivity({ user }: { user: User }) {
         <span className="owner-users-signin">Last sign-in: {row.last_sign_in_at ? new Date(row.last_sign_in_at).toLocaleString() : 'Never'}</span>
       </li>)}
     </ol>}
-    <h3>Guest visits</h3>
+    <h3>Guest Traffic</h3>
+    <h4>Unique guest browsers</h4>
+    <div className="owner-users-stats" aria-label="Unique guest browsers">
+      <span><b>{guests ? guests.browsers_today.toLocaleString() : '—'}</b><small>TODAY (ET)</small></span>
+      <span><b>{guests ? guests.browsers_week.toLocaleString() : '—'}</b><small>LAST 7 DAYS</small></span>
+      <span><b>{guests ? guests.browsers_month.toLocaleString() : '—'}</b><small>LAST 30 DAYS</small></span>
+    </div>
+    {guestError && <p className="auth-error" role="alert">{guestError}</p>}
+    {guests && <p>Total guest opens: <b>{guests.total_opens.toLocaleString()}</b> across {guests.sessions.toLocaleString()} sessions.</p>}
     <p>Average foreground time per guest session: <b>{guestPages?.average_seconds != null
       ? `${Math.floor(guestPages.average_seconds / 60)}m ${Math.floor(guestPages.average_seconds % 60)}s` : 'Not available yet'}</b></p>
     <h4>Most visited guest pages</h4>
     {guestPages?.pages.length ? <ol>{guestPages.pages.map(page => <li key={page.page}>{page.page}: {page.views.toLocaleString()} views</li>)}</ol>
       : <p>No guest page views available yet.</p>}
-    <div className="owner-users-stats" aria-label="Guest activity">
-      <span><b>{guests ? guests.sessions.toLocaleString() : '—'}</b><small>GUEST SESSIONS</small></span>
-      <span><b>{guests ? guests.total_opens.toLocaleString() : '—'}</b><small>GUEST OPENS</small></span>
-      <span><b>{guests ? guests.active_week.toLocaleString() : '—'}</b><small>ACTIVE 7 DAYS</small></span>
-    </div>
-    {guestError && <p className="auth-error" role="alert">{guestError}</p>}
     {guests && <p className="owner-users-note">Last guest open: {formatLastOpened(guests.last_opened_at, now)}.</p>}
-    <p className="owner-users-note">Account totals above cover signed-in visits starting Oct 19, 2026; the owner account is excluded, but admin visits are counted. Opens count browser/app sessions, not individual logins. Last sign-in is the most recent authentication timestamp, not a full login history. Guest totals are separate and start Oct 23, 2026. Guests are anonymous browser/app sessions, not unique people; no names or emails are collected. Returning after 30+ minutes in the background counts another open. Signed-out owner visits cannot be distinguished from other guests.</p>
+    <p className="owner-users-note">Unique guest browsers use an anonymous browser ID and Eastern calendar days. They count browsers, not people, and exclude older visits recorded before browser tracking. Total guest opens include historical sessions and returns after 30+ minutes in the background.</p>
+    <p className="owner-users-note">Account totals cover signed-in visits starting Oct 19, 2026; the owner account is excluded, but admin visits are counted. Opens count visits, not individual logins. Last sign-in is the most recent authentication timestamp, not a full login history. Guest opens are separate and start Oct 23, 2026. Signed-out owner visits count as guest visits.</p>
     <p className="owner-users-note">Notification status reflects saved push subscriptions, not current phone permissions. A user may have muted notifications in device settings. Angle alerts go to registered push devices even when score alerts are off.</p>
   </section>;
 }

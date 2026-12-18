@@ -49,7 +49,7 @@ function setup(initialRole, options = {}) {
         if (options.rpcError) return { error: new Error('Denied') };
         if (name === 'owner_guest_page_activity') return { data: { average_seconds: 95, pages: [{ page: 'Wire', views: 8 }] } };
         return { data: name === 'owner_user_activity' ? [row, { ...row, user_id: 'owner', display_name: 'Owner', open_count: 0, last_opened_at: null }]
-          : [{ sessions: 4, total_opens: 8, active_week: 3, last_opened_at: row.last_opened_at }] };
+          : [{ sessions: 4, total_opens: 8, browsers_today: 1, browsers_week: 2, browsers_month: 3, last_opened_at: row.last_opened_at }] };
       },
     } };
     return {};
@@ -87,7 +87,11 @@ test('admins and owners can list registered accounts, visits, last sign-in and g
     assert.match(app.text(), /admin@example.test/);
     assert.match(app.text(), /Visible to admins and the owner/);
     assert.match(app.text(), /Last sign-in:/);
-    assert.match(app.text(), /GUEST OPENS/);
+    const guestBrowsers = app.nodes().find((node) => node.props?.['aria-label'] === 'Unique guest browsers');
+    assert.deepEqual(Array.from(guestBrowsers.props.children, (node) => app.text(node)), [
+      '1TODAY (ET)', '2LAST 7 DAYS', '3LAST 30 DAYS',
+    ]);
+    assert.match(app.text(), /Total guest opens: 8 across 4 sessions/);
     assert.match(app.text(), /not individual logins/);
     const ownCount = app.nodes().find((node) => node.props?.['aria-label'] === (role === 'owner' ? 'Your opens are excluded' : '12 opens'));
     assert.equal(ownCount.props.children, role === 'owner' ? 'Excluded' : '12');
