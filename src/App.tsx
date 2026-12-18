@@ -1482,7 +1482,7 @@ function App() {
               const game = blockedSimulation.current;
               if (game) startSimulationSignup(game);
             }}>CREATE YOUR FREE ACCOUNT</button>
-            <button type="button" onClick={() => guestUpgrade.current?.close()}>Maybe Later</button>
+            <button type="button" className="guest-upgrade-dismiss" onClick={() => guestUpgrade.current?.close()}>Maybe Later</button>
           </div>
         </dialog>
         <AccountRequired hasAccount={!!sessionUser} section={view === 'Gamewaire' ? 'GamewAIre' : view === 'Analyst' ? 'Analyst Desk' : null} online={online} onSignIn={() => { localStorage.removeItem('gamewire-guest-mode'); setGuestMode(false); }}>

@@ -396,7 +396,8 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
     if (hasLiveGames && !hadLiveGames.current) { setBoardView('matchups'); setTab('players'); }
     hadLiveGames.current = hasLiveGames;
   }, [hasLiveGames]);
-  const simulations = useBoardSimulations(nbaGames, mode === 'wire' && (boardView !== 'results' || tab === 'simulation'),
+  const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
+  const simulations = useBoardSimulations(nbaGames, !guest && mode === 'wire' && (boardView !== 'results' || tab === 'simulation'),
     loadNBASimulation, readSavedNBASimulation);
   const currentForecasts = nbaGames.flatMap(game => {
     const saved = simulations.simulations[game.eventId];
@@ -500,7 +501,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
           {boardView === 'simulation' && wireScores.get(item.id)?.overtime && <span className="wire-board-meta">Projected F/OT</span>}
           <span className="wire-board-footer"><span className="wire-board-meta">{boardView === 'simulation' ? `PREGAME SIM · ${simulationFor(item)?.stage ?? 'Preparing'}` : item.venue}</span><button type="button" className="wire-board-open nba-board-open" data-game-id={item.id} onClick={() => selectGame(item)} aria-label={`${item.away.name} at ${item.home.name}, ${item.status === 'LIVE' ? `live ${gameClockLabel(item.period, item.clock)}` : item.status === 'FINAL' ? 'final' : gameDate(item.date, true)}${item.status === 'UPCOMING' && item.nbaMarket?.spread != null ? `. Spread ${item.home.abbr} ${item.nbaMarket.spread > 0 ? '+' : ''}${item.nbaMarket.spread}` : ''}. Open ${item.status === 'LIVE' ? 'box score' : boardView === 'simulation' ? 'simulation' : item.status === 'UPCOMING' ? 'matchups' : 'box score'}`}>{item.status === 'LIVE' ? 'Box score' : boardView === 'simulation' ? 'Simulation' : item.status === 'UPCOMING' ? 'Matchups' : 'Box score'}<ChevronRight size={14} aria-hidden="true" /></button></span>
         </div>
-        {boardView === 'simulation' && simulations.errors[item.eventId] && <p className="feed-warning" role="status">{simulations.errors[item.eventId]}</p>}
+        {!guest && boardView === 'simulation' && simulations.errors[item.eventId] && <p className="feed-warning" role="status">{simulations.errors[item.eventId]}</p>}
         {[item.away, item.home].map(side => {
           const pick = teamPicks[`${item.eventId}:${side.id}`];
           return pick ? <details className="wire-game-pick" key={side.id}>

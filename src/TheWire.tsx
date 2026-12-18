@@ -376,6 +376,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     return kickoff ? { ...game, date: kickoff } : game;
   });
   const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
+  const [restrictedSimulationId, setRestrictedSimulationId] = useState<string>();
   const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, !guest && pregameView === 'simulation' && !detailOpen && !resultsOpen);
   const [subTab, setSubTab] = useState<'boxscore' | 'teamStats' | 'simulation'>(() =>
     pregameView === 'simulation' && nflGames.find(game => game.id === selectedGameId)?.status !== 'LIVE' ? 'simulation' : 'boxscore'
@@ -545,6 +546,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const selectedGameRef = useRef(selectedGame);
   selectedGameRef.current = selectedGame;
   const isUpcoming = selectedGame?.status === 'UPCOMING';
+  const restrictedSimulation = guest && subTab === 'simulation' && !!selectedGame && selectedGame.eventId === restrictedSimulationId;
   const categoryFilters = ['All', 'Offense', 'Defense', 'Special Teams'];
   const activeCategoryFilter = isUpcoming ? 'All' : categoryFilter;
   const awayTeamId = selectedGame?.away.id;
@@ -1237,11 +1239,11 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
               {/* Center Game State */}
               <div className="wire-matchup-center">
                 <div className="wire-matchup-score" aria-live="polite">
-                  {subTab === 'simulation'
+                  {restrictedSimulation ? <span className="locked-simulation-value" aria-hidden="true">88 - 88</span> : subTab === 'simulation'
                     ? `${projectedSimulationScore(projectedMatchup)?.away ?? '—'} – ${projectedSimulationScore(projectedMatchup)?.home ?? '—'}${projectedSimulationScore(projectedMatchup)?.overtime ? ' F/OT' : ''}` : selectedGame.status === 'UPCOMING' ? 'vs'
                     : <><span className={awayLost ? 'is-loser' : undefined}><ScoreTicker value={awayBoxTeam?.score ?? selectedGame.away.score} gameKey={`${selectedGame.id}:away`} /></span>{' – '}<span className={homeLost ? 'is-loser' : undefined}><ScoreTicker value={homeBoxTeam?.score ?? selectedGame.home.score} gameKey={`${selectedGame.id}:home`} /></span></>}
                 </div>
-                {subTab === 'simulation' && <small>Saved pregame score · Conditional QB participation</small>}
+                {subTab === 'simulation' && <small>{restrictedSimulation ? 'Projected score locked' : 'Saved pregame score · Conditional QB participation'}</small>}
                 <span className={`wire-status-pill${isLive ? ' is-live wire-live-clock' : ''}`}>
                   {isLive && <i />}
                   {isLive
@@ -1452,6 +1454,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           {/* Main Body */}
           {subTab === 'simulation' ? (
             <NFLGameSimulationPanel key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame} guest={guest}
+              onGuestRestricted={setRestrictedSimulationId}
               onForecast={rememberSimulation}
               initialSimulation={!guest && Date.parse(boardSimulations[selectedGame.eventId]?.kickoff ?? '') === Date.parse(selectedGame.date) ? boardSimulations[selectedGame.eventId] : undefined} />
           ) : loading && !boxScore && !isUpcoming ? (

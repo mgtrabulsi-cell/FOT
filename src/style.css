@@ -586,6 +586,8 @@ span.angle-pin-button { cursor: default; }
 .notification-onboarding button { min-height: 44px; padding: 10px 14px; border: 1px solid #526b90; border-radius: 6px; background: #202e43; color: #e5eaf3; cursor: pointer; }
 .notification-onboarding button:disabled { opacity: .6; cursor: wait; }
 .notification-onboarding button:focus-visible { outline: 2px solid #9db9df; outline-offset: 3px; }
+.notification-onboarding button.guest-upgrade-dismiss { background: #202e43; border-color: #526b90; color: #e5eaf3; }
+.notification-onboarding button.guest-upgrade-dismiss:hover { background: #2b3d56; }
 .locked-simulation-value { filter: blur(5px); user-select: none; }
 .locked-game-simulation .nfl-simulation-header { flex-wrap: wrap; gap: 12px; }
 .locked-game-simulation .nfl-simulation-header p { margin: 4px 0 0; }

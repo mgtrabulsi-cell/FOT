@@ -102,7 +102,7 @@ function TeamEvidence({ team }: { team: SimulationTeamResult }) {
       </details>;
 }
 
-export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange, guest = false }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void; guest?: boolean }) {
+export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange, onGuestRestricted, guest = false }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void; onGuestRestricted?: (eventId: string) => void; guest?: boolean }) {
   const originalKickoff = originalNFLKickoff(game);
   const graphicAccess = useSimulationGraphicAccess();
   const [response, setResponse] = useState<NFLGameSimulation | null>(initialSimulation ?? null);
@@ -157,6 +157,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
           setError(guestSimulationLimit);
           setForecast(null);
           setResponse(null);
+          onGuestRestricted?.(game.eventId);
           promptSimulationRegistration(game);
           return;
         }
@@ -177,7 +178,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     window.addEventListener('online', reconnect);
     void load();
     return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); window.removeEventListener('online', reconnect); };
-  }, [game.eventId, game.date, game.home.id, game.away.id, retry, locked, onForecast, originalKickoff, guest]);
+  }, [game.eventId, game.date, game.home.id, game.away.id, retry, locked, onForecast, originalKickoff, guest, onGuestRestricted]);
   const displayed = forecast;
   const scenario = selectedSimulationScenario(displayed ?? undefined) ?? displayed?.scenarios[0];
   useEffect(() => { if (scenario && !originalKickoff) onScenarioChange?.(scenario.id); }, [scenario?.id, onScenarioChange, originalKickoff]);
