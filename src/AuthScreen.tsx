@@ -47,7 +47,7 @@ export function ResetPasswordScreen({ onDone }: { onDone: () => void }) {
 }
 
 export default function AuthScreen({ onContinueGuest, connectionError }: { onContinueGuest?: () => void; connectionError?: string } = {}) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>(() => localStorage.getItem('gamewire-simulation-resume') ? 'signup' : 'login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

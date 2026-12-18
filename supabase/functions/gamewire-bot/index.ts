@@ -50,10 +50,11 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
       return json({ settled: settled.weeks.filter(row => row.settled_at).length, gamesSettled: games.settled, issues }, issues.length ? 207 : 200);
     }
     const user = await client.auth.getUser();
-    if (user.error || !user.data.user || user.data.user.is_anonymous) return json({ error: 'Sign in with an account to use player analysis.' }, 401);
+    const account = !user.error && user.data.user && !user.data.user.is_anonymous ? user.data.user : null;
     let raw: unknown;
     try { raw = await request.json(); } catch { return json({ error: 'Invalid bot request.' }, 400); }
     const input = object(raw);
+    if (!account && input.action !== 'simulation') return json({ error: 'Sign in with an account to use player analysis.' }, 401);
     if (!['directory', 'breakdown', 'history', 'rankings', 'save-rankings', 'simulation', 'simulation-accuracy'].includes(text(input.action))) return json({ error: 'Choose player search, a player breakdown or an NFL simulation.' }, 400);
     if (input.action === 'simulation-accuracy') {
       let scopes;
@@ -66,7 +67,7 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
       return json({ error: 'Choose a valid NFL event, teams and kickoff for simulation.' }, 400);
     const editingRankings = input.action === 'rankings' || input.action === 'save-rankings';
     if (editingRankings) {
-      const permission = await admin.from('livewire_roles').select('role').eq('user_id', user.data.user.id).maybeSingle();
+      const permission = await admin.from('livewire_roles').select('role').eq('user_id', account!.id).maybeSingle();
       if (permission.error) throw new Error('Could not verify ranking editor permissions.');
       if (!permission.data || !['owner', 'admin'].includes(permission.data.role))
         return json({ error: 'Only owners and admins can edit weekly rankings.' }, 403);
@@ -78,12 +79,28 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
     let claimed = false;
     const claim = async () => {
       if (claimed) return true;
-      const result = await admin.rpc('gamewire_bot_claim', { target_user: user.data.user!.id });
+      if (!account) return false;
+      const result = await admin.rpc('gamewire_bot_claim', { target_user: account.id });
       if (result.error) throw new Error('Could not check the player analysis request limit.');
       claimed = result.data === true; return claimed;
     };
-    if (input.action === 'simulation') return json(await loadNFLGameSimulation(admin, text(input.eventId), text(input.kickoff),
-      { home: text(input.homeTeamId), away: text(input.awayTeamId) }, claim));
+    if (input.action === 'simulation') {
+      const guest = text(input.guestId);
+      if (!account && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)) return json({ error: 'Sign in or open a guest simulation.' }, 401);
+      if (!account) {
+        const access = await admin.rpc('gamewire_claim_guest_simulation', { target_guest: guest, target_sport: 'NFL', target_event: text(input.eventId), reserve: false });
+        if (access.error) throw access.error;
+        if (!access.data) return json({ error: 'Guest simulation limit reached.', code: 'guest_simulation_limit' }, 403);
+      }
+      const forecast = await loadNFLGameSimulation(admin, text(input.eventId), text(input.kickoff),
+        { home: text(input.homeTeamId), away: text(input.awayTeamId) }, claim);
+      if (!account && forecast.status === 'ready') {
+        const access = await admin.rpc('gamewire_claim_guest_simulation', { target_guest: guest, target_sport: 'NFL', target_event: text(input.eventId) });
+        if (access.error) throw access.error;
+        if (!access.data) return json({ error: 'Guest simulation limit reached.', code: 'guest_simulation_limit' }, 403);
+      }
+      return json(forecast);
+    }
     const cached = async <T>(key: string, milliseconds: number | ((data: T) => number), load: () => Promise<T>): Promise<{ data: T; cached: boolean }> => {
       const now = new Date();
       const saved = await admin.from('gamewire_bot_cache').select('payload').eq('cache_key', key).gt('expires_at', now.toISOString()).maybeSingle();

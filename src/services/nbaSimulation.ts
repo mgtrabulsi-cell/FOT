@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { guestSimulationId } from './guestSimulation';
 import { createDraftStorage } from './draftStorage';
 import { readNBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAActuals, NBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
@@ -9,12 +10,14 @@ const memory = new Map<string, NBAGameSimulation>();
 const key = (game: Game) => `${game.eventId}:${Date.parse(game.date)}:${game.home.id}:${game.away.id}`;
 const parse = (game: Game, value: unknown) => readNBAGameSimulation(value, game.eventId, game.date, { home: game.home.id, away: game.away.id });
 const scope = (game: Game) => ({ eventId: game.eventId, kickoff: game.date, homeTeamId: game.home.id, awayTeamId: game.away.id });
-async function request(body: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+async function request(body: Record<string, unknown>, signal: AbortSignal, allowGuest = false): Promise<unknown> {
   signal.throwIfAborted();
   if (!supabase) throw new Error('NBA simulation account services are not configured.');
   const session = await supabase.auth.getSession();
   if (session.error) throw session.error;
-  if (!session.data.session || session.data.session.user.is_anonymous) throw new Error('Sign in to view GamewAIre NBA simulations.');
+  const account = session.data.session?.user.is_anonymous ? null : session.data.session;
+  if (!account && !allowGuest) throw new Error('Sign in to view GamewAIre NBA simulations.');
+  if (!account) body = { ...body, guestId: await guestSimulationId() };
   signal.throwIfAborted();
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -26,7 +29,7 @@ async function request(body: Record<string, unknown>, signal: AbortSignal): Prom
   });
   try {
     const result = await Promise.race([supabase.functions.invoke<unknown>('nba-simulation', { body, signal: controller.signal,
-      headers: { Authorization: `Bearer ${session.data.session.access_token}` } }), deadline]);
+      headers: account ? { Authorization: `Bearer ${account.access_token}` } : undefined }), deadline]);
     if (result.error) {
       if (result.error.context instanceof Response) {
         const detail: unknown = await result.error.context.json();
@@ -51,8 +54,9 @@ export async function readSavedNBASimulation(game: Game): Promise<NBAGameSimulat
     return latest;
   } catch (cause) { console.error('Could not restore NBA simulation for offline use', game.eventId, cause); return null; }
 }
-export async function loadNBASimulation(game: Game, signal: AbortSignal): Promise<NBAGameSimulation> {
-  const result = parse(game, await request({ action: 'simulation', ...scope(game) }, signal));
+export async function loadNBASimulation(game: Game, signal: AbortSignal, allowGuest = false): Promise<NBAGameSimulation> {
+  const result = parse(game, await request({ action: 'simulation', ...scope(game) }, signal, allowGuest));
+  if (allowGuest) return result;
   if (result.status !== 'ready') return result;
   const previous = memory.get(key(game)), latest = previous && Date.parse(previous.forecastAt!) > Date.parse(result.forecastAt!) ? previous : result;
   memory.set(key(game), latest);

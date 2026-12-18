@@ -1,3 +1,4 @@
+import { guestSimulationLimit, promptSimulationRegistration } from './services/guestSimulation';
 import { useEffect, useState } from 'react';
 import type { Game } from './services/sportsData';
 import { loadGameSimulation, readSavedGameSimulation } from './services/gamewireBot';
@@ -100,7 +101,7 @@ function TeamEvidence({ team }: { team: SimulationTeamResult }) {
       </details>;
 }
 
-export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void }) {
+export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange, guest = false }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void; guest?: boolean }) {
   const originalKickoff = originalNFLKickoff(game);
   const graphicAccess = useSimulationGraphicAccess();
   const [response, setResponse] = useState<NFLGameSimulation | null>(initialSimulation ?? null);
@@ -126,17 +127,17 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     setError('');
     setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
     setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
-    void readSavedGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game).then(saved => {
+    if (!guest) void readSavedGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game).then(saved => {
       if (!saved || controller.signal.aborted) return;
       setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) && previous.status === 'ready' ? previous : saved);
       setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : saved);
-    });
+    }).catch(() => undefined);
     const load = async () => {
       if (inFlight || controller.signal.aborted) return;
       inFlight = true;
       setLoading(true);
       try {
-        const result = await loadGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game, controller.signal);
+        const result = await loadGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game, controller.signal, guest);
         if (controller.signal.aborted) return;
         failures = 0;
         setError('');
@@ -152,6 +153,12 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
         if (controller.signal.aborted) return;
         console.error('NFL game simulation failed', game.eventId, cause);
         setError(cause instanceof Error ? cause.message : 'The NFL simulation could not load. Retry.');
+        if (cause instanceof Error && cause.message === guestSimulationLimit) {
+          setForecast(null);
+          setResponse(null);
+          promptSimulationRegistration(game);
+          return;
+        }
         const delay = Math.min(300000, 15000 * 2 ** Math.min(failures++, 5));
         timer = window.setTimeout(() => { void load(); }, delay);
       } finally {

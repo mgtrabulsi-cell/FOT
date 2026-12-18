@@ -195,7 +195,7 @@ test('NBA player tables display whole-number projections without rounding the st
   let cursor = 0;
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({ exports: {}, require(name) {
-    if (name === 'react') return { useState: initial => {
+    if (name === 'react') return { useEffect() {}, useState: initial => {
       const index = cursor++;
       if (!(index in slots)) slots[index] = initial;
       return [slots[index], value => slots[index] = value];

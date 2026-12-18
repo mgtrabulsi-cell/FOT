@@ -33,7 +33,8 @@ export async function handleNBASimulation(request: Request, env: { get: (name: s
     }
     const client = createClient(url, anon, { auth: { persistSession: false }, global: { headers: { Authorization: authorization! } } });
     const user = await client.auth.getUser();
-    if (user.error || !user.data.user || user.data.user.is_anonymous) return json({ error: 'Sign in with an account to view NBA simulations.' }, 401);
+    const account = !user.error && user.data.user && !user.data.user.is_anonymous ? user.data.user : null;
+    if (!account && input.action !== 'simulation') return json({ error: 'Sign in with an account to view NBA simulation results.' }, 401);
     if (input.action === 'accuracy') {
       if (!Array.isArray(input.games) || !input.games.length || input.games.length > 64) return json({ error: 'Choose between one and 64 NBA games.' }, 400);
       let scopes;
@@ -44,11 +45,25 @@ export async function handleNBASimulation(request: Request, env: { get: (name: s
     if (input.action !== 'simulation') return json({ error: 'Choose an NBA simulation or its results.' }, 400);
     let scope;
     try { scope = readNBASimulationScope(input); } catch (cause) { return json({ error: cause instanceof Error ? cause.message : 'Invalid NBA game.' }, 400); }
-    return json(await loadNBAGameSimulation(admin, scope, async () => {
-      const claim = await admin.rpc('gamewire_bot_claim', { target_user: user.data.user!.id });
+    const guest = text(input.guestId);
+    if (!account && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)) return json({ error: 'Sign in or open a guest simulation.' }, 401);
+    if (!account) {
+      const access = await admin.rpc('gamewire_claim_guest_simulation', { target_guest: guest, target_sport: 'NBA', target_event: scope.eventId, reserve: false });
+      if (access.error) throw access.error;
+      if (!access.data) return json({ error: 'Guest simulation limit reached.', code: 'guest_simulation_limit' }, 403);
+    }
+    const forecast = await loadNBAGameSimulation(admin, scope, async () => {
+      if (!account) return false;
+      const claim = await admin.rpc('gamewire_bot_claim', { target_user: account.id });
       if (claim.error) throw new Error('Could not check the NBA simulation request limit.');
       return claim.data === true;
-    }));
+    });
+    if (!account && forecast.status === 'ready') {
+      const access = await admin.rpc('gamewire_claim_guest_simulation', { target_guest: guest, target_sport: 'NBA', target_event: scope.eventId });
+      if (access.error) throw access.error;
+      if (!access.data) return json({ error: 'Guest simulation limit reached.', code: 'guest_simulation_limit' }, 403);
+    }
+    return json(forecast);
   } catch (cause) {
     console.error('NBA simulation request failed', cause);
     return json({ error: cause instanceof Error ? cause.message : 'NBA simulation could not load.' }, 500);

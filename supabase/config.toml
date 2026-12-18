@@ -23,6 +23,9 @@ verify_jwt = false
 [functions.nba-simulation]
 verify_jwt = false
 
+[functions.gamewire-bot]
+verify_jwt = false
+
 [functions.sync-sports-resources]
 verify_jwt = false
 

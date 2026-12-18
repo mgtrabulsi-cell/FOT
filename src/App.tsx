@@ -516,6 +516,16 @@ function App() {
   const [recoveringPassword, setRecoveringPassword] = useState(false);
   const [savedGuestMode, setGuestMode] = useState(() => localStorage.getItem('gamewire-guest-mode') === 'true');
   const guestMode = savedGuestMode || !online;
+  const guestUpgrade = useRef<HTMLDialogElement>(null);
+  const blockedSimulation = useRef<{ league: string; eventId: string; date: string } | null>(null);
+  useEffect(() => {
+    const show = (event: Event) => {
+      blockedSimulation.current = (event as CustomEvent<{ league: string; eventId: string; date: string }>).detail;
+      if (guestUpgrade.current && !guestUpgrade.current.open) guestUpgrade.current.showModal();
+    };
+    window.addEventListener('gamewire-simulation-limit', show);
+    return () => window.removeEventListener('gamewire-simulation-limit', show);
+  }, []);
   const [notificationHash, setNotificationHash] = useState(window.location.hash);
   const [storyOpenKey, setStoryOpenKey] = useState(0);
   const [view, setView] = useState<AppView>(() => viewFromHash(window.location.hash) ?? 'Wire');
@@ -689,7 +699,7 @@ function App() {
           setWireSearchQuery('');
           setWirePlayerCard(null);
         }
-        const eventId = /^#wire\/game\/(\d+)$/.exec(window.location.hash)?.[1];
+        const eventId = /^#wire\/game\/(\d+)(?:\/simulation)?$/.exec(window.location.hash)?.[1];
         if (eventId) {
           setSportLeague('NFL');
           setSelectedGameId(`NFL:${eventId}`);
@@ -758,8 +768,15 @@ function App() {
   useSiteOpenTracking(authUser?.id, deletedAccount === null && !authLoading && (!!authUser || guestMode));
   useGuestPageTracking(authUser?.id, deletedAccount === null && !authLoading && guestMode, view);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
-  const notificationEventId = /^#wire\/game\/(\d+)$/i.exec(notificationHash)?.[1] ?? null;
+  const notificationEventId = /^#wire\/game\/(\d+)(?:\/simulation)?$/i.exec(notificationHash)?.[1] ?? null;
   const nbaNotification = nbaNotificationFromHash(notificationHash);
+  useEffect(() => {
+    if (!authUser) return;
+    const resume = localStorage.getItem('gamewire-simulation-resume');
+    if (!resume) return;
+    localStorage.removeItem('gamewire-simulation-resume');
+    window.location.hash = resume;
+  }, [authUser]);
   useEffect(() => {
     if (!nbaNotification) return;
     setNhlSelected(false);
@@ -1441,6 +1458,22 @@ function App() {
         {favoriteSyncError && <div className="feed-warning" role="status">{favoriteSyncError}
           {authUser && <button type="button" onClick={() => { void favoritePersistence.current?.retry(); }}>Retry favorites sync</button>}
         </div>}
+        <dialog ref={guestUpgrade} className="auth-panel" aria-labelledby="guest-upgrade-title" style={{ width: 'min(420px, calc(100% - 32px))', color: '#edf7ff' }}>
+          <h2 id="guest-upgrade-title">Unlock All GameWire Simulations</h2>
+          <p>Enjoying GameWire? Create your FREE account to unlock unlimited access to all NFL and NBA simulations, player projections, statistics, and analytics.</p>
+          <div className="auth-form">
+            <button type="button" className="auth-submit" onClick={() => {
+              const game = blockedSimulation.current;
+              if (!game) return;
+              const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(game.date));
+              localStorage.setItem('gamewire-simulation-resume', game.league === 'NBA' ? `#wire/nba/${day}/${game.eventId}/simulation` : `#wire/game/${game.eventId}/simulation`);
+              localStorage.removeItem('gamewire-guest-mode');
+              guestUpgrade.current?.close();
+              setGuestMode(false);
+            }}>CREATE YOUR FREE ACCOUNT</button>
+            <button type="button" onClick={() => guestUpgrade.current?.close()}>Maybe Later</button>
+          </div>
+        </dialog>
         <AccountRequired hasAccount={!!sessionUser} section={view === 'Gamewaire' ? 'GamewAIre' : view === 'Analyst' ? 'Analyst Desk' : null} online={online} onSignIn={() => { localStorage.removeItem('gamewire-guest-mode'); setGuestMode(false); }}>
         {view === 'Gamewaire' && <Suspense fallback={<p role="status">Opening GamewAIre…</p>}><Gamewaire key={sessionUser?.id ?? 'guest'} onCreatePost={async (picks) => {
           if (!sessionUser) throw new Error('Sign in before creating an Angle post.');

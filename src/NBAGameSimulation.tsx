@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { guestSimulationLimit, promptSimulationRegistration } from './services/guestSimulation';
 import type { ComponentProps, CSSProperties } from 'react';
 import TeamAbbrMark from './TeamAbbrMark';
 import DraggableTabs from './DraggableTabs';
@@ -96,7 +97,32 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
     </div>
   </details>;
 }
-export default function NBAGameSimulation({ game, forecast, error }: { game: Game; forecast?: NBAGameSimulation; error?: string }) {
+export default function NBAGameSimulation({ game, forecast: savedForecast, error: savedError }: { game: Game; forecast?: NBAGameSimulation; error?: string }) {
+  const [opened, setOpened] = useState<NBAGameSimulation>();
+  const [openError, setOpenError] = useState<string>();
+  const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
+  useEffect(() => {
+    if (!guest) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      try {
+        const result = await loadNBASimulation(game, controller.signal, true);
+        if (controller.signal.aborted) return;
+        setOpened(result);
+        if (result.status !== 'ready') timer = setTimeout(load, 30000);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        const message = cause instanceof Error ? cause.message : 'NBA simulation could not load.';
+        setOpenError(message);
+        if (message === guestSimulationLimit) promptSimulationRegistration(game);
+      }
+    };
+    void load();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [game.eventId, game.date, guest]);
+  const forecast = guest ? opened : savedForecast;
+  const error = openError ?? (opened ? undefined : savedError);
   const [stat, setStat] = useState<'pra' | 'points' | 'rebounds' | 'assists' | 'threePointers'>('pra');
   const [selection, setSelection] = useState({ eventId: game.eventId, side: 'away' as 'home' | 'away' });
   const selectedSide = selection.eventId === game.eventId ? selection.side : 'away';

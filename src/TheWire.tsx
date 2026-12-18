@@ -446,7 +446,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     userSelectedRef.current = true;
     setSelectedGameId(openRequest);
     setResultsOpen(false);
-    setSubTab(pregameView === 'simulation' && nflGames.find(game => game.id === openRequest)?.status !== 'LIVE' ? 'simulation' : 'boxscore');
+    setSubTab(window.location.hash.endsWith('/simulation') || pregameView === 'simulation' && nflGames.find(game => game.id === openRequest)?.status !== 'LIVE' ? 'simulation' : 'boxscore');
     setDetailOpen(true);
   }, [openRequest]);
 
@@ -1450,9 +1450,9 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
 
           {/* Main Body */}
           {subTab === 'simulation' ? (
-            <NFLGameSimulationPanel key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame}
+            <NFLGameSimulationPanel key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame} guest={localStorage.getItem('gamewire-guest-mode') === 'true'}
               onForecast={rememberSimulation}
-              initialSimulation={Date.parse(boardSimulations[selectedGame.eventId]?.kickoff ?? '') === Date.parse(selectedGame.date) ? boardSimulations[selectedGame.eventId] : undefined} />
+              initialSimulation={localStorage.getItem('gamewire-guest-mode') !== 'true' && Date.parse(boardSimulations[selectedGame.eventId]?.kickoff ?? '') === Date.parse(selectedGame.date) ? boardSimulations[selectedGame.eventId] : undefined} />
           ) : loading && !boxScore && !isUpcoming ? (
             <div className="panel empty-games">Loading game box score and player stats…</div>
           ) : failed && !boxScore && !isUpcoming ? (
