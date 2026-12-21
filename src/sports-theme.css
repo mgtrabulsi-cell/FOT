@@ -694,17 +694,18 @@ body:has(.gamewire-shell) {
 .wire-board-league svg { color: #67b9ff; }
 .nba-wire .wire-board-league svg { color: #fb852f; }
 .gamewire-shell .wire-board-counts { color: #aab9d4; font: 500 10px/1.3 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
-.gamewire-shell .wire-board-day { gap: 6px; }
+.gamewire-shell .wire-board-day { gap: 9px; }
 .gamewire-shell .wire-board-day-title { padding: 0; gap: 10px; border: 0; color: #e4eafb; font: 700 14px/1.3 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
 .gamewire-shell .wire-board-day-title::before { flex-basis: 27px; height: 12px; margin-left: 4px; background: repeating-linear-gradient(90deg, #3585f8 0 5px, transparent 5px 9px); }
 .gamewire-shell .wire-board-slot { gap: 4px; }
 .gamewire-shell .wire-board-slot-title { font: 500 11px/1.25 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
 .gamewire-shell .wire-board-slot-title:empty { display: none; }
 .gamewire-shell .wire-board-slot-title small { font: inherit; }
+.gamewire-shell .wire-board .wire-board-list { gap: 10px; }
 .gamewire-shell .wire-board-spotlight { padding: 0; gap: 6px; border: 0; background: transparent; box-shadow: none; }
 .gamewire-shell .wire-board-spotlight-title { font: 700 14px/1.3 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
-.gamewire-shell .wire-board .wire-board-card { border: 1px solid #192943; border-radius: 12px; background: linear-gradient(116deg, #101b30, #0b1528 86%); box-shadow: inset 0 1px #e2edff06; }
-.gamewire-shell .wire-board button.wire-board-card:hover, .gamewire-shell .wire-board .nba-board-card:focus-within { border-color: #3a6496; background: #101f36; transform: none; }
+.gamewire-shell .wire-board .wire-board-card { border: 1px solid #526c92; border-radius: 12px; background: linear-gradient(116deg, #142239, #0e1a2e 86%); box-shadow: inset 0 1px #e2edff14; }
+.gamewire-shell .wire-board button.wire-board-card:hover, .gamewire-shell .wire-board .nba-board-card:focus-within { border-color: #82a9da; background: #152840; transform: none; }
 .gamewire-shell .wire-board-status { color: #c9d4e9; font: 600 11px/1.35 'DM Sans', 'Segoe UI', sans-serif; }
 .gamewire-shell .wire-board-status small, .gamewire-shell .wire-board-team-name small { color: #a8b7d1; font: 500 10px/1.25 'DM Sans', 'Segoe UI', sans-serif; }
 .gamewire-shell .wire-board-team-name b { color: #e3ecff; font: 600 13px/1.25 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
