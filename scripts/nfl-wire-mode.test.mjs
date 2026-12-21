@@ -267,25 +267,22 @@ test('NFL box-score colors apply on all screens while detail sizing stays mobile
   assert.match(mobile, /\.wire-athlete-name \{ font: 500 13px/);
   assert.match(mobile, /--wire-player-width: 124px/);
   assert.match(mobile, /\.wire-star \{[^}]*min-width: 24px; min-height: 24px/);
-  assert.match(mobile, /\.wire-mobile-category-title \{ display: block; font: 600 17px/);
+  assert.doesNotMatch(mobile, /\.wire-category-header \{ position: absolute/);
   assert.match(mobile, /\.wire-athlete-sub:empty \{ display: none/);
   for (const rule of mobile.matchAll(/[^{}]*\.nfl-wire-board[^{}]*\{([^{}]*)\}/g))
     assert.doesNotMatch(rule[1], /(?:background|color|box-shadow|border(?:-color|-left|-radius)?)\s*:/, 'Mobile game rows must retain the shared GameWire theme');
   assert.match(mobile, /\.wire-empty-stat \{ display: none/);
-  const shared = css.slice(css.indexOf('/* NFL live/final box-score colors'), css.indexOf('.wire-boxscore-hint { display: none; }'));
-  assert.match(shared, /\.wire-category-header \{ background: #10151c; border-color: #37414c; box-shadow: none/);
-  assert.match(shared, /tbody tr:nth-child\(even\) td \{ background: #151d26/);
-  assert.match(shared, /\.wire-athlete-name \{ color: #fff/);
-  assert.doesNotMatch(shared, /(?:font|padding|margin|width|height|gap|display|position|border-radius)\s*:/);
-  assert.doesNotMatch(shared, /\.nba-/);
+  assert.match(css, /\.wire-box-group-title::before \{[^}]*repeating-linear-gradient/);
+  assert.match(css, /tbody tr:nth-child\(even\):not\(\.nba-box-group\) > \* \{ background: var\(--wire-box-row-alt\)/);
   for (const match of css.matchAll(/\.wire-game-boxscore/g))
-    assert.ok((match.index >= css.indexOf('/* NFL live/final box-score colors') && match.index < start) || (match.index >= start && match.index < end));
+    assert.ok(match.index >= start && match.index < end, 'NFL-specific sizing stays mobile-only');
   assert.doesNotMatch(mobile, /\.nba-/);
   assert.match(css.slice(0, start), /\.wire-boxscore-hint \{ display: none/);
   const source = readFileSync(new URL('../src/TheWire.tsx', import.meta.url), 'utf8');
   assert.match(source, /!isUpcoming \? ' wire-game-boxscore' : ''/);
   assert.match(source, /--wire-game-stat-count': category\.labels\.filter\(Boolean\)\.length/);
-  assert.match(source, /!isUpcoming && <span className="wire-mobile-category-title" aria-hidden="true">\{category\.title\}/);
+  assert.match(source, /<header className="wire-category-header wire-box-group-title">/);
+  assert.match(source, /scope="col" role="columnheader">Player<\/th>/);
   assert.match(source, /role="region" aria-label=\{`\$\{category\.title\} statistics, scroll for more columns`\} tabIndex=\{0\}/);
 });
 test('Simulation toggle remains red in both states and mobile cards reserve readable team-name space', () => {

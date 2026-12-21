@@ -41,9 +41,10 @@ function TeamSimulation({ team, game, projectedScore }: { team: SimulationTeamRe
           || (box.players[b.id].receivingYards ?? -1) - (box.players[a.id].receivingYards ?? -1)
           || a.name.localeCompare(b.name));
         if (!players.length) return null;
-        return <div key={group.title}><div className="nfl-simulation-table-scroll" tabIndex={0} role="region" aria-label={`${team.name} ${group.title.toLowerCase()} projections`}>
-          <table>
-            <caption>{group.title} · Projected stat line{group.title === 'Receiving' ? ' · Most receptions first' : ''}</caption>
+        return <div key={group.title}><section className="wire-box-group">
+          <header className="wire-box-group-title"><h4>{group.title}</h4><small>{players.length} {players.length === 1 ? 'player' : 'players'}</small></header>
+          <div className="nfl-simulation-table-scroll wire-box-scroll" tabIndex={0} role="region" aria-label={`${team.name} ${group.title.toLowerCase()} projections`}>
+          <table className="wire-projected-table" aria-label={group.title === 'Receiving' ? 'Projected stat lines, most receptions first' : 'Projected stat lines'}>
             <thead><tr><th scope="col">Player</th>{group.columns.map(key => <th scope="col" key={key}>{statLabels[key]}</th>)}</tr></thead>
             <tbody>{players.map(player => <tr key={player.id} className={player.issue ? 'nfl-simulation-unavailable' : undefined}>
               <th scope="row"><button type="button" className="nfl-simulation-player-link"
@@ -54,7 +55,8 @@ function TeamSimulation({ team, game, projectedScore }: { team: SimulationTeamRe
                 ? <b>{box.players[player.id][key]}</b> : <span aria-label="No supported projection">—</span>}</td>)}
             </tr>)}</tbody>
           </table>
-        </div>
+          </div>
+          </section>
           {selectedPlayer && selectedLog?.group === group.title && <NFLSimulationPlayerLog key={`${game.eventId}:${game.date}:${selectedPlayer.id}`}
             player={selectedPlayer} game={game} onClose={() => setSelectedLog(null)} />}
         </div>;
@@ -226,6 +228,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
           </button>)}
         </div>}
       {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' && <div className="nfl-simulation-teams">
+        <h3 className="wire-box-title">Projected Box Score</h3>
         <div role="region" aria-label={`${selectedTeam.name} projected box score`}>
           <TeamSimulation key={`${game.eventId}:${selectedTeam.id}`} team={selectedTeam} game={game} projectedScore={projectedScore ? selectedTeam.id === scenario.home.id ? projectedScore.home : projectedScore.away : undefined} />
         </div>

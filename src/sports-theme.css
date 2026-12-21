@@ -364,21 +364,7 @@
   .sports-theme .nba-wheel-selection { padding-top: 4px; font-size: 11px; }
   .sports-theme .nba-matchup.matchup-scoreboard { margin-top: 6px; }
 }
-/* NFL live/final box-score colors are shared; sizing stays mobile-only. */
-.sports-theme .wire-game-boxscore .wire-category-card,
-.sports-theme .wire-game-boxscore .wire-category-header { background: #10151c; border-color: #37414c; box-shadow: none; }
-.sports-theme .wire-game-boxscore .wire-team-tag { background: #222d39; color: #dce6f2; }
-.sports-theme .wire-game-boxscore .wire-category-count,
-.sports-theme .wire-game-boxscore .wire-athlete-sub { color: #bbc7d9; }
-.sports-theme .wire-game-boxscore .wire-stat-table :is(th, td) { background: #10151c; border-color: #28323d; text-shadow: none; }
-.sports-theme .wire-game-boxscore .wire-stat-table th { color: #e8edf4; }
-.sports-theme .wire-game-boxscore .wire-stat-table td.wire-col-data,
-.sports-theme .wire-game-boxscore .wire-athlete-name { color: #fff; }
-.sports-theme .wire-game-boxscore .wire-stat-table td.wire-col-athlete { background: #10151c; box-shadow: 1px 0 #37414c; }
-.sports-theme .wire-game-boxscore .wire-stat-table tbody tr:nth-child(even) td { background: #151d26; }
-.sports-theme .wire-game-boxscore .wire-stat-table tbody tr:hover td { background: #1d2b39; }
 .wire-boxscore-hint { display: none; }
-.wire-mobile-category-title { display: none; }
 @media (max-width: 760px) {
 /* Compact mobile NFL sizing preserves the shared GameWire theme. */
 .sports-theme .nfl-wire-board .wire-board-list { gap: 6px; }
@@ -407,18 +393,13 @@
 .sports-theme .nfl-wire-board .notification-game-card > .notification-bell-control { top: auto; bottom: 4px; left: auto; right: 6px; }
 .sports-theme .nfl-wire-board .notification-game-card .notification-bell-message { top: auto; bottom: 48px; left: auto; right: 0; }
 .sports-theme .wire-game-boxscore { gap: 14px; --wire-player-width: 144px; }
-.sports-theme .wire-game-boxscore .wire-category-card { border: 0; border-radius: 0; }
-.sports-theme .wire-game-boxscore .wire-category-header { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); }
-.sports-theme .wire-game-boxscore .wire-player-column-label { display: none; }
-.sports-theme .wire-game-boxscore .wire-mobile-category-title { display: block; font: 600 17px/1.3 'DM Sans', 'Segoe UI', sans-serif; text-transform: none; letter-spacing: 0; white-space: normal; }
-.sports-theme .wire-game-boxscore .wire-category-count { font-size: 10px; }
 .sports-theme .wire-game-boxscore .wire-stat-table { width: max(100%, calc(var(--wire-player-width) + var(--wire-game-stat-count, 6) * 44px)); border-collapse: separate; border-spacing: 0; font-family: 'DM Sans', 'Segoe UI', sans-serif; }
-.sports-theme .wire-game-boxscore .wire-stat-table :is(th, td) { padding: 6px 4px; border: 0; border-bottom: 1px solid #28323d; }
+.sports-theme .wire-game-boxscore .wire-stat-table :is(th, td) { padding: 6px 4px; border: 0; border-bottom: 1px solid #243450; }
 .sports-theme .wire-game-boxscore .wire-stat-table th { font: 600 10px/1.3 'DM Sans', 'Segoe UI', sans-serif; }
 .sports-theme .wire-game-boxscore .wire-stat-table :is(th, td).wire-col-data { width: calc((100% - var(--wire-player-width)) / var(--wire-game-stat-count, 6)); min-width: 44px; padding: 6px 4px; }
 .sports-theme .wire-game-boxscore .wire-stat-table .wire-empty-stat { display: none; }
 .sports-theme .wire-game-boxscore .wire-stat-table td.wire-col-data { font: 400 13px/1.35 'DM Sans', 'Segoe UI', sans-serif; }
-.sports-theme .wire-game-boxscore .wire-stat-table :is(th, td).wire-col-athlete { width: var(--wire-player-width); min-width: var(--wire-player-width); max-width: var(--wire-player-width); padding: 4px 6px; background: #10151c; box-shadow: 1px 0 #37414c; }
+.sports-theme .wire-game-boxscore .wire-stat-table :is(th, td).wire-col-athlete { width: var(--wire-player-width); min-width: var(--wire-player-width); max-width: var(--wire-player-width); padding: 4px 6px; }
 .sports-theme .wire-game-boxscore .wire-athlete-cell { position: relative; display: block; width: 100%; min-height: 32px; }
 .sports-theme .wire-game-boxscore .wire-athlete-name { font: 500 13px/1.3 'DM Sans', 'Segoe UI', sans-serif; white-space: normal; overflow-wrap: break-word; }
 .sports-theme .wire-game-boxscore .wire-athlete-sub { display: block; min-height: 18px; padding-right: 24px; margin: 0; font: 400 9px/1.4 'DM Sans', 'Segoe UI', sans-serif; }
@@ -650,8 +631,8 @@ body:has(.gamewire-shell) {
   content: ''; position: absolute; bottom: -1px; left: 25px; width: min(380px, 62%); height: 1px;
   background: linear-gradient(90deg, #f13955 0%, #2f58a0 39%, #19baff 64%, transparent 100%);
 }
-.gamewire-shell .brand { font: 700 29px/1 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; color: #e3edff; }
-.gamewire-shell .brand strong { color: #ef405a; font-weight: 700; }
+.gamewire-shell .brand { gap: 7px; font: 700 27px/1 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; color: #e3edff; white-space: nowrap; }
+.gamewire-shell .topbar .brand-logo { width: 43px; height: 36px; }
 .gamewire-shell .primary-nav { gap: clamp(8px, 2vw, 25px); }
 .gamewire-shell .primary-nav button { font-size: 12px; font-weight: 500; white-space: nowrap; }
 .gamewire-shell .primary-nav button.active::after { height: 1px; background: #43b9ff; box-shadow: 0 0 10px 1px #0eacff85; }
@@ -727,7 +708,7 @@ body:has(.gamewire-shell) {
   .gamewire-shell .wire-board .wire-board-card:not(.wire-board-skeleton):is(button, .nba-board-card) {
     grid-template-columns: minmax(112px, 17%) minmax(0, 1fr) minmax(110px, 16%);
     grid-template-areas: 'status teams footer'; align-items: center; gap: 0 14px;
-    min-height: 77px; padding: 8px 13px;
+    min-height: 84px; padding: 10px 13px;
   }
   .gamewire-shell .wire-board .wire-board-teams { position: relative; gap: 4px; padding-right: 15px; }
   .gamewire-shell .wire-board .wire-board-teams::after { content: ''; position: absolute; inset: 5px 72px 5px auto; width: 1px; background: #3b506e; }
@@ -751,6 +732,8 @@ body:has(.gamewire-shell) {
 @media (max-width: 760px) {
   .sports-theme.gamewire-shell { width: 100%; min-height: 100vh; margin: 0; border: 0; border-radius: 0; }
   .gamewire-shell .topbar { min-height: 56px; padding: env(safe-area-inset-top) max(13px, env(safe-area-inset-right)) 0 max(13px, env(safe-area-inset-left)); border-radius: 0; gap: 6px; }
+  .gamewire-shell .brand { gap: 5px; font-size: 21px; }
+  .gamewire-shell .topbar .brand-logo { width: 32px; height: 30px; }
   .gamewire-shell .page-wrap { padding-inline: 12px; }
   .gamewire-shell .wire-page .date-line { flex-wrap: nowrap; gap: 6px; }
   .gamewire-shell .wire-page .nba-heading > button { display: none; }
@@ -766,3 +749,71 @@ body:has(.gamewire-shell) {
 }
 .primary-nav-mobile { background: #070f1e; border-top-color: #243b5b; }
 .primary-nav-mobile button.active::after { background: #3b82f6; }
+
+.gamewire-shell :is(.wire-subtabs-bar, .wire-detail-tabs) { gap: 8px; padding-block: 8px; }
+.gamewire-shell :is(.wire-subtabs-bar, .wire-detail-tabs) button {
+  border: 1px solid #263c5f; border-radius: 9px; background: #0e1b31; color: #d5e0f6; box-shadow: none;
+}
+.gamewire-shell :is(.wire-subtabs-bar, .wire-detail-tabs) button:is(.active, [aria-pressed=true]) {
+  border-color: #3287ef; background: linear-gradient(#087de9, #0648a8); color: #fff; box-shadow: inset 0 1px #8bd1ff80;
+}
+.gamewire-shell .wire-box-title {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 13px;
+  border: 1px solid #355784; border-left: 3px solid #35b0ff; border-radius: 8px;
+  background: linear-gradient(110deg, #102d54, #0b152a 70%, #27162f); color: #f0f5ff;
+  font: 700 20px/1.2 'DM Sans', 'Segoe UI', sans-serif;
+}
+.gamewire-shell .wire-box-title svg { flex: 0 0 auto; color: #72c4ff; }
+.gamewire-shell .wire-nba-box { min-width: 0; }
+.gamewire-shell .wire-nba-box > .nba-team-heading { margin: 10px 0 0; }
+.gamewire-shell .nfl-simulation-teams { gap: 10px; }
+.gamewire-shell .nfl-simulation-team { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.gamewire-shell .nfl-simulation-team .wire-box-group { margin-top: 10px; }
+.gamewire-shell :is(.wire-box-group, .wire-nba-box .nba-table-scroll) {
+  min-width: 0; border: 1px solid #344d72; border-radius: 8px; background: #0d182d; box-shadow: none;
+}
+.gamewire-shell .wire-box-group { overflow: hidden; }
+.gamewire-shell .wire-box-group-title {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px;
+  min-height: 32px; padding: 5px 10px 5px 0; border-bottom: 1px solid #344d72;
+  background: linear-gradient(105deg, #0d2f5c, #0a162b 76%); color: #edf3ff; box-shadow: none;
+}
+.gamewire-shell .wire-box-group-title::before {
+  content: ''; width: 30px; height: 14px; background: repeating-linear-gradient(120deg, transparent 0 4px, #1689f6 4px 9px, transparent 9px 10px);
+}
+.gamewire-shell .wire-box-group-title :is(h3, h4) { margin: 0; font: 700 13px/1.25 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: uppercase; }
+.gamewire-shell .wire-box-group-title :is(small, .wire-category-count) { color: #c5d5f3; font: 500 10px/1.3 'DM Sans', 'Segoe UI', sans-serif; }
+.gamewire-shell .wire-box-group .wire-box-scroll { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.gamewire-shell .wire-box-group :is(.wire-box-scroll, .wire-table-scroll-container):focus-visible { outline: 2px solid #72c4ff; outline-offset: -2px; }
+.gamewire-shell :is(.wire-box-group .wire-stat-table, .wire-projected-table, .wire-nba-box .nba-box) {
+  --wire-box-row: #0a1427; --wire-box-row-alt: #111d34;
+  border-collapse: separate; border-spacing: 0; font-family: 'DM Sans', 'Segoe UI', sans-serif;
+}
+.gamewire-shell :is(.wire-box-group .wire-stat-table, .wire-projected-table, .wire-nba-box .nba-box) :is(th, td) { border-color: #243450; text-shadow: none; }
+.gamewire-shell :is(.wire-box-group .wire-stat-table, .wire-projected-table, .wire-nba-box .nba-box) :is(thead tr, .nba-box-group) > th {
+  background: #132440; color: #c8d8f6; font: 700 11px/1.3 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0;
+}
+.gamewire-shell :is(.wire-box-group .wire-stat-table, .wire-projected-table, .wire-nba-box .nba-box) tbody tr:not(.nba-box-group) > * { background: var(--wire-box-row); color: #f0f5ff; }
+.gamewire-shell :is(.wire-box-group .wire-stat-table, .wire-projected-table, .wire-nba-box .nba-box) tbody tr:nth-child(even):not(.nba-box-group) > * { background: var(--wire-box-row-alt); }
+.gamewire-shell :is(.wire-box-group .wire-stat-table, .wire-projected-table, .wire-nba-box .nba-box) tbody tr:not(.nba-box-group):is(:hover, :focus-within) > * { background: #192d4a; }
+.gamewire-shell .wire-box-group .wire-col-athlete { box-shadow: 1px 0 #344d72; }
+.gamewire-shell .wire-box-group .wire-athlete-sub { color: #b7c8e8; }
+.wire-box-player-mark { flex: 0 0 auto; margin-right: 5px; }
+.gamewire-shell .wire-box-player-mark .team-mark { width: 26px; height: 22px; border-radius: 5px; font-size: 9px; }
+.gamewire-shell .wire-projected-table :is(th, td) { padding: 7px 8px; }
+.gamewire-shell .wire-projected-table tbody th { text-align: left; min-width: 132px; white-space: normal; overflow-wrap: anywhere; }
+.gamewire-shell .wire-projected-table tbody th small { display: block; color: #b7c8e8; font-size: 10px; }
+.gamewire-shell .wire-projected-table th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 #344d72; }
+.gamewire-shell .wire-nba-box .nba-box-group th { padding-block: 8px; }
+
+@media (min-width: 761px) {
+  .gamewire-shell .wire-box-group .wire-athlete-name { font: 600 14px/1.25 'DM Sans', 'Segoe UI', sans-serif; }
+  .gamewire-shell .wire-box-group .wire-athlete-sub { font: 500 10px/1.25 'DM Sans', 'Segoe UI', sans-serif; }
+  .gamewire-shell :is(.wire-stat-table .wire-col-data, .wire-projected-table td, .wire-nba-box .nba-box td) { font-family: 'DM Sans', 'Segoe UI', sans-serif; }
+}
+@media (max-width: 760px) {
+  .gamewire-shell .wire-box-title { font-size: 17px; }
+  .gamewire-shell .wire-subtabs-bar .wire-subtabs { gap: 5px; }
+  .gamewire-shell .wire-subtabs-bar .wire-subtabs button { min-width: 0; padding-inline: 5px; }
+  .gamewire-shell .wire-box-player-mark { display: none; }
+}

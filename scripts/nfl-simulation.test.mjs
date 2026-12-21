@@ -1646,12 +1646,13 @@ test('Simulation UI renders one automatic QB matchup, ranges, transfer coverage,
   assert.match(html, /Saved projections remain available/); assert.match(html, /Feed issue/);
   assert.match(html, /overtime was not separately simulated in this archived model/); assert.doesNotMatch(html, /<img/);
   assert.match(html, /role="region"/); assert.match(html, /scope="col"/);
-  const tables = html.match(/<table>[\s\S]*?<\/table>/g);
+  assert.match(html, /class="wire-box-title">Projected Box Score/);
+  const tables = html.match(/<table class="wire-projected-table"[^>]*>[\s\S]*?<\/table>/g);
   assert.equal(tables.length, 3);
   assert.ok(tables.every(table => !/Expected|10th|verified games/.test(table)));
   for (const match of html.matchAll(/<td><b>([^<]+)<\/b><\/td>/g)) assert.match(match[1], /^\d+$/);
   assert.match(html, /PASS TD/); assert.match(html, /REC TD/); assert.match(html, /RUSH TD/);
-  const qbHeader = html.match(/<caption>Quarterbacks[\s\S]*?<thead>([\s\S]*?)<\/thead>/)[1];
+  const qbHeader = html.match(/<h4>Quarterbacks<\/h4>[\s\S]*?<thead>([\s\S]*?)<\/thead>/)[1];
   assert.ok(qbHeader.indexOf('PASS YDS') < qbHeader.indexOf('RUSH YDS'));
   assert.ok(qbHeader.indexOf('RUSH YDS') < qbHeader.indexOf('CMP'), 'QB rushing is prominent before secondary passing counts');
   assert.equal((html.match(/projected team totals and score accounting/g) ?? []).length, 1);
@@ -1686,7 +1687,7 @@ test('Projected receiver names open game logs and rows sort by displayed catches
     || (box.players[b.id].receivingYards ?? -1) - (box.players[a.id].receivingYards ?? -1)
     || a.name.localeCompare(b.name)).map(player => player.name);
   const html = simulationMarkup(data);
-  const body = html.match(/<caption>Receiving[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/)[1];
+  const body = html.match(/<h4>Receiving<\/h4>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/)[1];
   const names = [...body.matchAll(/class="nfl-simulation-player-link"[^>]*>([^<]+)<\/button>/g)].map(match => match[1]);
   assert.deepEqual(names, expected);
   assert.equal(names[0], 'Highest catches');

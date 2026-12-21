@@ -1539,6 +1539,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           ) : (
             /* Player Box Score View */
             <div className={`wire-player-boxscore-view${!isUpcoming ? ' wire-game-boxscore' : ''}`} style={{ '--wire-stat-count': boxStatCount } as React.CSSProperties}>
+              {!isUpcoming && <h2 className="wire-box-title"><Shield size={22} aria-hidden="true" />Box Score</h2>}
               {!isUpcoming && alignedCategories.length > 0 && <p className="wire-boxscore-hint">Swipe or scroll for more stats. Player names stay visible.</p>}
               {isUpcoming && currentPlayerAverages && currentPlayerAverages.failedPlayers > 0 && (
                 <div className="wire-comparison-error" role="alert">
@@ -1555,9 +1556,9 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 </div>
               ) : alignedCategories.length > 0 ? (
                 alignedCategories.map((category) => (
-                  <section className="wire-category-card" key={category.name}
+                  <section className="wire-category-card wire-box-group" key={category.name}
                     style={!isUpcoming ? { '--wire-game-stat-count': category.labels.filter(Boolean).length } as React.CSSProperties : undefined}>
-                    <header className="wire-category-header">
+                    <header className="wire-category-header wire-box-group-title">
                       <div className="wire-category-title-wrap">
                         <h3>{category.title}</h3>
                         <span className="wire-team-tag">{activeBoxTeam?.abbreviation}</span>
@@ -1572,10 +1573,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                         {isUpcoming && <colgroup><col className="wire-season-athlete-column" />{Array.from({ length: boxStatCount }, (_, index) => <col key={index} />)}</colgroup>}
                         <thead role="rowgroup">
                           <tr role="row">
-                            <th className="wire-col-athlete" scope="col" role="columnheader" aria-label="Player">
-                              <span className="wire-player-column-label">Player</span>
-                              {!isUpcoming && <span className="wire-mobile-category-title" aria-hidden="true">{category.title}</span>}
-                            </th>
+                            <th className="wire-col-athlete" scope="col" role="columnheader">Player</th>
                             {category.labels.map((lbl, idx) => (
                               <th key={idx} className={`wire-col-data${!lbl ? ' wire-empty-stat' : ''}`} aria-hidden={!lbl || undefined} scope="col" role="columnheader">{lbl}</th>
                             ))}
@@ -1588,6 +1586,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                             <tr key={athlete.id} role="row">
                               <td className="wire-col-athlete" role="cell">
                                 <div className="wire-athlete-cell">
+                                  {!isUpcoming && activeGameTeam && <span className="wire-box-player-mark" aria-hidden="true"><TeamAbbrMark abbr={activeGameTeam.abbr} color={activeGameTeam.color} /></span>}
                                   {player && currentPlayerAverages && activeGameTeam ? (
                                     <button
                                       className="wire-athlete-meta wire-player-card-button"

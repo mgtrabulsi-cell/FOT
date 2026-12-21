@@ -186,17 +186,21 @@
 .nba-b2b-badge:hover { background: #78350f; color: #fff; }
 .nba-b2b-badge:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
 .nba-simulation-panel, .nba-simulation-leaders { display: grid; gap: 14px; padding: 18px; border: 1px solid #2b435e; border-radius: 12px; background: #081626; min-width: 0; }
+.nba-simulation-panel { grid-template-columns: minmax(0, 1fr); }
 .nba-simulation-panel h3, .nba-simulation-panel h4, .nba-simulation-leaders h3, .nba-simulation-leaders h4 { margin: 0; }
 .nba-simulation-leader-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.nba-simulation-leaders { display: block; width: 100%; max-width: 920px; margin: 0 auto 16px; padding: 10px 14px; font-size: 12px; }
+.nba-simulation-leaders { display: block; width: 100%; max-width: 100%; margin: 0 0 12px; padding: 8px 12px; font-size: 12px; border-color: #526c92; background: linear-gradient(110deg, #142945, #0b162b 75%); }
 .nba-simulation-leaders-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
 .nba-simulation-leaders-toggle::-webkit-details-marker { display: none; }
-.nba-simulation-leaders-toggle > span { display: grid; gap: 3px; min-width: 0; }
+.nba-simulation-leaders-toggle > span { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .nba-simulation-leaders-toggle strong { font-size: 16px; }
 .nba-simulation-leaders-toggle:focus-visible { outline: 2px solid #55d8a1; outline-offset: 4px; border-radius: 4px; }
 .nba-simulation-leaders-chevron { width: 9px; height: 9px; margin-right: 4px; flex: 0 0 9px; border-right: 2px solid #bfd0e3; border-bottom: 2px solid #bfd0e3; transform: rotate(45deg); }
 .nba-simulation-leaders[open] > summary .nba-simulation-leaders-chevron { transform: rotate(225deg); }
-.nba-simulation-leaders-content { display: grid; gap: 10px; padding-top: 10px; }
+.nba-simulation-leaders-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 10px; }
+.nba-simulation-leaders-content fieldset { min-inline-size: 0; margin-inline: 0; }
+.nba-simulation-leaders-content :is(label, button, small) { overflow-wrap: anywhere; }
+.nba-simulation-leaders-content img { max-width: 100%; height: auto; }
 .nba-simulation-leaders .nba-note { margin: 0; font-size: 11px; line-height: 1.5; }
 .nba-simulation-leader-grid article { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 12px; border: 1px solid #31516b; border-radius: 10px; background: linear-gradient(140deg,#142c43,#07111e); overflow-wrap: anywhere; }
 .nba-simulation-leader-grid h4 { font-size: 15px; }

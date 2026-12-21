@@ -171,15 +171,17 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
       </div>
       <DraggableTabs className="nfl-player-stat-tabs" ariaLabel="NBA projected player statistics" selected={stat} onSelect={setStat}
         options={[{ key: 'pra', label: 'PRA' }, { key: 'points', label: 'Points' }, { key: 'rebounds', label: 'Rebounds' }, { key: 'assists', label: 'Assists' }, { key: 'threePointers', label: '3PM' }]} />
-      {[forecast[selectedSide]!].map(team => <section key={team.id}><h4>{team.name} · Usage-based rotation</h4>
-        <div className="nba-table-scroll" role="region" aria-label={`${team.name} projected player statistics`} tabIndex={0}>
-          <table className="nba-table"><thead><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th><th>PRA</th>{stat !== 'pra' && <th>{stat === 'threePointers' ? '3PM' : stat.toUpperCase()} P10–P90</th>}</tr></thead>
+      <h3 className="wire-box-title">Projected Box Score</h3>
+      {[forecast[selectedSide]!].map(team => <section key={team.id}><div className="wire-box-group">
+        <header className="wire-box-group-title"><h4>{team.name}</h4><small>{team.players.length} {team.players.length === 1 ? 'player' : 'players'}</small></header>
+        <div className="nba-table-scroll wire-box-scroll" role="region" aria-label={`${team.name} projected player statistics`} tabIndex={0}>
+          <table className="nba-table wire-projected-table"><thead><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th><th>PRA</th>{stat !== 'pra' && <th>{stat === 'threePointers' ? '3PM' : stat.toUpperCase()} P10–P90</th>}</tr></thead>
             <tbody>{[...team.players].sort((a, b) => (b.stats[stat]?.mean ?? -1) - (a.stats[stat]?.mean ?? -1) || a.id.localeCompare(b.id)).map(player =>
               <tr key={player.id}><th scope="row">{player.name}<small>{player.position} · {player.status}</small></th>
                 <td>{value(player.stats.minutes.mean)}</td><td>{value(player.stats.points.mean)}</td><td>{value(player.stats.rebounds.mean)}</td><td>{value(player.stats.assists.mean)}</td>
                 <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>}</td>
                 <td><b>{value(player.stats.pra.mean)}</b></td>{stat !== 'pra' && <td>{player.stats[stat] ? `${value(player.stats[stat]!.p10)}–${value(player.stats[stat]!.p90)}` : <span aria-label="No verified 3PM data">—</span>}</td>}</tr>)}</tbody></table>
-        </div>{!team.players.length && <p>No players have sufficient verified personal evidence.</p>}
+        </div></div>{!team.players.length && <p>No players have sufficient verified personal evidence.</p>}
         <details><summary>Player matchup adjustments</summary>{team.players.map(player => <p key={player.id}><b>{player.name}:</b> {player.matchup}</p>)}</details>
       </section>)}
       <NBAGraphicDownload generate={generate} disabled={false} filename={`GameWire-NBA-Simulation-${game.eventId}.png`}

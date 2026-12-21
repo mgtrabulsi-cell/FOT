@@ -1391,7 +1391,8 @@ function App() {
       {authUser && !authLoading && online && <NotificationOnboarding key={authUser.id} user={authUser} />}
       <header className="topbar">
         <a className="brand" href="#wire" onClick={openWireTab}>
-          <span className="gamewaire-name">Gamew<strong>AI</strong>re</span>
+          <OfflineImage className="brand-logo" src={`${import.meta.env.BASE_URL}gamewire-mark.png`} alt="" />
+          <span>Gamewire</span>
         </a>
         <PrimaryNavigation>
           <button className={view === 'Wire' ? 'active' : ''} aria-current={view === 'Wire' ? 'page' : undefined} onClick={openWireTab}><Activity size={20} aria-hidden="true" /><span>The Wire</span></button>
