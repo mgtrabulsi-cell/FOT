@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Activity, ArrowRight } from 'lucide-react';
 import type { Game } from './services/sportsData';
 import type { Sport } from './services/gamewaire';
 import type { WireTeamPicks } from './services/wireTeamPicks';
@@ -14,21 +15,21 @@ export default function WireWithPicks({ children, games, sport, userId, teamPick
   useEffect(() => { if (gameOpen) setExpanded(false); }, [gameOpen]);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 1100px)');
-    const update = () => { setDesktop(query.matches); setExpanded(false); };
+    const update = () => setDesktop(query.matches);
     update();
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  const count = new Set(Object.values(teamPicks).map(pick => pick.eventId)).size;
   const panel = <Suspense fallback={<aside className="wire-picks-loading" role="status">Loading GamewAIre picks and breakdowns…</aside>}>
     <WireTopPicks key={`${userId ?? 'guest'}:${sport}`} games={games} sport={sport} userId={userId} desktop={desktop} teamPicks={teamPicks} />
   </Suspense>;
-  return <div className={`wire-with-picks${gameOpen ? ' is-game-open' : ''}`}>
-    {!gameOpen && !desktop && <details className="wire-mobile-picks" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary><span className="gamewaire-name">Gamew<strong>AI</strong>re</span> Picks &amp; Breakdowns <span className="wire-picks-count">{count ? `${count} auto picks` : 'View picks'}</span><small>Automatic matchup picks + published selections</small></summary>
+  return <div className={`wire-with-picks wire-feature-layout${gameOpen ? ' is-game-open' : ''}`}>
+    {!gameOpen && <details className="wire-mobile-picks wire-picks-feature" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary><span className="wire-picks-feature-copy"><Activity size={18} aria-hidden="true" />
+        <strong>GameWire Picks &amp; Breakdowns</strong><small>Automatic matchup picks + published selections</small></span>
+        <span className="wire-picks-feature-action">View Picks <ArrowRight size={14} aria-hidden="true" /></span></summary>
       {expanded && panel}
     </details>}
     <div className="wire-score-content">{children}</div>
-    {!gameOpen && desktop && panel}
   </div>;
 }

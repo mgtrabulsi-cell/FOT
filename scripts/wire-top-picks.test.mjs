@@ -84,17 +84,16 @@ test('Wire includes published leans in the shared order and limit, deduplicates 
   assert.deepEqual(cards.map((card) => card.props.lean), [true, false]);
   assert.deepEqual(cards.map((card) => card.props.bestBet), ['Game Lean', 'Top Pick']);
 });
-test('Wire panels load on desktop or inside an explicitly expanded mobile disclosure', () => {
+test('NFL and NBA mount the same expandable Wire picks feature', () => {
   const wrapper = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
   assert.match(wrapper, /matchMedia\('\(min-width: 1100px\)'\)/);
-  assert.match(wrapper, /desktop && panel/);
   assert.match(wrapper, /expanded && panel/);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /<WireWithPicks games=\{nbaGames\} sport="NBA"/);
   assert.match(app, /<WireWithPicks games=\{games\} sport="NFL"/);
 });
 
-test('Mobile Top Picks start collapsed, mount only on expansion and unmount on collapse', () => {
+test('Top Picks start collapsed, mount only on expansion and unmount on collapse at both screen sizes', () => {
   const wrapper = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(wrapper, { compilerOptions: {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
@@ -115,23 +114,17 @@ test('Mobile Top Picks start collapsed, mount only on expansion and unmount on c
     const nodes = (node) => !node || typeof node !== 'object' ? [] : Array.isArray(node)
       ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
     let tree = nodes(render());
-    assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, desktop ? 1 : 0);
+    assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 0);
     const opened = nodes(render(true));
     assert.equal(opened.filter(node => node.type === 'WireTopPicks' || node.type === 'details').length, 0, 'Opened games unmount all picks panels on mobile and desktop');
     assert.ok(opened.some(node => node.props?.className === 'wire-score-content'));
-    assert.ok(opened.some(node => node.props?.className === 'wire-with-picks is-game-open'));
-    if (desktop) {
-      assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.desktop, true);
-      assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.teamPicks, teamPicks);
-      assert.equal(tree.filter((node) => node.type === 'details').length, 0);
-      continue;
-    }
+    assert.ok(opened.some(node => node.props?.className?.split(' ').includes('is-game-open')));
     const disclosure = tree.find((node) => node.type === 'details');
     assert.equal(disclosure.props.open, undefined, 'Native disclosure starts closed');
     disclosure.props.onToggle({ currentTarget: { open: true } });
     tree = nodes(render());
     assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 1);
-    assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.desktop, false);
+    assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.desktop, desktop);
     assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.teamPicks, teamPicks);
     assert.ok(tree.findIndex((node) => node.type === 'summary') < tree.findIndex((node) => node.props?.className === 'wire-score-content'));
     disclosure.props.onToggle({ currentTarget: { open: false } });

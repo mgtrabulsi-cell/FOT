@@ -7,6 +7,7 @@ import { playerInitials } from './services/playerInitials';
 import type { User } from '@supabase/supabase-js';
 import {
   Activity,
+  CalendarDays,
   ChartColumn,
   ChevronDown,
   ChevronLeft,
@@ -16,6 +17,7 @@ import {
   LogOut,
   Star,
   Sparkles,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
@@ -1385,12 +1387,11 @@ function App() {
   if (supabase && !authUser && !guestMode) return <AuthScreen connectionError={authRestoreError} onContinueGuest={continueAsGuest} />;
 
   return (
-    <div className="app-shell sports-theme">
+    <div className="app-shell sports-theme gamewire-shell">
       {authUser && !authLoading && online && <NotificationOnboarding key={authUser.id} user={authUser} />}
       <header className="topbar">
         <a className="brand" href="#wire" onClick={openWireTab}>
-          <OfflineImage className="brand-logo" src={`${import.meta.env.BASE_URL}gamewire-mark.png`} alt="" />
-          <span>GAMEWIRE</span>
+          <span className="gamewaire-name">Gamew<strong>AI</strong>re</span>
         </a>
         <PrimaryNavigation>
           <button className={view === 'Wire' ? 'active' : ''} aria-current={view === 'Wire' ? 'page' : undefined} onClick={openWireTab}><Activity size={20} aria-hidden="true" /><span>The Wire</span></button>
@@ -1411,8 +1412,8 @@ function App() {
           )}
           {authUser ? (
             <>
-              <button className={`account-profile-button${view === 'Profile' ? ' active' : ''}`} aria-label={`Open ${displayName} profile`} onClick={openProfile}>{displayName}</button>
-              <button className="sign-out-button" onClick={() => { void supabase?.auth.signOut(); }}><LogOut size={15} /><span>Sign out</span></button>
+              <button className={`account-profile-button${view === 'Profile' ? ' active' : ''}`} aria-label={`Open ${displayName} profile`} onClick={openProfile}><UserRound size={15} aria-hidden="true" /><span>My Account</span></button>
+              <button className="sign-out-button" aria-label="Sign out" title="Sign out" onClick={() => { void supabase?.auth.signOut(); }}><LogOut size={15} /><span>Sign out</span></button>
             </>
           ) : (
             <div className="guest-nav-controls">
@@ -1427,7 +1428,7 @@ function App() {
         {analystUnread.error && <p className="feed-warning" role="status">{analystUnread.error}</p>}
         <div className="page-heading">
           <div>
-            <div className="date-line"><span>{dateLabel}</span><span className="date-divider" /> <span>LOCAL GAME TIMES</span></div>
+            <div className="date-line"><CalendarDays size={16} aria-hidden="true" /><span>{dateLabel}</span><span className="date-divider" /> <span>Local Game Times</span></div>
             {view !== 'Wire' && <>
               <h1>{view === 'Gamewaire' ? <span className="gamewaire-name">Gamew<strong>AI</strong>re</span> : view === 'Den' ? 'Locker Room' : view === 'Profile' ? 'Profile' : view === 'Analyst' ? 'Analyst Desk' : 'Stat Hub'}</h1>
               {view !== 'Analyst' && view !== 'Gamewaire' && <p>{view === 'Den' ? 'Your home for updates on the teams and players you follow.' : view === 'Profile' ? 'Manage your account details and security.' : 'The numbers behind the names.'}</p>}
@@ -1448,7 +1449,7 @@ function App() {
                     <option value="current">{currentNFLWeek ? `Current · Week ${currentNFLWeek}` : 'Current NFL week'}</option>
                     {Array.from({ length: 18 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>Week {week}</option>)}
                   </select>
-                  <ChevronRight size={14} />
+                  <ChevronDown size={14} />
                 </label>
               </>
             )}

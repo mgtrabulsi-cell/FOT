@@ -23,7 +23,7 @@ test('broadcast styling covers the app shell and shares static, logo-free NFL/NB
   const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(main, /import '\.\/sports-theme\.css'/);
-  assert.match(app, /className="app-shell sports-theme"/);
+  assert.match(app, /className="app-shell sports-theme(?: [^"]+)?"/);
   assert.match(css, /\.sports-theme \.wire-hero-banner, \.sports-theme \.nba-matchup/);
   assert.match(css, /\.sports-theme \.wire-team-half, \.sports-theme \.nba-experience \.nba-team-toggle button/);
   assert.match(css, /\.sports-theme \.wire-stat-table th, \.sports-theme \.wire-linescore-table th, \.sports-theme \.nba-table th/);

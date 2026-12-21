@@ -11,7 +11,7 @@ import { originalNFLKickoff } from './services/nflOriginalKickoff';
 import { nflReceivingLeaders } from './services/nflReceivingLeaders';
 import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
 import { useSwipeBack } from './useSwipeBack';
-import { Activity, ChevronLeft, ChevronRight, MapPin, Star, Tv } from 'lucide-react';
+import { Activity, ArrowRight, ChevronLeft, ChevronRight, MapPin, Shield, Star, Tv } from 'lucide-react';
 import type {
   FavoriteTarget,
   Game,
@@ -1039,7 +1039,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 {live ? nflFieldPosition(game.situation) : <><MapPin size={12} aria-hidden="true" /> {game.venue || 'Venue TBD'}{intl ? `, ${intl.city ?? intl.country}` : ''}</>}
               </span>
               <span className="wire-board-open">
-                {live ? 'Live player stats' : simulationMode ? 'GamewAIre simulation' : upcoming ? 'Matchups' : 'Box score'} <ChevronRight size={14} aria-hidden="true" />
+                {live ? 'Live player stats' : simulationMode ? 'GamewAIre simulation' : upcoming ? 'Matchups' : 'Box score'} <ArrowRight size={13} aria-hidden="true" />
               </span>
             </span>
           </button></GuestMatchupSignup>
@@ -1061,7 +1061,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
         {pregameView === 'simulation' && Object.values(boardSimulations).some(result => result.warnings?.some(warning => warning.startsWith('Device storage could not save'))) && <p className="nfl-simulation-caption" role="alert">Some simulations could not be saved on this device. Check available storage and keep the app open while it retries.</p>}
         <div className="wire-board nfl-wire-board" ref={boardRef}>
           <header className="wire-board-header">
-            <span className="eyebrow">NFL GAMES · THIS WEEK</span>
+            <h2 className="wire-board-league"><Shield size={22} aria-hidden="true" />NFL Games</h2>
             {nflGames.length > 0 && (
               <small className="wire-board-counts">
                 {liveCount > 0 && <span className="wire-board-count-live">{liveCount} live</span>}

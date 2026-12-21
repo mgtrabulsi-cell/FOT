@@ -243,7 +243,7 @@ test('Mobile box-score identities use full-width rows without an unused score co
   assert.match(css, /\.wire-team-bar \{ grid-template-columns: minmax\(0, 1fr\); gap: 6px/);
   assert.match(css, /\.wire-team-half-name \{ font-size: 14px; overflow-wrap: normal; word-break: normal/);
 });
-test('NFL box-score colors apply on all screens while sizing and game-row changes stay mobile-only', () => {
+test('NFL box-score colors apply on all screens while detail sizing stays mobile-only', () => {
   const css = readFileSync(new URL('../src/sports-theme.css', import.meta.url), 'utf8');
   const marker = css.indexOf('/* Compact mobile NFL sizing');
   const start = css.lastIndexOf('@media (max-width: 760px) {', marker);
@@ -254,10 +254,8 @@ test('NFL box-score colors apply on all screens while sizing and game-row change
     else if (css[end] === '}') depth--;
   }
   const mobile = css.slice(start, end);
-  for (const selector of ['.nfl-wire-board', '.nfl-wire-detail']) {
-    for (const match of css.matchAll(new RegExp(selector.replaceAll('.', '\\.'), 'g')))
-      assert.ok(match.index >= start && match.index < end, `${selector} must not change desktop`);
-  }
+  for (const match of css.matchAll(/\.nfl-wire-detail/g))
+    assert.ok(match.index >= start && match.index < end, 'NFL detail sizing must not change desktop');
   assert.match(mobile, /grid-template-areas: "teams status" "footer footer"/);
   assert.match(mobile, /\.wire-board-team-name b \{ font: 500 15px/);
   assert.match(mobile, /min-height: 108px;\s*padding: 10px 12px/);

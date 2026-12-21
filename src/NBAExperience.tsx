@@ -4,7 +4,7 @@ import { readGuestSimulationClaim } from './services/guestSimulation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PregameInjuries from './PregameInjuries';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Star, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Dribbble, Star, X } from 'lucide-react';
 import TeamAbbrMark from './TeamAbbrMark';
 import StatHubHeader from './StatHubHeader';
 import DraggableTabs from './DraggableTabs';
@@ -492,7 +492,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
     {boardView !== 'results' && !showingDetails && !!nbaGames.length && <NBADailyPerformers initiallyOpen={openGameId === 'NBA:pra'} forecasts={currentForecasts} games={nbaGames}
       date={nbaCalendarDate(new Date(nbaGames[0].date))} />}
     {mode === 'wire' && !showingDetails && boardView !== 'results' && !!nbaGames.length && <div className="wire-board" ref={boardRef}>
-      <header className="wire-board-header"><span className="eyebrow">NBA GAMES · SELECT A MATCHUP</span></header>
+      <header className="wire-board-header"><h2 className="wire-board-league"><Dribbble size={21} aria-hidden="true" />NBA Games</h2></header>
       <ol className="wire-board-list">{visibleGames.map((item) => <li key={item.id} className={`notification-game-card${item.status === 'LIVE' ? ' is-live-game' : item.status === 'FINAL' ? ' is-final-game' : ''}`}>
         <GuestMatchupSignup game={item} locked={boardView === 'simulation' && isLockedSimulation(item.eventId)}>
         <div className={`wire-board-card nba-board-card${item.status === 'LIVE' ? ' is-live' : ''}`}>
@@ -509,7 +509,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
               : item.status === 'UPCOMING' ? '' : side.score}</strong>
           </span>)}</span>
           {boardView === 'simulation' && wireScores.get(item.id)?.overtime && <span className="wire-board-meta">Projected F/OT</span>}
-          <span className="wire-board-footer"><span className="wire-board-meta">{boardView === 'simulation' ? `PREGAME SIM · ${simulationFor(item)?.stage ?? 'Preparing'}` : item.venue}</span><button type="button" className="wire-board-open nba-board-open" data-game-id={item.id} onClick={() => selectGame(item)} aria-label={`${item.away.name} at ${item.home.name}, ${item.status === 'LIVE' ? `live ${gameClockLabel(item.period, item.clock)}` : item.status === 'FINAL' ? 'final' : gameDate(item.date, true)}${item.status === 'UPCOMING' && item.nbaMarket?.spread != null ? `. Spread ${item.home.abbr} ${item.nbaMarket.spread > 0 ? '+' : ''}${item.nbaMarket.spread}` : ''}. Open ${item.status === 'LIVE' ? 'box score' : boardView === 'simulation' ? 'simulation' : item.status === 'UPCOMING' ? 'matchups' : 'box score'}`}>{item.status === 'LIVE' ? 'Box score' : boardView === 'simulation' ? 'Simulation' : item.status === 'UPCOMING' ? 'Matchups' : 'Box score'}<ChevronRight size={14} aria-hidden="true" /></button></span>
+            <span className="wire-board-footer"><span className="wire-board-meta">{boardView === 'simulation' ? `PREGAME SIM · ${simulationFor(item)?.stage ?? 'Preparing'}` : item.venue}</span><button type="button" className="wire-board-open nba-board-open" data-game-id={item.id} onClick={() => selectGame(item)} aria-label={`${item.away.name} at ${item.home.name}, ${item.status === 'LIVE' ? `live ${gameClockLabel(item.period, item.clock)}` : item.status === 'FINAL' ? 'final' : gameDate(item.date, true)}${item.status === 'UPCOMING' && item.nbaMarket?.spread != null ? `. Spread ${item.home.abbr} ${item.nbaMarket.spread > 0 ? '+' : ''}${item.nbaMarket.spread}` : ''}. Open ${item.status === 'LIVE' ? 'box score' : boardView === 'simulation' ? 'simulation' : item.status === 'UPCOMING' ? 'matchups' : 'box score'}`}>{item.status === 'LIVE' ? 'Box score' : boardView === 'simulation' ? 'Simulation' : item.status === 'UPCOMING' ? 'Matchups' : 'Box score'}<ArrowRight size={13} aria-hidden="true" /></button></span>
         </div>
         </GuestMatchupSignup>
         {!guest && boardView === 'simulation' && simulations.errors[item.eventId] && <p className="feed-warning" role="status">{simulations.errors[item.eventId]}</p>}
