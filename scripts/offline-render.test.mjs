@@ -216,6 +216,27 @@ test('The MNF game is featured above the board from 6 AM Monday until 2 AM Tuesd
   assert.match(filtered, /No games matched/);
 }));
 
+test('Sunday night moves into the Monday-style spotlight only after the full late slate is final', () => withStorage(() => {
+  const at = (id, date, status, extra = {}) => ({ ...game, id: `NFL:${id}`, eventId: id, date, status, ...extra });
+  const early = at('1', '2026-10-18T17:00:00Z', 'FINAL');
+  const late = at('2', '2026-10-18T20:05:00Z', 'FINAL');
+  const last = at('3', '2026-10-18T20:25:00Z', 'LIVE');
+  const night = at('4', '2026-10-19T00:20:00Z', 'LIVE', { away: { ...away, name: 'Sunday Night Visitors' } });
+  const monday = at('5', '2026-10-20T00:15:00Z', 'UPCOMING');
+  const render = (lateStatus, iso = '2026-10-19T00:25:00Z', query = '', nightStatus = 'LIVE') => renderToStaticMarkup(createElement(TheWire, {
+    ...props, games: [early, late, { ...last, status: lateStatus }, { ...night, status: nightStatus }, monday], openGameId: null, now: Date.parse(iso), query,
+  }));
+  const order = (html) => [...html.matchAll(/data-game-id="NFL:(\d)"/g)].map((match) => match[1]);
+  assert.deepEqual(order(render('LIVE')), ['1', '2', '3', '4', '5']);
+  assert.doesNotMatch(render('UPCOMING'), /wire-board-spotlight/);
+  assert.doesNotMatch(render('LIVE', undefined, 'Sunday Night Visitors'), /wire-board-spotlight/);
+  const featured = render('FINAL');
+  assert.match(featured, /class="wire-board-spotlight"[^]*?tag-snf">SNF<\/span><span>Tonight · Sunday Night Football/);
+  assert.deepEqual(order(featured), ['4', '1', '2', '3', '5']);
+  assert.match(render('FINAL', '2026-10-19T05:59:00Z', '', 'FINAL'), /wire-board-spotlight/);
+  assert.doesNotMatch(render('FINAL', '2026-10-19T06:00:00Z'), /wire-board-spotlight/);
+}));
+
 test('Opening a game shows its stats area with a way back to the board', () => withStorage(() => {
   const html = renderToStaticMarkup(createElement(TheWire, props));
   assert.match(html, /All games/);

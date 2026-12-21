@@ -171,14 +171,23 @@ function easternDay(time: number) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: parts.weekday, hour: Number(parts.hour) };
 }
 
-/** That Monday's MNF game(s), featured from 6:00 AM Monday until 2:00 AM Tuesday ET. */
-function spotlightMnfGames(games: Game[], now: number): Game[] {
-  // Shifting back two hours turns the window into "Monday, 4 AM or later" on a single ET date.
+function spotlightPrimetimeGames(games: Game[], now: number): Game[] {
+  // Keep the spotlight on the football day until 2 AM Eastern.
   const shifted = easternDay(now - 2 * 60 * 60 * 1000);
-  if (shifted.weekday !== 'Mon' || shifted.hour < 4) return [];
-  return games.filter((game) => (
-    getPrimetimeLabel(game) === 'MNF' && Number.isFinite(kickoffTime(game)) && easternDay(kickoffTime(game)).date === shifted.date
-  ));
+  const label = shifted.weekday === 'Mon' && shifted.hour >= 4 ? 'MNF'
+    : shifted.weekday === 'Sun' && shifted.hour >= 14 ? 'SNF' : null;
+  if (!label) return [];
+  const sameDay = games.flatMap((game) => {
+    const kickoff = kickoffTime(game);
+    if (!Number.isFinite(kickoff)) return [];
+    const start = easternDay(kickoff);
+    return start.date === shifted.date ? [{ game, hour: start.hour }] : [];
+  });
+  if (label === 'SNF') {
+    const afternoon = sameDay.filter(({ hour }) => hour >= 16 && hour < 19);
+    if (afternoon.length === 0 || afternoon.some(({ game }) => game.status !== 'FINAL')) return [];
+  }
+  return sameDay.map(({ game }) => game).filter((game) => getPrimetimeLabel(game) === label);
 }
 
 function groupGamesByDay(games: Game[]): GameDay[] {
@@ -527,12 +536,13 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const boardNow = now ?? clockNow;
   const { spotlightGames, boardDays } = useMemo(() => {
     const visible = searchQuery ? nflGames.filter(matchesSearch) : nflGames;
-    const spotlight = spotlightMnfGames(visible, boardNow);
+    const spotlight = spotlightPrimetimeGames(nflGames, boardNow).filter((game) => visible.includes(game));
     return {
       spotlightGames: spotlight,
       boardDays: groupGamesByDay(visible.filter((game) => !spotlight.includes(game))),
     };
   }, [nflGames, searchQuery, boardNow]);
+  const spotlightLabel = spotlightGames[0] && getPrimetimeLabel(spotlightGames[0]);
   useEffect(() => {
     if (!matchingGameId || !detailOpen) return;
     userSelectedRef.current = true;
@@ -1075,11 +1085,11 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           ) : boardDays.length === 0 && spotlightGames.length === 0 ? (
             <p className="nfl-empty-note" role="status">No games matched “{query}”.</p>
           ) : <>
-          {spotlightGames.length > 0 && (
+          {spotlightLabel && (
             <section className="wire-board-spotlight" aria-labelledby="wire-spotlight-title">
               <h2 className="wire-board-spotlight-title" id="wire-spotlight-title">
-                <span className="wire-primetime-tag tag-mnf">MNF</span>
-                <span>{spotlightGames.length > 1 ? 'Tonight’s Monday Night Football' : 'Tonight · Monday Night Football'}</span>
+                <span className={`wire-primetime-tag tag-${spotlightLabel.toLowerCase()}`}>{spotlightLabel}</span>
+                <span>{spotlightGames.length > 1 ? 'Tonight’s ' : 'Tonight · '}{getPrimetimeFullTitle(spotlightLabel)}</span>
                 <small>{formatGameTime(spotlightGames[0])}</small>
               </h2>
               <ol className="wire-board-list">
