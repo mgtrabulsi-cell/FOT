@@ -25,8 +25,8 @@ export default function WireWithPicks({ children, games, sport, userId, teamPick
   </Suspense>;
   return <div className={`wire-with-picks wire-feature-layout${gameOpen ? ' is-game-open' : ''}`}>
     {!gameOpen && <details className="wire-mobile-picks wire-picks-feature" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary><span className="wire-picks-feature-copy"><Activity size={18} aria-hidden="true" />
-        <strong>GameWire Picks &amp; Breakdowns</strong><small>Automatic matchup picks + published selections</small></span>
+      <summary><span className="wire-picks-feature-copy"><Activity size={16} aria-hidden="true" />
+        <strong>GameWire Picks &amp; Breakdowns</strong></span>
         <span className="wire-picks-feature-action">View Picks <ArrowRight size={14} aria-hidden="true" /></span></summary>
       {expanded && panel}
     </details>}

@@ -516,7 +516,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
         {[item.away, item.home].map(side => {
           const pick = teamPicks[`${item.eventId}:${side.id}`];
           return pick ? <details className="wire-game-pick" key={side.id}>
-            <summary><span>{`${pick.label} #${pick.rank} breakdown`}</span><b>{pick.team}</b></summary>
+            <summary><span className="wire-team-pick-note">{pick.label}</span> #{pick.rank} breakdown<b>{pick.team}</b></summary>
             <div><GamewaireBreakdown text={pick.reason} /></div>
           </details> : null;
         })}

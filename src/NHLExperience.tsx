@@ -246,7 +246,7 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
   }, [date, retry]);
   return <section className="nba-experience nba-wire" aria-label="NHL Wire">
     {!selectedGame && <details className="wire-mobile-picks">
-      <summary><span className="gamewaire-name">Gamew<strong>AI</strong>re</span> Picks &amp; Breakdowns <span className="wire-picks-count">{picks.length ? `${picks.length} auto picks` : 'View picks'}</span><small>Automatic matchup picks + published selections</small></summary>
+      <summary><span className="gamewaire-name">Gamew<strong>AI</strong>re</span> Picks &amp; Breakdowns <span className="wire-picks-count">{picks.length ? `${picks.length} auto picks` : 'View picks'}</span></summary>
       <aside className="gai-panel wire-top-picks" aria-label="NHL GamewAIre picks">
         {picks.length ? picks.map((pick, index) => <details className="wire-game-pick wire-auto-pick" key={pick.game.id}>
           <summary><span className="wire-auto-rank">#{index + 1}</span><b>{pick.team.name}</b><small>{pick.game.sides.map(team => team.abbr).join(' at ')} / {(pick.confidence * 100).toFixed(1)}% simulated win share</small></summary>
@@ -297,7 +297,7 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
       </div>
       {mode === 'results' && <NHLResult game={game} userId={userId} />}
       {mode !== 'results' && picks.map((pick, index) => pick.game.id === game.id && <details className="wire-game-pick" key={pick.team.id}>
-        <summary><span>GamewAIre Pick #{index + 1} breakdown</span><b>{pick.team.name}</b></summary>
+        <summary><span className="wire-team-pick-note">GamewAIre Pick</span> #{index + 1} breakdown<b>{pick.team.name}</b></summary>
         <div><p>{pick.team.name} won {Math.round(pick.confidence * 100)}% of {pick.forecast.runs.toLocaleString()} simulated games.</p>
           <p>Projected score: {game.sides[0].abbr} {pick.forecast.awayScore}–{pick.forecast.homeScore} {game.sides[1].abbr}. Overtime: {Math.round(pick.forecast.overtimeProbability * 100)}%.</p>
           <p>History: {pick.forecast.history.away} away-team games and {pick.forecast.history.home} home-team games, weighted for recency, opponent, venue and back-to-backs.</p></div>

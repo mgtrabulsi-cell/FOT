@@ -752,6 +752,7 @@ body:has(.gamewire-shell) {
   .gamewire-shell .topbar { min-height: 56px; padding: env(safe-area-inset-top) max(13px, env(safe-area-inset-right)) 0 max(13px, env(safe-area-inset-left)); border-radius: 0; gap: 6px; }
   .gamewire-shell .page-wrap { padding-inline: 12px; }
   .gamewire-shell .wire-page .date-line { flex-wrap: nowrap; gap: 6px; }
+  .gamewire-shell .wire-page .nba-heading > button { display: none; }
   .gamewire-shell .wire-page .date-button, .gamewire-shell .league-banner > button[aria-pressed] { min-height: 37px; }
   .gamewire-shell .league-banner > button[aria-pressed] { min-width: 59px; padding-inline: 10px; }
   .gamewire-shell .wire-pregame-mode [role="group"] { gap: 5px; }

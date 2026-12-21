@@ -1044,7 +1044,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
             </span>
           </button></GuestMatchupSignup>
           {pick && <details className="wire-game-pick">
-            <summary><span>GamewAIre Pick #{pick.rank} breakdown</span><b>{pick.team}</b></summary>
+            <summary><span className="wire-team-pick-note">GamewAIre Pick</span> #{pick.rank} breakdown<b>{pick.team}</b></summary>
             <div><GamewaireBreakdown text={pick.reason} /></div>
           </details>}
         </li>
