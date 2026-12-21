@@ -96,13 +96,13 @@ test('The full saved slate restores even when the first network workers never re
   vm.runInContext(compile('../src/useNFLBoardSimulations.ts'), context);
   const games = Array.from({ length: 16 }, (_, i) => ({ ...game, eventId: String(i) }));
   context.exports.useNFLBoardSimulations(games, true);
-  const stop = h.effects[0]();
+  const cleanups = h.effects.map(effect => effect());
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(Object.keys(h.state[0]).length, 16);
   assert.equal(requests, 3, 'Network concurrency remains bounded');
   listeners.get('online')();
   assert.equal(requests, 3, 'Reconnect does not create overlapping worker batches');
-  stop();
+  cleanups.forEach(cleanup => cleanup?.());
   assert.equal(listeners.size, 0);
 });
 
@@ -502,7 +502,7 @@ test('Scoreboard simulation loading is bounded, preserves saved results on failu
   vm.runInContext(compile('../src/useNFLBoardSimulations.ts'), context);
   const games = Array.from({ length: 7 }, (_, i) => ({ ...game, eventId: String(i), status: ['UPCOMING', 'LIVE', 'FINAL'][i % 3] }));
   context.exports.useNFLBoardSimulations(games, true);
-  const stop = h.effects[0]();
+  const cleanups = h.effects.map(effect => effect());
   for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(peak, 3); assert.equal(Object.keys(h.state[0]).length, 7);
   assert.equal(h.state[0]['1'].status, 'ready');
@@ -510,7 +510,7 @@ test('Scoreboard simulation loading is bounded, preserves saved results on failu
   fail = true; const [id, reload] = [...timers][0]; timers.delete(id); reload();
   for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.state[0]['0'].status, 'ready'); assert.equal(h.state[1]['0'], 'Offline');
-  stop(); assert.equal(timers.size, 0);
+  cleanups.forEach(cleanup => cleanup?.()); assert.equal(timers.size, 0);
 });
 test('Live scoring area polls all plays, preserves them offline and cleans up on navigation', async () => {
   const h = hooks(), timers = new Map(), jsx = (type, props) => ({ type, props });

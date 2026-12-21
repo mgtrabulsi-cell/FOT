@@ -17,7 +17,7 @@ test('NBA sport switches do not restart schedule reads and saved schedules do no
   const effect = app.slice(app.indexOf('let receivedFreshSchedule = false;'), app.indexOf('const previousView = useRef(view);'));
   assert.match(effect, /\[selectedNBADate, nbaDateOverride, nbaRetry\]/);
   assert.doesNotMatch(effect, /\[selectedNBADate, nbaDateOverride, nbaRetry, warmNBA\]/);
-  assert.match(effect, /if \(snapshot\) setNBAWarmReadyKey/);
+  assert.match(effect, /if \(snapshot \|\| saved\.length\) setNBAWarmReadyKey/);
   const service = readFileSync(new URL('../src/services/sportsData.ts', import.meta.url), 'utf8');
   const stored = service.slice(service.indexOf('export async function fetchStoredNBAScoreboard'), service.indexOf('export async function fetchStoredNFLScoreboard'));
   assert.doesNotMatch(stored, /withLiveFeed/);
