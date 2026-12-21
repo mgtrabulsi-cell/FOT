@@ -122,3 +122,56 @@ test('The actual scoreboard effect fetches immediately and cancels the old reque
     stopForeground();
   }
 });
+
+test('NBA resume retains loaded scores without a snapshot and never shows the prior date', async () => {
+  const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const parsed = ts.createSourceFile('App.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let polling;
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(parsed) === 'useEffect') {
+      const callback = node.arguments[0]?.getText(parsed);
+      if (callback?.includes('await fetchNBAScoreboard(selectedNBADate')) polling = callback;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  assert.ok(polling);
+  const date = '2026-12-20', scores = [{ id: 'NBA:12', status: 'LIVE' }];
+  const applied = [], requests = [], statuses = [];
+  const noop = () => {};
+  const context = vm.createContext({ AbortController,
+    loadedNBASchedule: { current: { date, games: scores } }, selectedNBADate: date, nbaRetry: 1,
+    window: { setInterval: () => 1, clearInterval: noop }, console: { error: noop },
+    readRenderSnapshot: () => null, fetchStoredNBAScoreboard: async () => null,
+    fetchNBAScoreboard: (_date, signal, onSchedule) => new Promise(resolve => requests.push({ signal, onSchedule, resolve })),
+    setNBAGames: games => applied.push(games), setNBAStatus: status => statuses.push(status),
+    setNBAGamesDate: noop, setNBAWarmReadyKey: noop, setNBAError: noop,
+  });
+  const run = vm.runInContext(ts.transpileModule(`(${polling})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText, context);
+  const stop = run();
+  assert.equal(applied.at(-1), scores);
+  assert.equal(statuses.at(-1), 'ready');
+  requests[0].onSchedule([{ id: 'unenriched-score' }]);
+  assert.equal(applied.at(-1), scores, 'Returning never swaps enriched scores for an intermediate schedule');
+  requests[0].resolve([]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(applied.at(-1), scores, 'An unexpected empty refresh cannot clear a loaded slate');
+  assert.equal(statuses.at(-1), 'error');
+  stop();
+  assert.equal(requests[0].signal.aborted, true);
+  context.selectedNBADate = '2026-12-21';
+  const stopNext = run();
+  try {
+    assert.equal(applied.at(-1).length, 0);
+    assert.equal(statuses.at(-1), 'loading');
+    const newScores = [{ id: 'NBA:13' }];
+    requests[1].onSchedule(newScores);
+    assert.equal(applied.at(-1), newScores, 'A cold board renders the primary scores before live enrichment finishes');
+    const enriched = [{ ...newScores[0], status: 'LIVE' }];
+    requests[1].resolve(enriched);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(applied.at(-1), enriched);
+  } finally { stopNext(); }
+});

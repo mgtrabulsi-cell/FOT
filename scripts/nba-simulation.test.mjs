@@ -442,6 +442,7 @@ test('NBA device forecasts restore on cold start, preserve newer ready data and 
   };
   const api = runtime(), signal = new AbortController().signal;
   assert.equal((await api.loadNBASimulation(frontendGame, signal)).status, 'ready');
+  assert.equal(api.readCachedNBASimulation(frontendGame).status, 'ready');
   assert.deepEqual(await runtime().readSavedNBASimulation(frontendGame), initial);
   const newer = structuredClone(initial); newer.forecastAt = new Date(now + 60000).toISOString(); response = newer;
   await api.loadNBASimulation(frontendGame, signal);
@@ -451,6 +452,26 @@ test('NBA device forecasts restore on cold start, preserve newer ready data and 
   await assert.rejects(api.loadNBAAccuracy([frontendGame], signal), /not been verified/);
   response = initial; failStorage = true;
   assert.ok((await api.loadNBASimulation(frontendGame, signal)).warnings.some(warning => warning.includes('Device storage')));
+});
+test('NBA simulation requests time out during stalled session lookup without starting a stale forecast request', async () => {
+  let timeout, releaseSession, invoked = false;
+  const context = vm.createContext({ exports: {}, AbortController, Error, Response,
+    setTimeout: run => { timeout = run; return 1; }, clearTimeout() {},
+    require(name) {
+      if (name.includes('supabaseClient')) return { supabase: {
+        auth: { getSession: () => new Promise(resolve => { releaseSession = resolve; }) },
+        functions: { invoke: () => { invoked = true; } },
+      } };
+      if (name.includes('draftStorage')) return { createDraftStorage: () => ({}) };
+      return nbaModel;
+    } });
+  vm.runInContext(compile('../src/services/nbaSimulation.ts'), context);
+  const pending = context.exports.loadNBASimulation({ ...game, eventId: game.id }, new AbortController().signal);
+  timeout();
+  await assert.rejects(pending, /timed out/);
+  releaseSession({ data: { session: { access_token: 'fixture', user: {} } }, error: null });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(invoked, false);
 });
 test('NBA graphics reuse the Best Bet renderer and preserve every supported row without player likenesses', async () => {
   let rendered;

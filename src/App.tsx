@@ -557,6 +557,8 @@ function App() {
   const [nflGameOpen, setNFLGameOpen] = useState(false);
   const [loadedNBAGames, setNBAGames] = useState<Game[]>(() => readRenderSnapshot('scoreboard', `NBA:${nbaCalendarDate()}`)?.games ?? []);
   const [nbaGamesDate, setNBAGamesDate] = useState(nbaCalendarDate);
+  const loadedNBASchedule = useRef({ date: nbaGamesDate, games: loadedNBAGames });
+  loadedNBASchedule.current = { date: nbaGamesDate, games: loadedNBAGames };
   const savedNBADateGames = useMemo(() => readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`)?.games ?? [], [selectedNBADate]);
   const nbaGames = nbaGamesDate === selectedNBADate ? loadedNBAGames : savedNBADateGames;
   const previousNBADate = shiftNBACalendarDate(selectedNBADate, -1);
@@ -597,10 +599,11 @@ function App() {
     let refreshing = false;
     let receivedFreshSchedule = false;
     const snapshot = readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`);
-    const saved = snapshot?.games ?? [];
+    const displayed = loadedNBASchedule.current;
+    const saved = displayed.date === selectedNBADate && displayed.games.length ? displayed.games : snapshot?.games ?? [];
     let latestSchedule = saved;
     setNBAGames(saved); setNBAGamesDate(selectedNBADate); setNBAStatus(saved.length ? 'ready' : 'loading'); setNBAError('');
-    if (snapshot) setNBAWarmReadyKey(`${selectedNBADate}:${nbaRetry}`);
+    if (snapshot || saved.length) setNBAWarmReadyKey(`${selectedNBADate}:${nbaRetry}`);
     if (!saved.length) void fetchStoredNBAScoreboard(selectedNBADate, controller.signal).then((stored) => {
       if (active && !receivedFreshSchedule && stored !== null) {
         latestSchedule = stored;
@@ -615,8 +618,15 @@ function App() {
       if (refreshing) return;
       refreshing = true;
       try {
-        const next = await fetchNBAScoreboard(selectedNBADate, controller.signal);
+        const next = await fetchNBAScoreboard(selectedNBADate, controller.signal, schedule => {
+          if (!active || latestSchedule.length) return;
+          receivedFreshSchedule = true;
+          latestSchedule = schedule;
+          setNBAGames(schedule); setNBAStatus('ready'); setNBAError('');
+          setNBAWarmReadyKey(`${selectedNBADate}:${nbaRetry}`);
+        });
         if (active) {
+          if (!next.length && latestSchedule.length) throw new Error('NBA feed unexpectedly returned no games for the selected date.');
           receivedFreshSchedule = true;
           latestSchedule = next;
           setNBAGames(next); setNBAStatus('ready'); setNBAError('');

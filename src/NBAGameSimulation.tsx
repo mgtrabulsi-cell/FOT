@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import { guestSimulationLimit, promptSimulationRegistration, rememberGuestSimulationClaim } from './services/guestSimulation';
 import LockedGameSimulation from './LockedGameSimulation';
 import type { ComponentProps, CSSProperties } from 'react';
@@ -102,6 +103,9 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
   const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';
   const [opened, setOpened] = useState(() => guest ? readGuestNBASimulation(game) : undefined);
   const [openError, setOpenError] = useState<string>();
+  const [revision, setRevision] = useState(0);
+  useEffect(() => guest && openError !== guestSimulationLimit
+    ? subscribeForegroundRefresh(() => setRevision(value => value + 1)) : undefined, [guest, openError]);
   useEffect(() => {
     if (!guest) return;
     const controller = new AbortController();
@@ -127,7 +131,7 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
     };
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [game.eventId, game.date, guest, onGuestRestricted]);
+  }, [game.eventId, game.date, guest, onGuestRestricted, revision]);
   const forecast = guest ? opened : savedForecast;
   const error = guest ? opened?.status === 'ready' ? undefined : openError : savedError;
   const [stat, setStat] = useState<'pra' | 'points' | 'rebounds' | 'assists' | 'threePointers'>('pra');

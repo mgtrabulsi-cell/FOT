@@ -175,6 +175,7 @@ function setup(mode = 'wire', snapshots = new Map(), component, dataOverrides = 
       if (name === './services/nbaBackToBack') return { nbaPreviousGame };
       if (name === './services/nbaLiveScore') return { nbaLiveScore };
       if (name === './useNFLBoardSimulations') return { useBoardSimulations: () => ({ simulations: dataOverrides.simulationForecasts ?? {}, errors: {} }) };
+      if (name === './services/nbaSimulation') return { readCachedNBASimulation: game => dataOverrides.cachedForecasts?.[game.eventId] };
       if (name.endsWith('/_shared/nbaSimulation')) return { projectedNBAScore };
       if (name === './NBAGameSimulation') return { default: 'NBASimulationPanel', NBADailyPerformers: 'NBADailyPerformers', NBASimulationResults: 'NBASimulationResults' };
       if (name === './services/sportsData') return { nbaCalendarDate, gameClockLabel };

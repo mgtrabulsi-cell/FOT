@@ -551,14 +551,19 @@ export function readNBAScoreboard(payload: unknown): Game[] {
   }).sort((first, second) => Date.parse(first.date) - Date.parse(second.date));
 }
 
-export async function fetchNBAScoreboard(date: string, signal?: AbortSignal): Promise<Game[]> {
+export async function fetchNBAScoreboard(date: string, signal?: AbortSignal, onSchedule?: (games: Game[]) => void): Promise<Game[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T12:00:00Z`))
     || new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) !== date) throw new Error('Choose a valid NBA calendar date.');
   const schedule = fetchScoreboardJSON(`${apiBase}/basketball/nba/scoreboard?dates=${date.replace(/-/g, '')}&limit=100`, signal, 'NBA')
     .then(({ payload, headers }) => readNBAScoreboard(payload).map((game) => ({ ...game,
-      ...(headers.has('x-gamewire-database') ? { sharedSavedAt: headers.get('x-gamewire-saved-at') ?? '' } : {}) })));
+      ...(headers.has('x-gamewire-database') ? { sharedSavedAt: headers.get('x-gamewire-saved-at') ?? '' } : {}) })))
+    .then(games => {
+      if (!signal?.aborted) onSchedule?.(games);
+      return games;
+    });
   const games = await withLiveFeed(schedule, 'NBA', signal);
-  if (!signal?.aborted) saveRenderSnapshot('scoreboard', `NBA:${date}`, { games, nflWeek: null, failedLeagues: [] });
+  if (!signal?.aborted && (games.length || !readRenderSnapshot('scoreboard', `NBA:${date}`)?.games.length))
+    saveRenderSnapshot('scoreboard', `NBA:${date}`, { games, nflWeek: null, failedLeagues: [] });
   return games;
 }
 

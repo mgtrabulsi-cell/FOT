@@ -15,6 +15,7 @@ type SimulationSpreadGrade = 'covered' | 'missed' | 'push' | 'pending' | 'unavai
 export type SimulationResultsGraphicSnapshot = {
   kind: SimulationResultsGraphicKind; capturedAt: string; slate: string; statistic: string; minimum?: number;
   touchdownRanking?: 'longest-odds' | 'highest-projection';
+  pregameTouchdowns?: true;
   record: SimulationWinnerRecord; verified: number; pending: number; excluded: number;
   rows: Array<{ title: string; context: string; away: string; home: string; simulated: string; actual: string; difference: string;
     touchdownOdds?: NFLTouchdownOdds;
@@ -27,6 +28,37 @@ export type SimulationResultsGraphicSnapshot = {
 };
 
 export type SimulationSlateForecast = { eventId: string; forecast?: NFLGameSimulation; error?: string };
+
+export function pregameTouchdownSnapshot(games: Game[], forecasts: SimulationSlateForecast[],
+  odds: NFLTouchdownOdds[], now = Date.now()): SimulationResultsGraphicSnapshot {
+  let ready = 0;
+  const rows = [...games].sort((first, second) => Date.parse(first.date) - Date.parse(second.date)).flatMap(game => {
+    const forecast = forecasts.find(entry => entry.eventId === game.eventId)?.forecast;
+    const kickoff = Date.parse(game.date);
+    if (forecast?.status !== 'ready' || forecast.eventId !== game.eventId || Date.parse(forecast.kickoff) !== kickoff
+      || !(Date.parse(forecast.forecastAt ?? '') < kickoff)) return [];
+    const scenario = selectedSimulationScenario(forecast);
+    if (scenario?.away?.id !== game.away.id || scenario?.home?.id !== game.home.id) return [];
+    ready++;
+    return [scenario.away, scenario.home].flatMap(team => {
+      if (!team.totals) return [];
+      const box = roundedSimulationBox({ ...team, totals: team.totals });
+      return team.players.flatMap(player => {
+        const line = box.players[player.id];
+        const touchdowns = (line?.rushingTouchdowns ?? 0) + (line?.receivingTouchdowns ?? 0);
+        if (player.issue || touchdowns <= 0) return [];
+        const ambiguous = team.players.some(other => other.name === player.name && other.id !== player.id);
+        return [{ title: player.name, context: `${player.position} | ${team.abbr} | ${game.away.abbr} at ${game.home.abbr}`,
+          away: game.away.abbr, home: game.home.abbr, simulated: `${touchdowns} TD`, actual: '', difference: '',
+          touchdownOdds: ambiguous ? undefined : savedNFLTouchdownOdds(odds, game.eventId, game.date, player.name) }];
+      });
+    });
+  });
+  if (!rows.length) throw new Error('No simulated touchdown calls are available for this slate yet. Try again when forecasts are ready.');
+  return { kind: 'touchdowns', pregameTouchdowns: true, capturedAt: new Date(now).toISOString(), slate: simulationSlateDates(games),
+    statistic: 'Projected touchdown scorers', record: simulationWinnerRecord([]), verified: ready, pending: games.length - ready,
+    excluded: 0, rows, sections: [{ title: 'Projected touchdown calls', note: 'Published rushing and receiving touchdown calls.', rows }] };
+}
 
 export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlateForecast[],
   ranking: NonNullable<SimulationResultsGraphicSnapshot['touchdownRanking']>, odds: NFLTouchdownOdds[], now = Date.now()): SimulationResultsGraphicSnapshot {
@@ -60,10 +92,7 @@ export function rankedTouchdownSnapshot(games: Game[], forecasts: SimulationSlat
     || a.title.localeCompare(b.title));
   const rows = ranked.slice(0, 10);
   if (!rows.length) throw new Error(ranking === 'longest-odds' ? 'No saved pregame anytime TD odds match the selected simulations.' : 'No saved simulations have eligible anytime TD projections.');
-  const dates = games.map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b);
-  const date = (value: number) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).format(value);
-  const slate = dates[0] === dates[dates.length - 1] ? `${date(dates[0])} ET` : `${date(dates[0])} - ${date(dates[dates.length - 1])} ET`;
-  return { kind: 'touchdowns', capturedAt: new Date(now).toISOString(), slate, record: simulationWinnerRecord([]),
+  return { kind: 'touchdowns', capturedAt: new Date(now).toISOString(), slate: simulationSlateDates(games), record: simulationWinnerRecord([]),
     verified: 0, pending: 0, excluded: 0, touchdownRanking: ranking, statistic: 'Projected touchdowns', rows,
     sections: [{ title: 'Projected touchdown scorers', note: '', rows }] };
 }
@@ -74,7 +103,7 @@ export async function renderSimulationTouchdownGraphics(snapshot: SimulationResu
   for (let index = 0; index < count; index++) {
     const rows = snapshot.rows.slice(index * 10, (index + 1) * 10);
     slides.push(await renderSimulationResultsGraphic({ ...snapshot, rows,
-      sections: [{ title: 'Touchdown calls that scored', note: snapshot.sections?.[0]?.note ?? '', rows }],
+      sections: [{ title: snapshot.sections?.[0]?.title ?? 'Touchdown calls that scored', note: snapshot.sections?.[0]?.note ?? '', rows }],
       page: { index: index + 1, count, offset: index * 10, total: snapshot.rows.length } }));
   }
   return slides;
@@ -248,13 +277,18 @@ export function simulationWinnerRecord(games: SimulationAccuracyGame[]): Simulat
   return record;
 }
 
+function simulationSlateDates(games: Game[]) {
+  const dates = games.map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!dates.length) throw new Error('Choose a valid NFL slate before downloading simulation results.');
+  const date = (value: number) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).format(value);
+  return `${date(dates[0])}${date(dates[0]) === date(dates[dates.length - 1]) ? '' : ` - ${date(dates[dates.length - 1])}`} ET`;
+}
+
 export function simulationResultsGraphicSnapshot(report: SimulationAccuracyReport, games: Game[],
   kind: Exclude<SimulationResultsGraphicKind, 'slate' | 'winners' | 'player-summary'>, stat: keyof SimulationStat, now = Date.now()): SimulationResultsGraphicSnapshot {
   if (!games.length || !Number.isFinite(now) || games.some(game => !Number.isFinite(Date.parse(game.date))))
     throw new Error('Choose a valid NFL slate before downloading simulation results.');
-  const dates = games.map(game => Date.parse(game.date)).sort((a, b) => a - b);
-  const date = (value: number) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }).format(value);
-  const slate = dates[0] === dates[dates.length - 1] ? `${date(dates[0])} ET` : `${date(dates[0])} - ${date(dates[dates.length - 1])} ET`;
+  const slate = simulationSlateDates(games);
   const rows = kind === 'games'
     ? [...report.games].sort((a, b) => a.error - b.error || a.eventId.localeCompare(b.eventId)).slice(0, 3).map(game => ({
       title: `${game.away.abbr} at ${game.home.abbr}`, context: `${game.away.name} / ${game.home.name}`,
@@ -367,7 +401,7 @@ export async function renderSimulationResultsGraphic(snapshot: SimulationResults
   ctx.letterSpacing = '4px';
   text(touchdowns ? snapshot.touchdownRanking === 'longest-odds' ? `TOP ${snapshot.rows.length} - LONGEST TD ODDS`
     : snapshot.touchdownRanking ? `TOP ${snapshot.rows.length} - ANYTIME TD PROBABILITY`
-    : `TOUCHDOWN CALLS - ${snapshot.page?.total ?? snapshot.rows.length} SCORERS` : playerSummary ? 'PLAYER RESULTS - TOP 3 PER CATEGORY' : fullSlate ? `FULL SLATE - ${snapshot.rows.length} GAMES` : snapshot.kind === 'performances' ? `${snapshot.rows.length} FULL PLAYER PERFORMANCES`
+    : `${snapshot.pregameTouchdowns ? 'PREGAME ' : ''}TOUCHDOWN CALLS - ${snapshot.page?.total ?? snapshot.rows.length} SCORERS` : playerSummary ? 'PLAYER RESULTS - TOP 3 PER CATEGORY' : fullSlate ? `FULL SLATE - ${snapshot.rows.length} GAMES` : snapshot.kind === 'performances' ? `${snapshot.rows.length} FULL PLAYER PERFORMANCES`
     : `TOP ${snapshot.rows.length} ${snapshot.kind === 'games' ? 'GAME SIMULATIONS' : 'PLAYER SIMULATIONS'}`, 60, 126, 25, 678, muted, true);
   ctx.letterSpacing = '0px';
   text(snapshot.slate, 60, 153, 17, 678, muted);
@@ -387,9 +421,9 @@ export async function renderSimulationResultsGraphic(snapshot: SimulationResults
     text('GAMES', 650, 242, 17, 138, muted, true, 'center');
   }
   if (touchdowns) {
-    text(snapshot.touchdownRanking ? 'RUSH + REC TD ESTIMATES' : `VERIFIED SCORERS${snapshot.page ? ` / SLIDE ${snapshot.page.index} OF ${snapshot.page.count}` : ''}`, 44, 210, 14, 295, blue, true);
+    text(snapshot.touchdownRanking ? 'RUSH + REC TD ESTIMATES' : `${snapshot.pregameTouchdowns ? 'PROJECTED SCORERS' : 'VERIFIED SCORERS'}${snapshot.page ? ` / SLIDE ${snapshot.page.index} OF ${snapshot.page.count}` : ''}`, 44, 210, 14, 295, blue, true);
     text('SIM TD', 360, 210, 14, 90, muted, false, 'center');
-    if (!snapshot.touchdownRanking) text('ACTUAL TD', 465, 210, 14, 100, muted, false, 'center');
+    if (!snapshot.touchdownRanking && !snapshot.pregameTouchdowns) text('ACTUAL TD', 465, 210, 14, 100, muted, false, 'center');
     text('ANYTIME TD', 590, 210, 14, 155, muted, false, 'center');
     snapshot.rows.forEach((row, index) => {
       const y = 230 + index * 60;
@@ -403,8 +437,10 @@ export async function renderSimulationResultsGraphic(snapshot: SimulationResults
       if (row.touchdownOdds) text(row.touchdownOdds.provider, 590, y + 40, 11, 155, muted, false, 'center');
     });
     text('Saved pregame sportsbook odds / Unavailable = no verified saved price', 44, 879, 14, 680, muted);
-    text('+ means the other TD category is unavailable; shown total is a verified minimum.', 44, 903, 12, 680, muted);
-    text(`${snapshot.pending} pending games / ${snapshot.excluded} excluded`, 44, 930, 13, 500, muted);
+    text(snapshot.pregameTouchdowns ? 'Projected rushing and receiving touchdowns only. Passing TDs are not included.'
+      : '+ means the other TD category is unavailable; shown total is a verified minimum.', 44, 903, 12, 680, muted);
+    text(snapshot.pregameTouchdowns ? `${snapshot.verified}/${snapshot.verified + snapshot.pending} game simulations ready / ${snapshot.pending} unavailable`
+      : `${snapshot.pending} pending games / ${snapshot.excluded} excluded`, 44, 930, 13, 500, muted);
     text('gamewire.us', 600, 930, 18, 130, white, true);
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
       : reject(new Error('Your browser could not export the touchdown slide. Retry.')), 'image/png'));

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { loadGameSimulation, readSavedGameSimulation } from './services/gamewireBot';
+import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import type { Game } from './services/sportsData';
 import type { NFLGameSimulation } from '../supabase/functions/_shared/nflSimulation';
 
@@ -9,9 +10,13 @@ export function useNFLBoardSimulations(games: Game[], enabled: boolean) {
 export function useBoardSimulations<T extends { eventId: string; kickoff: string; status: string; forecastAt: string | null; refreshing?: boolean }>(
   games: Game[], enabled: boolean, loadSimulation: (game: Game, signal: AbortSignal) => Promise<T>,
   readSimulation: (game: Game) => Promise<T | null>,
+  refreshOnResume = false,
 ) {
   const [simulations, setSimulations] = useState<Record<string, T>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [revision, setRevision] = useState(0);
+  useEffect(() => enabled && refreshOnResume ? subscribeForegroundRefresh(() => setRevision(value => value + 1)) : undefined,
+    [enabled, refreshOnResume]);
   const rememberSimulation = useCallback((result: T, clearError = true) => {
     setSimulations(previous => {
       const saved = previous[result.eventId], sameGame = saved && Date.parse(saved.kickoff) === Date.parse(result.kickoff);
@@ -58,8 +63,8 @@ export function useBoardSimulations<T extends { eventId: string; kickoff: string
       if (!inFlight) void load();
     };
     void load();
-    window.addEventListener('online', reconnect);
-    return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); window.removeEventListener('online', reconnect); };
-  }, [scope, enabled, rememberSimulation, loadSimulation, readSimulation]);
+    if (!refreshOnResume) window.addEventListener('online', reconnect);
+    return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); if (!refreshOnResume) window.removeEventListener('online', reconnect); };
+  }, [scope, enabled, rememberSimulation, loadSimulation, readSimulation, revision, refreshOnResume]);
   return { simulations, errors, rememberSimulation };
 }

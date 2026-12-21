@@ -9,17 +9,32 @@ import type { SimulationStat } from '../supabase/functions/_shared/nflSimulation
 import { fetchNFLClosingSpread } from './services/nflClosingSpread';
 import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { loadSavedNFLTouchdownOdds } from './services/nflTouchdownOdds';
-import { rankedTouchdownSnapshot } from './services/nflSimulationResultsGraphic';
+import { pregameTouchdownSnapshot, rankedTouchdownSnapshot } from './services/nflSimulationResultsGraphic';
 
 export default function NFLSimulationResultsDownloads({ games, stat }: { games: Game[]; stat: keyof SimulationStat; week?: number }) {
   const access = useSimulationGraphicAccess();
   const requests = useRef(new Set<AbortController>());
   useEffect(() => () => { for (const controller of requests.current) controller.abort(); }, [access.allowed]);
-  const generate = async (kind: SimulationResultsGraphicKind | 'longest-odds' | 'highest-projection') => {
+  const generate = async (kind: SimulationResultsGraphicKind | 'longest-odds' | 'highest-projection' | 'pregame-touchdowns') => {
     if (!access.allowed) throw new Error('Simulation graphics are restricted to the owner and admins.');
     const controller = new AbortController();
     requests.current.add(controller);
     try {
+      if (kind === 'pregame-touchdowns') {
+        const signal = controller.signal;
+        const slate = games.map(game => ({ ...game, date: originalNFLKickoff(game) ?? game.date }));
+        const [forecasts, odds] = await Promise.all([
+          Promise.all(slate.map(async game => {
+            try { return { eventId: game.eventId, forecast: await loadGameSimulation(game, signal) }; }
+            catch { signal.throwIfAborted(); return { eventId: game.eventId }; }
+          })),
+          loadSavedNFLTouchdownOdds(slate, signal).catch(() => { signal.throwIfAborted(); return []; }),
+        ]);
+        signal.throwIfAborted();
+        const slides = await renderSimulationTouchdownGraphics(pregameTouchdownSnapshot(slate, forecasts, odds));
+        signal.throwIfAborted();
+        return slides;
+      }
       if (kind === 'longest-odds' || kind === 'highest-projection') {
         const signal = controller.signal;
         const odds = await loadSavedNFLTouchdownOdds(games, signal);
@@ -72,6 +87,12 @@ export default function NFLSimulationResultsDownloads({ games, stat }: { games: 
   if (!access.allowed) return access.error ? <p role="alert">{access.error}</p> : null;
   return <section className="nfl-simulation-results-downloads" aria-label="Instagram simulation results graphics">
     <h4>Instagram graphics</h4>
+    {games.some(game => game.status === 'UPCOMING') && <div><ResultsGraphicDownload
+      generate={() => generate('pregame-touchdowns')} disabled={false} filename="GameWire-Weekly-Pregame-Touchdown-Calls.png"
+      label="Create Graphic · All simulated touchdown calls"
+      description="Every projected rushing and receiving scorer for the selected week · 10 per Instagram slide"
+      alt="All pregame simulated touchdown calls with team, matchup and saved anytime touchdown odds"
+      snapshotNote="Missing forecasts are identified in the slate coverage shown on each slide." /></div>}
     <div>{(['longest-odds', 'highest-projection'] as const).map(kind => <ResultsGraphicDownload key={kind}
       generate={() => generate(kind)} disabled={false} filename={`GameWire-Touchdowns-${kind}.png`}
       label={kind === 'longest-odds' ? 'Download · Top 10 longest TD odds' : 'Download · Top 10 highest TD probabilities'}

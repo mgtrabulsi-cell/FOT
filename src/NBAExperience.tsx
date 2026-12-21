@@ -16,7 +16,7 @@ import { nbaPreviousGame } from './services/nbaBackToBack';
 import { nbaLiveScore } from './services/nbaLiveScore';
 import NBAGameSimulation, { NBADailyPerformers, NBASimulationResults } from './NBAGameSimulation';
 import { useBoardSimulations } from './useNFLBoardSimulations';
-import { loadNBASimulation, readSavedNBASimulation } from './services/nbaSimulation';
+import { loadNBASimulation, readCachedNBASimulation, readSavedNBASimulation } from './services/nbaSimulation';
 import { gameClockLabel, nbaCalendarDate } from './services/sportsData';
 import {
   fetchNBALeague, fetchNBAPlayerProfile, fetchNBAPointsPerGame, fetchNBARoster, fetchNBASummary, fetchNBATeamSeason,
@@ -407,9 +407,9 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
   const claimedSimulationId = guest ? readGuestSimulationClaim('NBA') : null;
   const isLockedSimulation = (eventId: string) => guest && (eventId === restrictedSimulationId || !!claimedSimulationId && eventId !== claimedSimulationId);
   const simulations = useBoardSimulations(nbaGames, !guest && mode === 'wire' && (boardView !== 'results' || tab === 'simulation'),
-    loadNBASimulation, readSavedNBASimulation);
+    loadNBASimulation, readSavedNBASimulation, true);
   const currentForecasts = nbaGames.flatMap(game => {
-    const saved = simulations.simulations[game.eventId];
+    const saved = simulations.simulations[game.eventId] ?? (!guest ? readCachedNBASimulation(game) : undefined);
     return saved && Date.parse(saved.kickoff) === Date.parse(game.date) && saved.homeTeamId === game.home.id && saved.awayTeamId === game.away.id ? [saved] : [];
   });
   const simulationFor = (game: Game) => currentForecasts.find(row => row.eventId === game.eventId);

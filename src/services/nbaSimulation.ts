@@ -21,13 +21,8 @@ const parse = (game: Game, value: unknown) => readNBAGameSimulation(value, game.
 const scope = (game: Game) => ({ eventId: game.eventId, kickoff: game.date, homeTeamId: game.home.id, awayTeamId: game.away.id });
 async function request(body: Record<string, unknown>, signal: AbortSignal, allowGuest = false): Promise<unknown> {
   signal.throwIfAborted();
-  if (!supabase) throw new Error('NBA simulation account services are not configured.');
-  const session = await supabase.auth.getSession();
-  if (session.error) throw session.error;
-  const account = session.data.session?.user.is_anonymous ? null : session.data.session;
-  if (!account && !allowGuest) throw new Error('Sign in to view GamewAIre NBA simulations.');
-  if (!account) body = { ...body, guestId: await guestSimulationId() };
-  signal.throwIfAborted();
+  const client = supabase;
+  if (!client) throw new Error('NBA simulation account services are not configured.');
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort = () => controller.abort();
@@ -36,9 +31,16 @@ async function request(body: Record<string, unknown>, signal: AbortSignal, allow
     signal.addEventListener('abort', abort, { once: true });
     timer = setTimeout(() => { reject(new Error('NBA simulation refresh timed out. Saved forecasts remain available.')); controller.abort(); }, 15000);
   });
-  try {
-    const result = await Promise.race([supabase.functions.invoke<unknown>('nba-simulation', { body, signal: controller.signal,
-      headers: account ? { Authorization: `Bearer ${account.access_token}` } : undefined }), deadline]);
+  const fetchForecast = async () => {
+    const session = await client.auth.getSession();
+    controller.signal.throwIfAborted();
+    if (session.error) throw session.error;
+    const account = session.data.session?.user.is_anonymous ? null : session.data.session;
+    if (!account && !allowGuest) throw new Error('Sign in to view GamewAIre NBA simulations.');
+    const payload = account ? body : { ...body, guestId: await guestSimulationId() };
+    controller.signal.throwIfAborted();
+    const result = await client.functions.invoke<unknown>('nba-simulation', { body: payload, signal: controller.signal,
+      headers: account ? { Authorization: `Bearer ${account.access_token}` } : undefined });
     if (result.error) {
       if (result.error.context instanceof Response) {
         const detail: unknown = await result.error.context.json();
@@ -48,10 +50,15 @@ async function request(body: Record<string, unknown>, signal: AbortSignal, allow
     }
     if (!result.data) throw new Error('NBA simulation returned an empty response.');
     return result.data;
-  } finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
+  };
+  try { return await Promise.race([fetchForecast(), deadline]); }
+  finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
+}
+export function readCachedNBASimulation(game: Game) {
+  return memory.get(key(game));
 }
 export async function readSavedNBASimulation(game: Game): Promise<NBAGameSimulation | null> {
-  const cached = memory.get(key(game));
+  const cached = readCachedNBASimulation(game);
   if (cached) return cached;
   try {
     const value = await storage.load(key(game));
@@ -65,14 +72,15 @@ export async function readSavedNBASimulation(game: Game): Promise<NBAGameSimulat
 }
 export async function loadNBASimulation(game: Game, signal: AbortSignal, allowGuest = false): Promise<NBAGameSimulation> {
   if (allowGuest) {
-    await guestSimulationId();
-    const previewKey = guestPreviewKey(game);
+    const initialKey = guestPreviewKey(game), previewDate = nbaCalendarDate();
     try {
       const result = parse(game, await request({ action: 'simulation', ...scope(game) }, signal, true));
-      if (result.status === 'ready' && previewKey && previewKey === guestPreviewKey(game)) guestPreview = { key: previewKey, forecast: result };
+      const previewKey = guestPreviewKey(game);
+      if (result.status === 'ready' && previewKey && (!initialKey || previewKey === initialKey) && previewDate === nbaCalendarDate())
+        guestPreview = { key: previewKey, forecast: result };
       return result;
     } catch (error) {
-      if (error instanceof Error && error.message === guestSimulationLimit && guestPreview?.key === previewKey) guestPreview = undefined;
+      if (error instanceof Error && error.message === guestSimulationLimit && guestPreview?.key === initialKey) guestPreview = undefined;
       throw error;
     }
   }

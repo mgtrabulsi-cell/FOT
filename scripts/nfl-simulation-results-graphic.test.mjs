@@ -338,19 +338,23 @@ test('Each download refreshes the entire selected week and uses the fresh winner
       simulationSlateGraphicSnapshot: h.simulationSlateGraphicSnapshot,
       simulationPlayerSummarySnapshot: h.simulationPlayerSummarySnapshot,
       simulationTouchdownSnapshot: h.simulationTouchdownSnapshot,
+      pregameTouchdownSnapshot: (games, forecasts) => ({ kind: 'touchdowns', pregameTouchdowns: true,
+        eventIds: games.map(game => game.eventId), forecastCount: forecasts.length }),
       renderSimulationTouchdownGraphics: async snapshot => [new Blob([JSON.stringify(snapshot)])],
       renderSimulationResultsGraphic: async snapshot => new Blob([JSON.stringify(snapshot)]) };
     if (name.includes('nflTouchdownOdds')) return { loadSavedNFLTouchdownOdds: async () => [] };
+    if (name.includes('nflOriginalKickoff')) return { originalNFLKickoff: () => undefined };
     return {};
   } });
   const code = ts.transpileModule(readFileSync(new URL('../src/NFLSimulationResultsDownloads.tsx', import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInContext(code, context);
   const tree = context.exports.default({ games: scopes, stat: 'receptions' });
-  const pregame = context.exports.default({ games: scopes.map(game => ({ ...game, status: 'UPCOMING' })), stat: 'receptions' });
+  const pregameGames = ['11', '12'].map(id => slateGame(id, 0, 0, 'UPCOMING'));
+  const pregame = context.exports.default({ games: pregameGames, stat: 'receptions' });
   assert.deepEqual(Array.from(pregame.props.children.filter(node => node?.type === 'div')
     .flatMap(node => node.props.children), node => node.props.label),
-  ['Download · Top 10 longest TD odds', 'Download · Top 10 highest TD probabilities']);
+  ['Create Graphic · All simulated touchdown calls', 'Download · Top 10 longest TD odds', 'Download · Top 10 highest TD probabilities']);
   const buttons = tree.props.children.filter(node => node.type === 'div').flatMap(node => node.props.children)
     .filter(node => !node.props.label.includes('Top 10'));
   const first = JSON.parse(await (await buttons[0].props.generate()).text());
@@ -394,6 +398,11 @@ test('Each download refreshes the entire selected week and uses the fresh winner
   assert.equal(touchdown.kind, 'touchdowns');
   assert.equal(fetched.length, before, 'Scorer-only slides do not fetch extra archives for a removed record');
   assert.equal(touchdown.rows.length, 1);
+  const pregameButton = pregame.props.children.flatMap(node => node?.props?.children ?? [])
+    .find(node => node?.props?.label === 'Create Graphic · All simulated touchdown calls');
+  const [pregameSlide] = await pregameButton.props.generate();
+  assert.deepEqual(JSON.parse(await pregameSlide.text()), { kind: 'touchdowns', pregameTouchdowns: true,
+    eventIds: pregameGames.map(game => game.eventId), forecastCount: pregameGames.length });
   graphicAccess = false;
   assert.equal(context.exports.default({ games: scopes, stat: 'receptions' }), null);
   assert.equal(calls, 8, 'Public viewers cannot mount or generate the weekly download controls');
@@ -411,6 +420,26 @@ const savedForecast = (game, home, away) => ({
   eventId: game.eventId, kickoff: game.date, status: 'ready', qbMatchup: { scenarioId: 'published' },
   scenarios: [{ id: 'alternative', home: { score: { mean: 99 } }, away: { score: { mean: 0 } } },
     { id: 'published', home: { score: { mean: home } }, away: { score: { mean: away } } }],
+});
+test('Pregame scorer slides follow every rounded TD call, exclude passing TDs and report missing forecasts', async () => {
+  const playerLines = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [String(index), { rushingTouchdowns: 1 }]));
+  Object.assign(playerLines, { '0': { rushingTouchdowns: 1, receivingTouchdowns: 1 }, '11': { passingTouchdowns: 3 } });
+  const h = graphicHarness({ roundedSimulationBox: () => ({ players: playerLines }) });
+  const game = slateGame('1', 0, 0, 'UPCOMING'), missing = { ...game, eventId: '2' };
+  const forecast = savedForecast(game, 27, 20);
+  forecast.forecastAt = new Date(Date.parse(game.date) - 60000).toISOString();
+  Object.assign(forecast.scenarios[1].away, { id: game.away.id });
+  Object.assign(forecast.scenarios[1].home, { id: game.home.id, abbr: 'HOM', totals: {}, players:
+    Array.from({ length: 12 }, (_, index) => ({ id: String(index), name: `Player ${index}`, position: 'RB' })) });
+  const snapshot = h.pregameTouchdownSnapshot([game, missing], [{ eventId: game.eventId, forecast }], [], now);
+  assert.equal(snapshot.rows.length, 11);
+  assert.equal(snapshot.rows[0].simulated, '2 TD');
+  assert.equal(snapshot.pending, 1);
+  assert.equal((await h.renderSimulationTouchdownGraphics(snapshot)).length, 2);
+  assert.ok(h.drawn.includes('#11 Player 10'));
+  assert.ok(h.drawn.includes('1/2 game simulations ready / 1 unavailable'));
+  assert.ok(!h.drawn.includes('ACTUAL TD'));
+  assert.throws(() => h.pregameTouchdownSnapshot([game], [{ eventId: game.eventId, forecast: { ...forecast, forecastAt: game.date } }], []), /No simulated touchdown calls/);
 });
 test('Highest anytime TD probability includes players without odds', () => {
   const h = graphicHarness({ roundedSimulationBox: () => ({ players: Object.fromEntries(
