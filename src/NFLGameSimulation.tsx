@@ -32,8 +32,7 @@ function TeamSimulation({ team, game, projectedScore }: { team: SimulationTeamRe
   const box = roundedSimulationBox({ ...team, totals: team.totals }, projectedScore);
   return (
     <section className="nfl-simulation-team">
-      <header className="nfl-simulation-team-title"><span>{team.abbr}</span><h3>{team.name}</h3><b>{box.score}</b></header>
-      {team.players.some(player => player.estimate) && <p className="nfl-simulation-caption">Team-position estimates are uncalibrated role estimates based on verified NFL team production, not personal game histories.</p>}
+      <header className="nfl-simulation-team-title"><span>{team.abbr}</span><h3>{team.name}</h3></header>
       {groups.map(group => {
         const players = team.players.filter(player => group.positions.includes(player.position));
         if (group.title === 'Receiving') players.sort((a, b) =>
@@ -50,7 +49,7 @@ function TeamSimulation({ team, game, projectedScore }: { team: SimulationTeamRe
               <th scope="row"><button type="button" className="nfl-simulation-player-link"
                 aria-label={`View ${player.name} game log`} aria-expanded={selectedLog?.playerId === player.id && selectedLog.group === group.title}
                 onClick={() => setSelectedLog(current => current?.playerId === player.id && current.group === group.title ? null : { playerId: player.id, group: group.title })}>{player.name}</button>
-                <small>{player.position}{player.estimate ? ' · Team-position estimate' : ''}{player.issue ? ' · Unavailable' : ''}</small></th>
+                <small>{player.position}{player.issue ? ' · Unavailable' : ''}</small></th>
               {group.columns.map(key => <td key={key}>{box.players[player.id][key] !== undefined
                 ? <b>{box.players[player.id][key]}</b> : <span aria-label="No supported projection">—</span>}</td>)}
             </tr>)}</tbody>
@@ -104,7 +103,7 @@ function TeamEvidence({ team }: { team: SimulationTeamResult }) {
       </details>;
 }
 
-export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onScenarioChange, onGuestRestricted, guest = false }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onScenarioChange?: (scenarioId: string) => void; onGuestRestricted?: (eventId: string) => void; guest?: boolean }) {
+export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onDisplayedForecast, onScenarioChange, onGuestRestricted, guest = false }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onDisplayedForecast?: (forecast: NFLGameSimulation | null) => void; onScenarioChange?: (scenarioId: string) => void; onGuestRestricted?: (eventId: string) => void; guest?: boolean }) {
   const originalKickoff = originalNFLKickoff(game);
   const graphicAccess = useSimulationGraphicAccess();
   const [response, setResponse] = useState<NFLGameSimulation | null>(initialSimulation ?? null);
@@ -207,19 +206,13 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     const { data } = supabase.auth.onAuthStateChange(() => { ++revision; setAdmin(false); window.setTimeout(() => { if (active) refresh(); }, 0); });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [guest]);
+  useEffect(() => {
+    onDisplayedForecast?.(displayed);
+    return () => onDisplayedForecast?.(null);
+  }, [displayed, onDisplayedForecast]);
   if (guest && error === guestSimulationLimit) return <LockedGameSimulation game={game} />;
   return (
     <section className="nfl-simulation" aria-labelledby="nfl-simulation-heading">
-      {scenario?.home && scenario.away && <div className="nfl-simulation-scoreboard" role="group" aria-label="Projected final score">
-        <p>Projected final score{projectedScore?.overtime ? ' · F/OT' : ''}</p>
-        <div className="nfl-simulation-scores">
-          {[scenario.away, scenario.home].map((team, index) => <div key={team.id}>
-            <b>{team.abbr}</b><span>{team.name}</span><strong>{(index === 0 ? projectedScore?.away : projectedScore?.home) ?? '—'}</strong>
-            <small className="nfl-simulation-win-share">{(team.winProbability * 100).toFixed(1)}% simulated win chance</small>
-          </div>)}
-        </div>
-        {scenario.tieProbability != null && scenario.tieProbability > 0 && <p>{(scenario.tieProbability * 100).toFixed(1)}% simulated tie chance</p>}
-      </div>}
       {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' &&
         <div className="nfl-simulation-team-switch" role="group" aria-label="Projected box score team">
           {[scenario.away, scenario.home].map(team => <button key={team.id} type="button"
@@ -227,7 +220,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
             <span>{team.abbr}</span><b>{team.name}</b>
           </button>)}
         </div>}
-      {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' && <div className="nfl-simulation-teams">
+      {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' && <div className="nfl-simulation-teams wire-simulation-box">
         <h3 className="wire-box-title">Projected Box Score</h3>
         <div role="region" aria-label={`${selectedTeam.name} projected box score`}>
           <TeamSimulation key={`${game.eventId}:${selectedTeam.id}`} team={selectedTeam} game={game} projectedScore={projectedScore ? selectedTeam.id === scenario.home.id ? projectedScore.home : projectedScore.away : undefined} />

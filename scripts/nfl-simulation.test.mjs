@@ -823,7 +823,8 @@ test('Team-position estimates unlock rookie QB scenarios without fabricating per
   assert.ok(baselines[0].teams.find(team => team.id === '1').players.every(player => player.id !== '11'));
   assert.ok(baselines[0].teams.some(team => team.players.length > 0), 'Verified teammates keep their original baselines');
   const markup = simulationMarkup(payload, '', '', false, game.home.id);
-  assert.match(markup, /Team-position estimate/);
+  assert.match(markup, /projected box score/);
+  assert.doesNotMatch(markup, /Team-position estimate/);
 });
 test('Position priors retain supported markets, reject sparse evidence and never borrow another position or opponent', () => {
   const f = fixture(), player = f.players.find(player => player.id === '13');
@@ -1912,7 +1913,7 @@ test('Simulation team buttons retain the visible team across provider-selected Q
   const html = simulationMarkup(data, '', '', false, game.home.id);
   assert.match(html, /aria-label="Home Team projected box score"/);
   assert.doesNotMatch(html, /aria-label="Away Team passing projections"/);
-  assert.match(html, /aria-label="Projected final score"/);
+  assert.doesNotMatch(html, /aria-label="Projected final score"|simulated tie chance/);
 });
 test('Runtime refresh errors retain the last verified forecast, while leaving aborts stale requests and polling', async () => {
   const f = fixture(), data = response(simulateNFLGame(game, f.history, f.players, f.observations, 500));

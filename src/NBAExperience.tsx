@@ -530,17 +530,17 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
       {[item.away, item.home].map((side) => <span className={item.status === 'FINAL' && side.score < (side.id === item.away.id ? item.home.score : item.away.score) ? 'is-loser' : undefined} key={side.id}><TeamAbbrMark abbr={side.abbr} color={side.color} name={side.name} /><b>{side.abbr}</b><strong>{item.status === 'UPCOMING' ? '—' : side.score}</strong></span>)}
       <em className="nba-wheel-selection">{game?.id === item.id ? 'Viewing matchup' : 'View matchup'}</em>
     </button>)}</ScrollRow>{!visibleGames.length && <p>No matchups match your search. Player searches apply to the roster below.</p>}</>}
-    {game && showingDetails && <><GuestMatchupSignup game={game} locked={mode === 'wire' && tab === 'simulation' && isLockedSimulation(game.eventId)}><div className="nba-matchup matchup-scoreboard">
+    {game && showingDetails && <><GuestMatchupSignup game={game} locked={mode === 'wire' && tab === 'simulation' && isLockedSimulation(game.eventId)}><div className={`nba-matchup matchup-scoreboard${tab === 'simulation' ? ' wire-simulation-scoreboard' : ''}`}>
       <div className={`matchup-side matchup-away${awayLost ? ' is-loser' : ''}`}>
         <TeamAbbrMark large abbr={game.away.abbr} color={game.away.color} name={game.away.name} />
         <div className="matchup-identity"><strong>{onOpenTeamLog ? <button type="button" className="team-game-log-link" aria-label={`View ${game.away.name} game log`} onClick={() => onOpenTeamLog(game.away, game.seasonYear)}>{game.away.name}</button> : game.away.name}</strong><small>{game.away.record || 'Away'}</small><BackToBackBadge game={game} team={game.away} previousGames={previousGames} /></div>
         <FavoriteButton target={nbaTeamFavorite(game.away)} favorites={favorites} toggle={onToggleFavorite} />
       </div>
       <div className="nba-score matchup-score" aria-live="polite">
-        <b>{upcoming ? matchupProjection ?? 'vs' : <><span className={awayLost ? 'is-loser' : undefined}>{awayScore}</span>{' – '}<span className={homeLost ? 'is-loser' : undefined}>{homeScore}</span></>}</b>
-        {upcoming && matchupProjection && <small>Projected score</small>}
-        <small className={!finalScore && !upcoming ? 'wire-live-clock' : undefined}>{finalScore ? 'FINAL' : upcoming ? gameDate(game.date, true) : gameClockLabel(liveScore?.period || game.period, liveScore?.clock || game.clock)}</small>
-        {!upcoming && matchupProjection && <small>Pregame sim: {matchupProjection}</small>}
+        <b>{tab === 'simulation' ? matchupScore && !isLockedSimulation(game.eventId) ? `${matchupScore.away} – ${matchupScore.home}` : '— – —' : upcoming ? matchupProjection ?? 'vs' : <><span className={awayLost ? 'is-loser' : undefined}>{awayScore}</span>{' – '}<span className={homeLost ? 'is-loser' : undefined}>{homeScore}</span></>}</b>
+        {(tab === 'simulation' || upcoming && matchupProjection) && <small className="wire-simulation-score-label">{tab !== 'simulation' ? 'Projected score' : isLockedSimulation(game.eventId) ? 'Projected score locked' : matchupScore?.overtime ? 'Projected score · F/OT' : 'Projected score'}</small>}
+        {tab !== 'simulation' && <small className={!finalScore && !upcoming ? 'wire-live-clock' : undefined}>{finalScore ? 'FINAL' : upcoming ? gameDate(game.date, true) : gameClockLabel(liveScore?.period || game.period, liveScore?.clock || game.clock)}</small>}
+        {tab !== 'simulation' && !upcoming && matchupProjection && <small>Pregame sim: {matchupProjection}</small>}
       </div>
       <div className={`matchup-side matchup-home${homeLost ? ' is-loser' : ''}`}>
         <div className="matchup-identity"><strong>{onOpenTeamLog ? <button type="button" className="team-game-log-link" aria-label={`View ${game.home.name} game log`} onClick={() => onOpenTeamLog(game.home, game.seasonYear)}>{game.home.name}</button> : game.home.name}</strong><small>{game.home.record || 'Home'}</small><BackToBackBadge game={game} team={game.home} previousGames={previousGames} /></div>

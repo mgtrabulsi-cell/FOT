@@ -25,12 +25,6 @@ export default function LockedGameSimulation({ game }: { game: Game }) {
   const [side, setSide] = useState<'away' | 'home'>('away');
   const tables = game.league === 'NBA' ? nbaTables : nflTables;
   return <section className="nfl-simulation locked-game-simulation" aria-label="Locked GameWire simulation">
-    <div className="nfl-simulation-scoreboard" role="group" aria-label="Locked projected final score">
-      <p>Projected final score</p>
-      <div className="nfl-simulation-scores">{[game.away, game.home].map(team => <div key={team.id}>
-        <b>{team.abbr}</b><span>{team.name}</span><strong aria-hidden="true" className="locked-simulation-value">888</strong>
-      </div>)}</div>
-    </div>
     <header className="nfl-simulation-header">
       <div><h2>Projected box score</h2><p>Daily guest limit reached</p></div>
       <button type="button" className="auth-submit" onClick={() => promptSimulationRegistration(game, true)}>

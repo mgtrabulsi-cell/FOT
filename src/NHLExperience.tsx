@@ -61,13 +61,13 @@ function NHLProjection({ game, date, userId, delay, onResult, controls }: { game
   if (!result) return <p role="status">Projection unavailable: insufficient history or within 30 minutes of puck drop.</p>;
   const [away, home] = game.sides;
   const percent = (value: number) => `${Math.round(value * 100)}%`;
-  return <section className="nba-simulation-panel" aria-label={`${away.abbr} at ${home.abbr} projections`}>
+  return <section className="nba-simulation-panel wire-simulation-box" aria-label={`${away.abbr} at ${home.abbr} projections`}>
     <Scorebug game={game} score={`${result.awayScore} – ${result.homeScore}`} status="Projected score" controls={controls} />
     <p>{home.abbr} win {percent(result.homeWinProbability)} · Overtime {percent(result.overtimeProbability)} · {result.runs.toLocaleString()} simulations</p>
     <p>Team history: {away.abbr} {result.history.away} games · {home.abbr} {result.history.home} games</p>
-    <h3>Simulated Player Box Score</h3>
+    <h3 className="wire-box-title">Projected Box Score</h3>
     <TeamTabs game={game} side={side} select={setSide} />
-    {[game.sides[side]].map(team => <section key={team.id}><h4>{team.name}</h4><div className="nba-table-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table nhl-player-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
+    {[game.sides[side]].map(team => <section className="wire-box-group" key={team.id}><header className="wire-box-group-title"><h4>{team.name}</h4></header><div className="nba-table-scroll wire-box-scroll" role="region" aria-label={`${team.name} simulated box score`} tabIndex={0}><table className="nba-table nhl-player-table wire-projected-table"><thead><tr><th>Player</th><th>G</th><th>A</th><th>PTS</th></tr></thead>
       <tbody>{result.players.filter(player => player.teamId === team.id).sort(byScoring).map(player => <tr key={player.id}><th scope="row">{player.name} {controls && <NHLFavorite item={player} type="player" controls={controls} />}</th><td>{player.goals}</td><td>{player.assists}</td><td>{player.points}</td></tr>)}</tbody>
     </table></div></section>)}
   </section>;
@@ -93,7 +93,8 @@ function Scorebug({ game, score, status, controls }: { game: Game; score: string
     {home && <TeamAbbrMark large abbr={team.abbr} color={team.color} name={team.name} />}
     {controls && <NHLFavorite item={team} type="team" controls={controls} />}
   </div>;
-  return <div className="nba-matchup matchup-scoreboard">{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{status === 'Final' && score !== 'vs' ? <><span className={finalLoser(game, game.sides[0]) ? 'is-loser' : undefined}>{game.sides[0].score}</span>{' – '}<span className={finalLoser(game, game.sides[1]) ? 'is-loser' : undefined}>{game.sides[1].score}</span></> : score}</b><small className={game.live || status === 'Final' ? 'nhl-live-clock' : undefined}>{status}</small></div>{side(game.sides[1], true)}</div>;
+  const projected = status === 'Projected score';
+  return <div className={`nba-matchup matchup-scoreboard${projected ? ' wire-simulation-scoreboard' : ''}`}>{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{status === 'Final' && score !== 'vs' ? <><span className={finalLoser(game, game.sides[0]) ? 'is-loser' : undefined}>{game.sides[0].score}</span>{' – '}<span className={finalLoser(game, game.sides[1]) ? 'is-loser' : undefined}>{game.sides[1].score}</span></> : score}</b><small className={projected ? 'wire-simulation-score-label' : game.live || status === 'Final' ? 'nhl-live-clock' : undefined}>{status}</small></div>{side(game.sides[1], true)}</div>;
 }
 
 function TeamTabs({ game, side, select }: { game: Game; side: number; select: (side: number) => void }) {

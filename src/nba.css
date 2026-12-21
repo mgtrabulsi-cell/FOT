@@ -210,9 +210,6 @@
 .nba-simulation-leader-grid small { color: #bfd0e3; line-height: 1.5; }
 .nba-simulation-leader-grid details { font-size: 11px; color: #bfd0e3; }
 .nba-simulation-leader-grid summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.nba-simulation-score { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
-.nba-simulation-score > div { display: grid; justify-items: center; gap: 8px; padding: 18px; border: 1px solid #31516b; border-radius: 10px; }
-.nba-simulation-score strong { font-size: 40px; color: #55d8a1; }
 .nba-simulation-panel .nba-table th small { display: block; color: #b6c8dd; font-size: 11px; font-weight: 400; white-space: normal; }
 .nba-simulation-panel .nba-table-scroll { max-width: 100%; }
 .nhl-goals { margin-block: 20px; }
@@ -246,7 +243,6 @@ small.wire-wheel-clock.wire-live-clock,
 @media (max-width:760px) {
   .nba-simulation-leader-grid { grid-template-columns: 1fr; }
   .nba-simulation-panel, .nba-simulation-leaders { padding: 12px; }
-  .nba-simulation-score > div { padding: 12px; }
 }
 @media (max-width:480px) {
   .nba-simulation-leaders { padding: 7px 10px; margin-bottom: 10px; font-size: 11px; }
