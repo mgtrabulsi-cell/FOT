@@ -272,7 +272,7 @@ test('NFL box-score colors apply on all screens while detail sizing stays mobile
   for (const rule of mobile.matchAll(/[^{}]*\.nfl-wire-board[^{}]*\{([^{}]*)\}/g))
     assert.doesNotMatch(rule[1], /(?:background|color|box-shadow|border(?:-color|-left|-radius)?)\s*:/, 'Mobile game rows must retain the shared GameWire theme');
   assert.match(mobile, /\.wire-empty-stat \{ display: none/);
-  assert.match(css, /\.wire-box-group-title::before \{[^}]*repeating-linear-gradient/);
+  assert.doesNotMatch(css, /\.wire-box-group-title::before/);
   assert.match(css, /tbody tr:nth-child\(even\):not\(\.nba-box-group\) > \* \{ background: var\(--wire-box-row-alt\)/);
   for (const match of css.matchAll(/\.wire-game-boxscore/g))
     assert.ok(match.index >= start && match.index < end, 'NFL-specific sizing stays mobile-only');

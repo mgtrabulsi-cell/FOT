@@ -84,13 +84,15 @@ test('Wire includes published leans in the shared order and limit, deduplicates 
   assert.deepEqual(cards.map((card) => card.props.lean), [true, false]);
   assert.deepEqual(cards.map((card) => card.props.bestBet), ['Game Lean', 'Top Pick']);
 });
-test('NFL and NBA mount the same expandable Wire picks feature', () => {
+test('NFL, NBA and NHL use the same expandable Wire picks banner', () => {
   const wrapper = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
   assert.match(wrapper, /matchMedia\('\(min-width: 1100px\)'\)/);
-  assert.match(wrapper, /expanded && panel/);
+  assert.match(wrapper, /<WirePicksDropdown>\{panel\}<\/WirePicksDropdown>/);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /<WireWithPicks games=\{nbaGames\} sport="NBA"/);
   assert.match(app, /<WireWithPicks games=\{games\} sport="NFL"/);
+  const hockey = readFileSync(new URL('../src/NHLExperience.tsx', import.meta.url), 'utf8');
+  assert.match(hockey, /<WirePicksDropdown>/);
 });
 
 test('Top Picks start collapsed, mount only on expansion and unmount on collapse at both screen sizes', () => {
@@ -112,7 +114,7 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     vm.runInContext(compiled, context);
     const render = (gameOpen = false) => { slot = 0; return context.exports.default({ children: 'Scores', games: [], sport: 'NBA', teamPicks, gameOpen }); };
     const nodes = (node) => !node || typeof node !== 'object' ? [] : Array.isArray(node)
-      ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+      ? node.flatMap(nodes) : typeof node.type === 'function' ? nodes(node.type(node.props)) : [node, ...nodes(node.props?.children)];
     let tree = nodes(render());
     assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 0);
     const opened = nodes(render(true));

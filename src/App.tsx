@@ -1386,6 +1386,25 @@ function App() {
   if (online && supabase && authLoading && !guestMode) return <SplashScreen onContinueGuest={continueAsGuest} />;
   if (supabase && !authUser && !guestMode) return <AuthScreen connectionError={authRestoreError} onContinueGuest={continueAsGuest} />;
 
+  const hideNFLWeek = sportLeague !== 'NFL' && (view === 'Players' || view === 'Den');
+  const nflWeekControl = <label className={`date-button${hideNFLWeek ? ' sport-week-placeholder' : ''}`} aria-hidden={hideNFLWeek || undefined}>
+    <Clock3 size={15} />
+    <span aria-hidden="true">{selectedNFLWeek === null ? (currentNFLWeek ? `Current · Week ${currentNFLWeek}` : 'Current NFL week') : `Week ${selectedNFLWeek}`}</span>
+    <select aria-label="NFL week" disabled={hideNFLWeek} value={selectedNFLWeek ?? 'current'} onChange={(event) => setSelectedNFLWeek(event.target.value === 'current' ? null : Number(event.target.value))}>
+      <option value="current">{currentNFLWeek ? `Current · Week ${currentNFLWeek}` : 'Current NFL week'}</option>
+      {Array.from({ length: 18 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>Week {week}</option>)}
+    </select>
+    <ChevronDown size={14} />
+  </label>;
+  const nbaDateControls = <><div className="nba-date-navigation" role="group" aria-label="NBA date navigation"><label className="league-date-label" htmlFor="nba-date">NBA date (Eastern)</label><button type="button" className="nba-date-arrow" aria-label="Previous NBA day" title="Previous day" disabled={selectedNBADate <= '2000-01-01'} onClick={() => {
+    setNBADateOverride(true); setSelectedNBADate((date) => shiftNBACalendarDate(date, -1)); setNBASelectedGameId(null);
+  }}><ChevronLeft size={16} aria-hidden="true" /></button><input id="nba-date" type="date" aria-label="NBA date (Eastern)" title="NBA date (Eastern)" value={selectedNBADate} min="2000-01-01" max="2200-12-31" onChange={(event) => {
+    if (!event.target.value) return;
+    setNBADateOverride(true); setSelectedNBADate(event.target.value); setNBASelectedGameId(null);
+  }} /><button type="button" className="nba-date-arrow" aria-label="Next NBA day" title="Next day" disabled={selectedNBADate >= '2200-12-31'} onClick={() => {
+    setNBADateOverride(true); setSelectedNBADate((date) => shiftNBACalendarDate(date, 1)); setNBASelectedGameId(null);
+  }}><ChevronRight size={16} aria-hidden="true" /></button></div><button type="button" onClick={() => { setNBADateOverride(false); setSelectedNBADate(nbaCalendarDate()); setNBARetry((value) => value + 1); }}>Today</button></>;
+
   return (
     <div className="app-shell sports-theme gamewire-shell">
       {authUser && !authLoading && online && <NotificationOnboarding key={authUser.id} user={authUser} />}
@@ -1443,15 +1462,7 @@ function App() {
                   <i />
                   {displayedFeedFailure ? 'FEED ISSUE' : view === 'Den' ? 'LIVE FEED' : 'LIVE STATS'}
                 </span>}
-                <label className={`date-button${sportLeague !== 'NFL' && (view === 'Wire' || view === 'Players' || view === 'Den') ? ' sport-week-placeholder' : ''}`} aria-hidden={sportLeague !== 'NFL' && (view === 'Wire' || view === 'Players' || view === 'Den') || undefined}>
-                  <Clock3 size={15} />
-                  <span aria-hidden="true">{selectedNFLWeek === null ? (currentNFLWeek ? `Current · Week ${currentNFLWeek}` : 'Current NFL week') : `Week ${selectedNFLWeek}`}</span>
-                  <select aria-label="NFL week" disabled={sportLeague !== 'NFL' && (view === 'Wire' || view === 'Players' || view === 'Den')} value={selectedNFLWeek ?? 'current'} onChange={(event) => setSelectedNFLWeek(event.target.value === 'current' ? null : Number(event.target.value))}>
-                    <option value="current">{currentNFLWeek ? `Current · Week ${currentNFLWeek}` : 'Current NFL week'}</option>
-                    {Array.from({ length: 18 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>Week {week}</option>)}
-                  </select>
-                  <ChevronDown size={14} />
-                </label>
+                {view !== 'Wire' && nflWeekControl}
               </>
             )}
           </div>
@@ -1461,23 +1472,17 @@ function App() {
               setNhlSelected(false); setSportLeague(league); setWireSearchQuery(''); setPlayerSearchQuery(''); setWirePlayerCard(null);
             }}>{league}</button>)}
             {view === 'Wire' && nhlAllowed && <button type="button" aria-pressed={nhlVisible} onClick={() => setNhlSelected(true)}>NHL</button>}
-            {nhlVisible && <NHLDateControls date={nhlDate} onChange={setNhlDate} />}
-            {!nhlVisible && sportLeague === 'NBA' && !teamLogsOpen && <><div className="nba-date-navigation" role="group" aria-label="NBA date navigation"><label className="league-date-label" htmlFor="nba-date">NBA date (Eastern)</label><button type="button" className="nba-date-arrow" aria-label="Previous NBA day" title="Previous day" disabled={selectedNBADate <= '2000-01-01'} onClick={() => {
-              setNBADateOverride(true); setSelectedNBADate((date) => shiftNBACalendarDate(date, -1)); setNBASelectedGameId(null);
-            }}><ChevronLeft size={16} aria-hidden="true" /></button><input id="nba-date" type="date" aria-label="NBA date (Eastern)" title="NBA date (Eastern)" value={selectedNBADate} min="2000-01-01" max="2200-12-31" onChange={(event) => {
-              if (!event.target.value) return;
-              setNBADateOverride(true); setSelectedNBADate(event.target.value); setNBASelectedGameId(null);
-            }} /><button type="button" className="nba-date-arrow" aria-label="Next NBA day" title="Next day" disabled={selectedNBADate >= '2200-12-31'} onClick={() => {
-              setNBADateOverride(true); setSelectedNBADate((date) => shiftNBACalendarDate(date, 1)); setNBASelectedGameId(null);
-            }}><ChevronRight size={16} aria-hidden="true" /></button></div><button type="button" onClick={() => { setNBADateOverride(false); setSelectedNBADate(nbaCalendarDate()); setNBARetry((value) => value + 1); }}>Today</button></>}
+            {!teamLogsOpen && (view === 'Wire' ? <div className="wire-league-dates">
+              {nhlVisible ? <NHLDateControls date={nhlDate} onChange={setNhlDate} /> : sportLeague === 'NBA' ? nbaDateControls : nflWeekControl}
+            </div> : sportLeague === 'NBA' && nbaDateControls)}
           </div>}
-          {!nhlVisible && !teamLogsOpen && sportLeague === 'NBA' && (view === 'Wire' || view === 'Players' || view === 'Den') && nbaStatus === 'ready' && !nbaGames.length && (
+          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Players' || view === 'Den') && nbaStatus === 'ready' && !nbaGames.length && (
             <div className="nba-empty-day" role="status">
               <b>No NBA games on {nbaEasternDayLabel(selectedNBADate)}.</b>
               <span>This Eastern date has no scheduled matchups. Use the date arrows or Today to pick another day.</span>
             </div>
           )}
-          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Wire' || view === 'Players' || view === 'Den') && nbaError && <p className="feed-warning" role="alert">{nbaError} <button type="button" onClick={() => setNBARetry((value) => value + 1)}>Retry NBA games</button></p>}
+          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Players' || view === 'Den') && nbaError && <p className="feed-warning" role="alert">{nbaError} <button type="button" onClick={() => setNBARetry((value) => value + 1)}>Retry NBA games</button></p>}
         {view === 'Players' && <div className="player-mode-tabs" role="group" aria-label="Stat Hub view">
           <button type="button" className={statHubMode === 'Players' ? 'active' : ''} aria-pressed={statHubMode === 'Players'} onClick={() => { setStatHubMode('Players'); setWirePlayerCard(null); }}>Players</button>
           <button type="button" className={statHubMode === 'Teams' ? 'active' : ''} aria-pressed={statHubMode === 'Teams'} onClick={() => { setStatHubMode('Teams'); setWirePlayerCard(null); }}>Team Game Logs</button>
@@ -1547,14 +1552,12 @@ function App() {
           authUser ? <ProfilePage user={authUser} onDeleted={(warnings) => { setDeletedAccount(warnings); setAuthUser(null); setFavorites([]); setScoreUpdates([]); setPlayUpdates([]); setNewsItems([]); setWirePlayerCard(null); }} onBack={() => { setView(profileReturnView); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /> : !online ? <p className="feed-warning">Reconnect to view or change your account. Guest saved browsing is available in The Wire and Stat Hub.</p> : <AuthScreen onContinueGuest={continueAsGuest} />
         ) : nhlVisible && authUser ? <NHLExperience key={`${authUser.id}:${nhlDate}`} userId={authUser.id} date={nhlDate} favorites={favorites} onToggleFavorite={toggleFavorite} /> : view === 'Wire' && sportLeague === 'NBA' ? (
           <WireWithPicks games={nbaGames} sport="NBA" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nbaGameOpen}>
+          <NBAExperience mode="wire" games={nbaGames} teamPicks={wireTeams.badges} previousGames={previousNBAGames} status={nbaStatus} query={wireSearchQuery} favorites={favorites} onToggleFavorite={toggleFavorite} onRetry={() => setNBARetry((value) => value + 1)} initialGameId={nbaSelectedGameId} initialSimulationGameId={nbaOpenSimulationId === nbaSelectedGameId ? nbaOpenSimulationId : null} openGameId={nbaNotification ? `NBA:${nbaNotification.eventId}` : null} onSelectGame={setNBASelectedGameId} onDetailOpenChange={setNBAGameOpen} onSimulationGameChange={setNBAOpenSimulationId} onOpenStatHub={(id) => { setNBASelectedGameId(id); setStatHubMode('Players'); setView('Players'); }} onOpenTeamLog={(team, season) => openTeamGameLog('NBA', team, season)} />
           {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
           {wireTeams.notice && <p className="nfl-data-note" role="status">{wireTeams.notice}</p>}
-          <NBAExperience mode="wire" games={nbaGames} teamPicks={wireTeams.badges} previousGames={previousNBAGames} status={nbaStatus} query={wireSearchQuery} favorites={favorites} onToggleFavorite={toggleFavorite} onRetry={() => setNBARetry((value) => value + 1)} initialGameId={nbaSelectedGameId} initialSimulationGameId={nbaOpenSimulationId === nbaSelectedGameId ? nbaOpenSimulationId : null} openGameId={nbaNotification ? `NBA:${nbaNotification.eventId}` : null} onSelectGame={setNBASelectedGameId} onDetailOpenChange={setNBAGameOpen} onSimulationGameChange={setNBAOpenSimulationId} onOpenStatHub={(id) => { setNBASelectedGameId(id); setStatHubMode('Players'); setView('Players'); }} onOpenTeamLog={(team, season) => openTeamGameLog('NBA', team, season)} />
           </WireWithPicks>
         ) : view === 'Wire' ? (
           <WireWithPicks games={games} sport="NFL" userId={authUser?.id} teamPicks={wireTeams.badges} gameOpen={nflGameOpen}>
-          {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
-          {wireTeams.notice && <p className="nfl-data-note" role="status">{wireTeams.notice}</p>}
           {notificationEventId && notificationGameError && <div className="feed-warning" role="alert">{notificationGameError} <button onClick={() => setNotificationGameRetry((value) => value + 1)}>Retry matchup</button></div>}
           {notificationEventId && !notificationGame && !notificationGameError && <p role="status">Loading your notification matchup...</p>}
           {(!notificationEventId || notificationGame?.eventId === notificationEventId) && <TheWire
@@ -1578,6 +1581,8 @@ function App() {
             onOpenTeamLog={(team, season) => openTeamGameLog('NFL', team, season)}
             onOpenPlayer={(player, team) => setWirePlayerCard({ player, team })}
           />}
+          {wireTeams.error && <p className="feed-warning" role="status">{wireTeams.error}</p>}
+          {wireTeams.notice && <p className="nfl-data-note" role="status">{wireTeams.notice}</p>}
           </WireWithPicks>
         ) : view === 'Den' ? (
           <>

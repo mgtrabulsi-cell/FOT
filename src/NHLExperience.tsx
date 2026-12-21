@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import type { FavoriteTarget } from './services/sportsData';
 import TeamAbbrMark from './TeamAbbrMark';
 import NotificationBell from './NotificationBell';
+import { WirePicksDropdown } from './WireWithPicks';
 import { nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
 import { supabase } from './services/supabaseClient';
 
@@ -245,20 +246,18 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
     return () => { active = false; window.clearInterval(timer); };
   }, [date, retry]);
   return <section className="nba-experience nba-wire" aria-label="NHL Wire">
-    {!selectedGame && <details className="wire-mobile-picks">
-      <summary><span className="gamewaire-name">Gamew<strong>AI</strong>re</span> Picks &amp; Breakdowns <span className="wire-picks-count">{picks.length ? `${picks.length} auto picks` : 'View picks'}</span></summary>
+    {!selectedGame && <WirePicksDropdown>
       <aside className="gai-panel wire-top-picks" aria-label="NHL GamewAIre picks">
         {picks.length ? picks.map((pick, index) => <details className="wire-game-pick wire-auto-pick" key={pick.game.id}>
           <summary><span className="wire-auto-rank">#{index + 1}</span><b>{pick.team.name}</b><small>{pick.game.sides.map(team => team.abbr).join(' at ')} / {(pick.confidence * 100).toFixed(1)}% simulated win share</small></summary>
           <div><p>Simulated score: {pick.game.sides[0].abbr} {pick.forecast.awayScore}, {pick.game.sides[1].abbr} {pick.forecast.homeScore}.</p></div>
         </details>) : <p className="gai-note">No NHL matchup picks are available for this slate yet.</p>}
       </aside>
-    </details>}
-    <header className="nba-heading"><div><span className="eyebrow">NHL</span></div><button type="button" onClick={() => setRetry(value => value + 1)}>Refresh</button></header>
+    </WirePicksDropdown>}
     <section className="wire-pregame-mode" aria-label="NHL pregame display"><div role="group" aria-label="NHL Wire views">
       {([{ key: 'matchups', label: 'Matchups' }, { key: 'simulation', label: 'GamewAIre simulations' }, { key: 'results', label: 'Simulation Results' }] as const).map(item =>
         <button key={item.key} type="button" aria-pressed={mode === item.key} className={item.key === 'simulation' ? 'wire-simulation-toggle' : undefined} onClick={() => { setMode(item.key); setSelected(undefined); }}>{item.label}</button>)}
-    </div></section>
+    </div><button className="wire-view-refresh" type="button" onClick={() => setRetry(value => value + 1)}>Refresh</button></section>
     {!selectedGame && mode !== 'results' && !!games?.length && <details className="nba-simulation-leaders" aria-label="Daily top three projected NHL point getters">
       <summary className="nba-simulation-leaders-toggle">
         <span><span className="eyebrow">THE DAILY TRIPLE</span><strong>Daily projected NHL points leaders</strong></span>

@@ -378,7 +378,7 @@ export function PlayerProfile({ player, team, season, favorites, toggle, close, 
   </dialog>;
 }
 
-export default function NBAExperience({ mode, games, teamPicks = {}, previousGames = [], status, query, favorites, onToggleFavorite, onRetry, onOpenStatHub, onOpenTeamLog, initialGameId, initialSimulationGameId, openGameId, onSelectGame, onBackToGames, onDetailOpenChange, onSimulationGameChange, backLabel = 'All games', heading = 'The Wire' }: Props & { initialSimulationGameId?: string | null; onSimulationGameChange?: (id: string | null) => void }) {
+export default function NBAExperience({ mode, games, teamPicks = {}, previousGames = [], status, query, favorites, onToggleFavorite, onRetry, onOpenStatHub, onOpenTeamLog, initialGameId, initialSimulationGameId, openGameId, onSelectGame, onBackToGames, onDetailOpenChange, onSimulationGameChange, backLabel = 'All games', heading }: Props & { initialSimulationGameId?: string | null; onSimulationGameChange?: (id: string | null) => void }) {
   const [lastStatHub, setLastStatHub] = useState(readLastNBAStatHub);
   useEffect(() => subscribeRenderSnapshots(() => setLastStatHub(readLastNBAStatHub()), { kind: 'nbaStatHub', key: 'last' }), []);
   const nbaGames = useMemo(() => games.filter((game) => game.feedPath === 'basketball/nba'), [games]);
@@ -480,12 +480,12 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
     {profile && season !== undefined && <PlayerProfile key={`${profile.player.id}:${profile.season ?? season}`} {...profile} season={profile.season ?? season} favorites={favorites} toggle={onToggleFavorite} close={() => setProfile(null)} />}
   </div>;
   return <section className={`nba-experience nba-${mode}`} aria-label={mode === 'wire' ? 'NBA Wire' : 'NBA Stat Hub'}>
-    <header className="nba-heading"><div><span className="eyebrow">NBA</span>{heading !== 'The Wire' && <h2>{heading}</h2>}</div><button type="button" onClick={() => { onRetry(); summary.retry(); league.retry(); }}>Refresh</button></header>
+    {heading && <header className="nba-heading"><div><span className="eyebrow">NBA</span><h2>{heading}</h2></div></header>}
     <section className="wire-pregame-mode" aria-label="NBA pregame display"><div role="group" aria-label="NBA Wire views">
       {([{ key: 'matchups', label: 'Matchups' }, { key: 'simulation', label: 'GamewAIre simulations' }, { key: 'results', label: 'Simulation Results' }] as const).map(view =>
         <button type="button" key={view.key} aria-pressed={boardView === view.key} className={view.key === 'simulation' ? 'wire-simulation-toggle' : undefined}
           onClick={() => { setBoardView(view.key); setOpenedGameId(null); setTab(view.key === 'simulation' ? 'simulation' : 'players'); }}>{view.label}</button>)}
-    </div></section>
+    </div><button className="wire-view-refresh" type="button" onClick={() => { onRetry(); summary.retry(); league.retry(); }}>Refresh</button></section>
     {status === 'loading' && !nbaGames.length && <p role="status">Loading NBA games…</p>}
     {status === 'error' && <div className="nba-warning" role="status"><span>NBA scoreboard could not be refreshed.{nbaGames.length ? ' Showing the last available games.' : ''}</span><button type="button" onClick={onRetry}>Retry scoreboard</button></div>}
     {!nbaGames.length && status === 'ready' && <div className="nba-empty-day" role="status"><b>No NBA games on this date.</b><span>There are no scheduled matchups for this Eastern day. Use the date arrows or Today to pick another day.</span></div>}
