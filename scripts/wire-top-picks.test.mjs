@@ -87,7 +87,7 @@ test('Wire includes published leans in the shared order and limit, deduplicates 
 test('NFL, NBA and NHL use the same expandable Wire picks banner', () => {
   const wrapper = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
   assert.match(wrapper, /matchMedia\('\(min-width: 1100px\)'\)/);
-  assert.match(wrapper, /<WirePicksDropdown userId=\{userId\}>\{panel\}<\/WirePicksDropdown>/);
+  assert.match(wrapper, /<WirePicksDropdown sport=\{sport\}>\{panel\}<\/WirePicksDropdown>/);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /<WireWithPicks games=\{nbaGames\} sport="NBA"/);
   assert.match(app, /<WireWithPicks games=\{games\} sport="NFL"/);
@@ -147,7 +147,11 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     state[1] = null;
     state[2] = [{ sport: 'NBA', wins: 6, losses: 3, ties: 1 }, { sport: 'NFL', wins: 5, losses: 5, ties: 0 }];
     tree = nodes(render());
-    tree.find((node) => node.type === 'button' && node.props?.className?.startsWith('wire-picks-feature-rate')).props.onClick();
+    const recordButton = tree.find(node => node.type === 'button' && node.props?.className?.startsWith('wire-picks-feature-rate'));
+    assert.equal(recordButton.props['aria-expanded'], false);
+    assert.match(recordButton.props.className, /is-positive/);
+    assert.ok(nodes(recordButton).some(node => node.type === 'strong' && node.props.children === '66.7%'));
+    recordButton.props.onClick();
     tree = nodes(render());
     assert.ok(tree.some((node) => node.type === 'table' && node.props['aria-label'] === 'Simulation results by sport'));
     assert.ok(tree.some((node) => node.type === 'th' && node.props.children === 'NBA'));
@@ -156,8 +160,8 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     const nonOwnerTree = nodes(render(false, 'member'));
     assert.ok(nonOwnerTree.some((node) => node.props?.className === 'wire-simulation-record'));
     assert.ok(!nonOwnerTree.some(node => node.props?.children === 'Ungraded'));
-    assert.equal(nonOwnerTree.find(node => node.props?.children === '66.7%').props.className, 'results-record-wins');
+    assert.equal(nonOwnerTree.find(node => node.type === 'td' && node.props.children === '66.7%').props.className, 'results-record-wins');
     assert.equal(nonOwnerTree.find(node => node.props?.children === '50.0%').props.className, undefined);
-    assert.match(wrapper, /activePanel !== 'record'/);
+    assert.doesNotMatch(wrapper, /activePanel !== 'record'/);
   }
 });

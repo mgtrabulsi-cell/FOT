@@ -9,14 +9,16 @@ import { supabase } from './services/supabaseClient';
 const WireTopPicks = lazy(() => import('./WireTopPicks'));
 type SimulationRecord = { sport: string; wins: number; losses: number; ties: number };
 
-export function WirePicksDropdown({ children }: { children: ReactNode; userId?: string }) {
+function winPercentage({ wins, losses }: Pick<SimulationRecord, 'wins' | 'losses'>) {
+  return wins + losses > 0 ? `${(100 * wins / (wins + losses)).toFixed(1)}%` : '-';
+}
+
+export function WirePicksDropdown({ children, sport }: { children: ReactNode; sport?: Sport }) {
   const [activePanel, setActivePanel] = useState<'record' | 'picks' | null>(null);
   const [simulationRecord, setSimulationRecord] = useState<SimulationRecord[] | null>();
   const panelId = useId();
   useEffect(() => {
     let active = true;
-    if (activePanel !== 'record') return;
-    setSimulationRecord(undefined);
     void (async () => {
       try {
         const result = await supabase?.rpc('simulation_record_by_sport');
@@ -26,15 +28,21 @@ export function WirePicksDropdown({ children }: { children: ReactNode; userId?: 
       }
     })();
     return () => { active = false; };
-  }, [activePanel]);
+  }, []);
+  const league = simulationRecord?.find(row => row.sport === sport);
+  const record = league ?? simulationRecord?.reduce((total, row) => ({
+    wins: total.wins + row.wins, losses: total.losses + row.losses,
+  }), { wins: 0, losses: 0 });
+  const percentage = record && winPercentage(record);
   return <section className="wire-mobile-picks wire-picks-feature">
     <div className="wire-picks-feature-header"><span className="wire-picks-feature-copy"><Activity size={16} aria-hidden="true" />
       <strong>Gamewire Picks</strong></span>
       <span className="wire-picks-feature-trailing">
-        <button type="button" className="wire-picks-feature-rate"
-          aria-label="Simulation Record" aria-controls={panelId} aria-expanded={activePanel === 'record'}
+        <button type="button" className={`wire-picks-feature-rate${record && record.wins > record.losses ? ' is-positive' : ''}`}
+          aria-label={percentage ? `Simulation Record, ${league?.sport ?? 'Overall'} ${percentage}` : 'Simulation Record'} aria-controls={panelId} aria-expanded={activePanel === 'record'}
           onClick={() => setActivePanel((current) => current === 'record' ? null : 'record')}>
-          <span><span className="wire-picks-feature-rate-full">Simulation Record</span><span className="wire-picks-feature-rate-short">Sim Record</span></span>
+          <span><span className="wire-picks-feature-rate-full">Simulation Record</span><span className="wire-picks-feature-rate-short">Sim Record</span>{record && !league && ' (Overall)'}</span>
+          {percentage && <><i aria-hidden="true" /><strong>{percentage}</strong></>}
         </button>
         <button type="button" className="wire-picks-feature-action" aria-controls={panelId} aria-expanded={activePanel === 'picks'}
           onClick={() => setActivePanel((current) => current === 'picks' ? null : 'picks')}>
@@ -52,7 +60,7 @@ export function WirePicksDropdown({ children }: { children: ReactNode; userId?: 
             <tbody>{simulationRecord.map(row => <tr key={row.sport}>
               <th scope="row">{row.sport}</th>
               <td className="results-record-wins">{row.wins}</td><td className="results-record-losses">{row.losses}</td>
-              <td className={row.wins > row.losses ? 'results-record-wins' : undefined}>{row.wins + row.losses > 0 ? `${(100 * row.wins / (row.wins + row.losses)).toFixed(1)}%` : '-'}</td>
+              <td className={row.wins > row.losses ? 'results-record-wins' : undefined}>{winPercentage(row)}</td>
               <td>{row.ties}</td>
             </tr>)}</tbody>
           </table></div>}
@@ -79,7 +87,7 @@ export default function WireWithPicks({ children, games, sport, userId, teamPick
     <WireTopPicks key={`${userId ?? 'guest'}:${sport}`} games={games} sport={sport} userId={userId} desktop={desktop} teamPicks={teamPicks} />
   </Suspense>;
   return <div className={`wire-with-picks wire-feature-layout${gameOpen ? ' is-game-open' : ''}`}>
-    {!gameOpen && <WirePicksDropdown userId={userId}>{panel}</WirePicksDropdown>}
+    {!gameOpen && <WirePicksDropdown sport={sport}>{panel}</WirePicksDropdown>}
     <div className="wire-score-content">{children}</div>
   </div>;
 }

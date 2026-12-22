@@ -109,7 +109,7 @@ test('Wire shows only simulation records while Our Results retains tracked picks
   assert.match(service, /rpc\('gamewaire_pick_performance'\)/);
   assert.match(sql, /security definer[\s\S]*?gamewaire_picks[\s\S]*?is_top_pick[\s\S]*?is_game_lean[\s\S]*?is_automatic/i);
   assert.match(sql, /grant execute on function public\.gamewaire_pick_performance\(\) to anon, authenticated/i);
-  assert.match(wire, /<WirePicksDropdown userId=\{userId\}/);
+  assert.match(wire, /<WirePicksDropdown sport=\{sport\}/);
   assert.match(wire, /<strong>Gamewire Picks<\/strong>/);
   assert.match(wire, /className="wire-picks-feature-rate-short">Sim Record/);
   assert.match(wire, /row.wins > row.losses \? 'results-record-wins'/);
