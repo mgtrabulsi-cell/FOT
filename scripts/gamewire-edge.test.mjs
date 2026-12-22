@@ -110,7 +110,7 @@ test('Wire dropdown and Our Results share the tracked GamewAIre record and green
   assert.match(sql, /security definer[\s\S]*?gamewaire_picks[\s\S]*?is_top_pick[\s\S]*?is_game_lean[\s\S]*?is_automatic/i);
   assert.match(sql, /grant execute on function public\.gamewaire_pick_performance\(\) to anon, authenticated/i);
   assert.match(wire, /<WirePicksDropdown userId=\{userId\}/);
-  assert.match(wire, /<strong>GameWire Picks<\/strong>/);
+  assert.match(wire, /<strong>Gamewire Picks<\/strong>/);
   assert.match(wire, /className="wire-picks-feature-rate-short">Win %/);
   assert.match(wire, /rate !== null && rate > 0\.5/);
   assert.match(results, /useGamewairePickPerformance\(user\?\.id, refresh, false\)/);
