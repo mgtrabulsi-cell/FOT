@@ -252,6 +252,7 @@
 .sports-theme .wire-mobile-picks > summary { padding: 14px; font-weight: 500; color: #edf7ff; }
 .sports-theme .wire-mobile-picks > summary::marker { color: #73d6ff; }
 .sports-theme .wire-mobile-picks > summary small { display: block; padding-top: 6px; color: #c0d8ed; font-size: 11px; line-height: 1.5; }
+.sports-theme .wire-mobile-picks.wire-picks-feature > .wire-picks-feature-header { padding: 14px; font-weight: 500; color: #edf7ff; }
 .sports-theme .wire-picks-count { display: inline-block; margin-left: 6px; padding: 4px 7px; border: 1px solid #4bbfff; border-radius: 4px; background: #093151; color: #e3f6ff; font: 500 10px/1.3 var(--mono); }
 .sports-theme .wire-game-pick { border-color: #318cc5; border-left: 3px solid #ff4058; background: linear-gradient(115deg, #133750, #0a1626); }
 .sports-theme .wire-game-pick summary { color: #e5f3ff; font-size: 12px; }
@@ -998,6 +999,14 @@ body:has(.gamewire-shell) {
 .sports-theme .wire-picks-feature-rate.is-positive > strong,
 .sports-theme .results-gamewaire-rate.is-positive { color: #58e39d; }
 .sports-theme .results-gamewaire-record { border-color: #3284bd; }
+.sports-theme .wire-picks-record { margin: 0; border-color: #3284bd; }
+.sports-theme .wire-picks-record-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sports-theme .wire-picks-record-heading h3 { margin: 0; color: #edf7ff; font-size: 16px; }
+.sports-theme .wire-picks-record-heading > strong { color: #58e39d; font-variant-numeric: tabular-nums; }
+.sports-theme .wire-picks-record-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+.sports-theme .wire-picks-record-stats > div { padding: 8px 4px; border: 1px solid #334c70; border-radius: 6px; text-align: center; }
+.sports-theme .wire-picks-record-stats dt { color: #bfcde2; font-size: 11px; }
+.sports-theme .wire-picks-record-stats dd { margin: 4px 0 0; color: #fff; font: 700 18px/1 'DM Sans', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   .sports-theme .wire-picks-feature-trailing { gap: 6px; }
   .sports-theme .wire-picks-feature-rate { gap: 6px; min-height: 34px; padding-inline: 7px; }
@@ -1005,7 +1014,7 @@ body:has(.gamewire-shell) {
   .sports-theme .wire-picks-feature-rate > strong { font-size: 13px; }
 }
 @media (max-width: 420px) {
-  .sports-theme .wire-mobile-picks.wire-picks-feature > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 7px; }
+  .sports-theme .wire-mobile-picks.wire-picks-feature > .wire-picks-feature-header { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 7px; }
   .sports-theme .wire-picks-feature-copy { flex: 1 1 auto; gap: 4px; }
   .sports-theme .wire-picks-feature-copy > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
   .sports-theme .wire-picks-feature-trailing { gap: 4px; }
@@ -1017,4 +1026,5 @@ body:has(.gamewire-shell) {
   .sports-theme .wire-picks-feature-rate > strong { font-size: 11px; }
   .sports-theme .wire-picks-feature-action { min-height: 28px; gap: 3px; padding-inline: 5px; font-size: 10px; }
   .sports-theme .wire-picks-feature-action > svg { display: none; }
+  .sports-theme .wire-picks-record-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

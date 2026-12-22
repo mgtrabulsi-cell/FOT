@@ -102,13 +102,13 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
   } }).outputText;
   for (const desktop of [false, true]) {
     const teamPicks = { 'live:1': { eventId: 'live', team: 'Boston Celtics', rank: 1, reason: 'Saved matchup explanation.' } };
-    const state = [desktop, false];
+    const state = [desktop, null];
     let slot = 0;
     const jsx = (type, props) => ({ type, props });
     const context = vm.createContext({ exports: {}, require(name) {
-      if (name === 'react') return { lazy: () => 'WireTopPicks', Suspense: 'Suspense', useEffect() {},
-        useState: () => { const index = slot++; return [state[index], (value) => { state[index] = value; }]; } };
-      if (name === './useGamewairePickPerformance') return { default: () => ({ record: { winRate: .6 }, loading: false }) };
+      if (name === 'react') return { lazy: () => 'WireTopPicks', Suspense: 'Suspense', useEffect() {}, useId: () => 'wire-picks-panel-test',
+        useState: () => { const index = slot++; return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; } };
+      if (name === './useGamewairePickPerformance') return { default: () => ({ record: { wins: 8, losses: 5, pushes: 2, voids: 1, winRate: .615 }, loading: false, error: false }) };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       return {};
     } });
@@ -118,22 +118,29 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
       ? node.flatMap(nodes) : typeof node.type === 'function' ? nodes(node.type(node.props)) : [node, ...nodes(node.props?.children)];
     let tree = nodes(render());
     assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 0);
+    assert.equal(tree.find((node) => node.props?.className === 'wire-picks-feature-panel')?.props.hidden, true);
     const opened = nodes(render(true));
-    assert.equal(opened.filter(node => node.type === 'WireTopPicks' || node.type === 'details').length, 0, 'Opened games unmount all picks panels on mobile and desktop');
+    assert.equal(opened.filter(node => node.type === 'WireTopPicks' || node.props?.className === 'wire-picks-feature-rate').length, 0, 'Opened games unmount the picks banner on mobile and desktop');
     assert.ok(opened.some(node => node.props?.className === 'wire-score-content'));
     assert.ok(opened.some(node => node.props?.className?.split(' ').includes('is-game-open')));
-    const disclosure = tree.find((node) => node.type === 'details');
-    const summary = nodes(disclosure).find(node => node.type === 'summary');
-    assert.ok(nodes(summary).some(node => node.type === 'strong' && node.props.children === 'Gamewire Picks'));
-    assert.ok(nodes(summary).every(node => node.type !== 'small'), 'The compact disclosure has no subtitle');
-    assert.equal(disclosure.props.open, undefined, 'Native disclosure starts closed');
-    disclosure.props.onToggle({ currentTarget: { open: true } });
+    const header = tree.find((node) => node.props?.className === 'wire-picks-feature-header');
+    assert.ok(nodes(header).some(node => node.type === 'strong' && node.props.children === 'Gamewire Picks'));
+    const rateButton = tree.find((node) => node.type === 'button' && node.props?.className?.startsWith('wire-picks-feature-rate'));
+    rateButton.props.onClick();
+    tree = nodes(render());
+    assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 0);
+    assert.ok(tree.some((node) => node.type === 'dt' && node.props.children === 'Wins'));
+    assert.ok(tree.some((node) => node.type === 'dd' && node.props.children === 8));
+    assert.ok(tree.some((node) => node.type === 'dd' && node.props.children === 5));
+    const viewPicksButton = tree.find((node) => node.type === 'button' && node.props?.className === 'wire-picks-feature-action');
+    viewPicksButton.props.onClick();
     tree = nodes(render());
     assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 1);
     assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.desktop, desktop);
     assert.equal(tree.find((node) => node.type === 'WireTopPicks').props.teamPicks, teamPicks);
-    assert.ok(tree.findIndex((node) => node.type === 'summary') < tree.findIndex((node) => node.props?.className === 'wire-score-content'));
-    disclosure.props.onToggle({ currentTarget: { open: false } });
+    assert.ok(tree.findIndex((node) => node.props?.className === 'wire-picks-feature-action') < tree.findIndex((node) => node.props?.className === 'wire-score-content'));
+    const closePicksButton = tree.find((node) => node.type === 'button' && node.props?.className === 'wire-picks-feature-action');
+    closePicksButton.props.onClick();
     assert.equal(nodes(render()).filter((node) => node.type === 'WireTopPicks').length, 0);
   }
 });
