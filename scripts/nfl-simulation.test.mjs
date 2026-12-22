@@ -48,7 +48,10 @@ test('Passer rushing matchup requires recorded role evidence and shrinks bounded
   assert.throws(() => simulationPasserRushingAdjustment(baseline, weights, baseline, weights.map(() => NaN)), /weights/);
   const invalid = rows(80);
   invalid[0].players['31'].rushingAttempts = -1;
-  assert.throws(() => simulationPasserRushingAdjustment(baseline, weights, invalid, weights), /invalid/);
+  assert.equal(simulationPasserRushingAdjustment(baseline, weights, invalid, weights), null);
+  const inconsistent = rows(80, 5, 9);
+  inconsistent[0].players['31'].rushingAttempts = 0;
+  assert.equal(simulationPasserRushingAdjustment(baseline, weights, inconsistent, [100, ...weights]), 1.1);
 });
 test('Role-specific QB rushing replaces aggregate adjustment without boosting RBs or changing carries', () => {
   const f = fixture();

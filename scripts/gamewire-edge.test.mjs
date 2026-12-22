@@ -99,7 +99,7 @@ test('GamewAIre overall win rate counts decisive outcomes and excludes pushes an
   assert.equal(record.wins, 2);
   assert.equal(record.winRate, 2 / 3);
 });
-test('Wire dropdown and Our Results share the tracked GamewAIre record and green threshold', () => {
+test('Wire shows only simulation records while Our Results retains tracked picks', () => {
   const wire = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
   const results = readFileSync(new URL('../src/OurResults.tsx', import.meta.url), 'utf8');
   const service = readFileSync(new URL('../src/services/gamewaire.ts', import.meta.url), 'utf8');
@@ -111,14 +111,14 @@ test('Wire dropdown and Our Results share the tracked GamewAIre record and green
   assert.match(sql, /grant execute on function public\.gamewaire_pick_performance\(\) to anon, authenticated/i);
   assert.match(wire, /<WirePicksDropdown userId=\{userId\}/);
   assert.match(wire, /<strong>Gamewire Picks<\/strong>/);
-  assert.match(wire, /className="wire-picks-feature-rate-short">Win %/);
-  assert.match(wire, /rate !== null && rate > 0\.5/);
+  assert.match(wire, /className="wire-picks-feature-rate-short">Sim Record/);
+  assert.match(wire, /row.wins > row.losses \? 'results-record-wins'/);
   assert.match(results, /useGamewairePickPerformance\(user\?\.id, refresh, false\)/);
   assert.match(results, /GamewAIre Win %[\s\S]*?winRateLabel/);
-  assert.match(wire, /rateLabel = loading \? '…%' : rate === null \? '—%'/);
+  assert.doesNotMatch(wire, /useGamewairePickPerformance|GamewAIre Pick Record/);
   assert.match(hook, /subscribeForegroundRefresh/);
   assert.match(hook, /autoRefresh \|\| !!userId/);
-  assert.match(css, /\.wire-picks-feature-rate\.is-positive/);
+  assert.match(css, /\.wire-simulation-record \.results-record-wins/);
   assert.match(css, /\.wire-picks-feature-copy > strong \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap/);
   assert.match(css, /\.wire-picks-feature-rate-full \{ display: none; \}/);
   assert.match(css, /\.wire-picks-feature-rate-short \{ display: inline; \}/);

@@ -385,11 +385,10 @@ export function simulationPasserRushingAdjustment(reference: SimulationSide[], r
     for (const [index, side] of sides.entries()) {
       const passers = Object.values(side.players).filter(player => (player.passingAttempts ?? 0) >= 10);
       // A missing rushing row is not an observed zero; do not use partially recorded games.
-      if (!passers.length || passers.some(player => player.rushingAttempts === undefined || player.rushingYards === undefined)) continue;
+      if (!passers.length || passers.some(player => !Number.isInteger(player.passingAttempts)
+        || !Number.isInteger(player.rushingAttempts) || player.rushingAttempts! < 0 || !Number.isFinite(player.rushingYards)
+        || player.rushingAttempts === 0 && player.rushingYards !== 0)) continue;
       for (const player of passers) {
-        if (!Number.isInteger(player.passingAttempts) || !Number.isInteger(player.rushingAttempts) || player.rushingAttempts! < 0 || !Number.isFinite(player.rushingYards)
-          || player.rushingAttempts === 0 && player.rushingYards !== 0)
-          throw new Error('Passer rushing evidence contains invalid recorded production.');
         attempts += player.rushingAttempts!;
         weightedAttempts += player.rushingAttempts! * weights[index];
         weightedYards += player.rushingYards! * weights[index];
