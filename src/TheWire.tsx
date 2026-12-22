@@ -507,12 +507,15 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const selectedOriginalKickoff = selectedGame && (originalNFLKickoff(selectedGame)
     ?? (currentBoardForecast?.status === 'ready' && Date.parse(currentBoardForecast.kickoff) !== Date.parse(selectedGame.date)
       && Date.parse(currentBoardForecast.forecastAt ?? '') < Date.parse(selectedGame.date) ? currentBoardForecast.kickoff : undefined));
-  const changePregameView = (view: typeof pregameView) => {
-    setResultsOpen(false);
-    if (view === 'touchdowns' && resultsWeek?.selected === null && resultsWeek.current && resultsWeek.current < 18
-      && !resultsWeek.loading && nflGames.length && !nflGames.some(game => game.status === 'UPCOMING' && Date.parse(game.date) > (now ?? Date.now()))) {
+  useEffect(() => {
+    if (pregameView === 'touchdowns' && !detailOpen && !resultsOpen && resultsWeek?.selected === null
+      && resultsWeek.current && resultsWeek.current < 18 && !resultsWeek.loading && !resultsWeek.error
+      && nflGames.length && !nflGames.some(game => game.status === 'UPCOMING' && Date.parse(game.date) > (now ?? Date.now()))) {
       resultsWeek.onChange(resultsWeek.current + 1);
     }
+  }, [pregameView, detailOpen, resultsOpen, resultsWeek, nflGames, now]);
+  const changePregameView = (view: typeof pregameView) => {
+    setResultsOpen(false);
     setPregameView(view);
     setSubTab(view === 'simulation' ? 'simulation' : 'boxscore');
   };
