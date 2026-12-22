@@ -97,9 +97,9 @@ test('Angle serialization retains the editable template and generated attachment
 function renderer() {
   const source = readFileSync(new URL('../src/services/parlayGraphicImage.ts', import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const texts = [], typography = [];
-  const ctx = new Proxy({ measureText: (text) => ({ width: text.length * (Number(/([\d.]+)px/.exec(ctx.font)?.[1]) || 24) * .5 }), fillText: (text) => {
-    texts.push(text); typography.push({ text, font: ctx.font, ink: ctx.fillStyle });
+  const texts = [], typography = [], positions = [];
+  const ctx = new Proxy({ measureText: (text) => ({ width: text.length * (Number(/([\d.]+)px/.exec(ctx.font)?.[1]) || 24) * .5 }), fillText: (text, x, y) => {
+    texts.push(text); typography.push({ text, font: ctx.font, ink: ctx.fillStyle }); positions.push({ text, x, y });
   },
     createLinearGradient: () => ({ stops: [], addColorStop(offset, color) { this.stops.push([offset, color]); } }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (target, key) => key in target ? target[key] : () => {} });
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback) => callback(new Blob(['png'], { type: 'image/png' })) };
@@ -111,16 +111,38 @@ function renderer() {
   vm.runInContext(ts.transpileModule(styleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, context);
   style = context.exports;
   vm.runInContext(code, context);
-  return { render: context.exports.renderParlayGraphic, crop: context.exports.parlayPortraitCrop, canvas, texts, typography };
+  return { render: context.exports.renderParlayGraphic, crop: context.exports.parlayPortraitCrop, canvas, texts, typography, positions };
 }
-test('Parlay matches Best Bet with lighter slanted text and bright metallic white, preserving the red WIRE brand', async () => {
+test('Parlay matches the reference with the plain Gamewire wordmark and slanted white text', async () => {
   const r = renderer();
   await r.render({ ...graphic(), images: false });
   assert.ok(r.typography.length > 10);
   for (const row of r.typography) {
     assert.match(row.font, /^italic 700 .*"DM Sans"/, row.text);
-    if (row.text === 'WIRE') assert.equal(row.ink, '#ff304d');
+    if (row.text === 'Gamewire') assert.equal(row.ink, '#f2f6fc');
   }
+  assert.ok(r.texts.includes('Gamewire'));
+  assert.ok(!r.texts.includes('GAME') && !r.texts.includes('WIRE'));
+});
+test('Parlay spaces 2, 3 and 4 legs to fill the arena without crowding the odds panel', async () => {
+  for (const [count, centers] of [[2, [370, 590]], [3, [320, 470, 620]], [4, [265, 406, 548, 690]]]) {
+    const r = renderer(), g = { ...graphic(), images: false };
+    g.legs = Array.from({ length: count }, (_, index) => leg({ subject: { ...subject, id: String(index), name: `Layout Player ${index}` } }));
+    await r.render(g);
+    const actual = centers.map((_, index) => r.positions.find(position => position.text === `Layout Player ${index}`).y + 15);
+    assert.deepEqual(actual, centers);
+  }
+});
+test('Combined odds use a white label and a separate cyan value', async () => {
+  const r = renderer();
+  await r.render({ ...graphic(), images: false, odds: '+236' });
+  const label = r.typography.find(row => row.text === 'COMBINED ODDS');
+  const odds = r.typography.find(row => row.text === '+236');
+  const labelPosition = r.positions.find(position => position.text === 'COMBINED ODDS');
+  const oddsPosition = r.positions.find(position => position.text === '+236');
+  assert.equal(label.ink, '#f2f6fc');
+  assert.equal(odds.ink, '#39bcff');
+  assert.ok(labelPosition.x < oddsPosition.x);
 });
 test('Portrait framing trims transparent padding and fills the circle with a square head-and-shoulders crop', () => {
   const { crop } = renderer();

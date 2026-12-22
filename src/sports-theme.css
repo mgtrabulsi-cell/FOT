@@ -985,6 +985,18 @@ body:has(.gamewire-shell) {
   .sports-theme .gamewaire-page .gai-section-tabs button { min-height: 48px; padding: 9px 8px; font-size: 13px; }
 }
 
+.sports-theme .wire-simulation-record { margin-top: 14px; padding-top: 12px; border-top: 1px solid #334c70; }
+.sports-theme .wire-simulation-record-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+.sports-theme .wire-simulation-record-heading h4 { margin: 0; color: #edf7ff; font: 650 13px/1.4 'DM Sans', 'Segoe UI', sans-serif; }
+.sports-theme .wire-simulation-record-heading small { color: #9fb7d3; font: 500 10px/1.4 'DM Sans', 'Segoe UI', sans-serif; }
+.sports-theme .wire-simulation-record-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
+.sports-theme .wire-simulation-record table { width: 100%; min-width: 460px; border-collapse: collapse; color: #e5efff; font: 500 11px/1.4 'DM Sans', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
+.sports-theme .wire-simulation-record th, .sports-theme .wire-simulation-record td { padding: 7px 5px; border-bottom: 1px solid #334c70; text-align: center; white-space: nowrap; }
+.sports-theme .wire-simulation-record thead { background: #101f34; color: #a9c9e6; }
+.sports-theme .wire-simulation-record tbody th { color: #f2f7ff; text-align: left; }
+.sports-theme .wire-simulation-record tbody tr:last-child > * { border-bottom: 0; }
+.sports-theme .wire-simulation-record .results-record-wins { color: #58e39d; }
+.sports-theme .wire-simulation-record .results-record-losses { color: #ff8f98; }
 .sports-theme .wire-picks-feature-trailing { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .sports-theme .wire-picks-feature-rate {
   display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 4px 10px;

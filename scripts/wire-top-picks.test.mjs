@@ -102,18 +102,19 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
   } }).outputText;
   for (const desktop of [false, true]) {
     const teamPicks = { 'live:1': { eventId: 'live', team: 'Boston Celtics', rank: 1, reason: 'Saved matchup explanation.' } };
-    const state = [desktop, null];
+    const state = [desktop, null, undefined];
     let slot = 0;
     const jsx = (type, props) => ({ type, props });
     const context = vm.createContext({ exports: {}, require(name) {
       if (name === 'react') return { lazy: () => 'WireTopPicks', Suspense: 'Suspense', useEffect() {}, useId: () => 'wire-picks-panel-test',
         useState: () => { const index = slot++; return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; } };
+      if (name === './services/supabaseClient') return { supabase: null };
       if (name === './useGamewairePickPerformance') return { default: () => ({ record: { wins: 8, losses: 5, pushes: 2, voids: 1, winRate: .615 }, loading: false, error: false }) };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       return {};
     } });
     vm.runInContext(compiled, context);
-    const render = (gameOpen = false) => { slot = 0; return context.exports.default({ children: 'Scores', games: [], sport: 'NBA', teamPicks, gameOpen }); };
+    const render = (gameOpen = false, userId = 'owner') => { slot = 0; return context.exports.default({ children: 'Scores', games: [], sport: 'NBA', userId, teamPicks, gameOpen }); };
     const nodes = (node) => !node || typeof node !== 'object' ? [] : Array.isArray(node)
       ? node.flatMap(nodes) : typeof node.type === 'function' ? nodes(node.type(node.props)) : [node, ...nodes(node.props?.children)];
     let tree = nodes(render());
@@ -142,5 +143,19 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     const closePicksButton = tree.find((node) => node.type === 'button' && node.props?.className === 'wire-picks-feature-action');
     closePicksButton.props.onClick();
     assert.equal(nodes(render()).filter((node) => node.type === 'WireTopPicks').length, 0);
+
+    state[1] = null;
+    state[2] = { ownerId: 'owner', rows: [{ sport: 'NBA', wins: 6, losses: 3, ties: 1, ungraded: 2 }, { sport: 'NFL', wins: 8, losses: 5, ties: 0, ungraded: 1 }] };
+    tree = nodes(render());
+    tree.find((node) => node.type === 'button' && node.props?.className?.startsWith('wire-picks-feature-rate')).props.onClick();
+    tree = nodes(render());
+    assert.ok(tree.some((node) => node.type === 'table' && node.props['aria-label'] === 'Private simulation results by sport'));
+    assert.ok(tree.some((node) => node.type === 'th' && node.props.children === 'NBA'));
+    assert.ok(tree.some((node) => node.type === 'th' && node.props.children === 'NFL'));
+    assert.ok(tree.some((node) => node.type === 'td' && node.props.children === '66.7%'));
+    const nonOwnerTree = nodes(render(false, 'member'));
+    assert.ok(!nonOwnerTree.some((node) => node.props?.className === 'wire-simulation-record'));
+    assert.match(wrapper, /data\?\.role !== 'owner'/);
+    assert.match(wrapper, /activePanel !== 'record'/);
   }
 });

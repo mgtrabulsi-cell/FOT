@@ -25,7 +25,8 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
     if (!ctx) throw new Error('Your browser could not render the betting template.');
     const pageRows = rows.slice(offset, offset + 4);
     const originalCenters = [265, 406, 548, 690];
-    const centers = pageRows.length === 4 ? originalCenters : pageRows.map((_, index) =>
+    const centersByLegCount: Record<number, number[]> = { 1: [480], 2: [370, 590], 3: [320, 470, 620], 4: originalCenters };
+    const centers = centersByLegCount[pageRows.length] ?? pageRows.map((_, index) =>
       Math.round(200 + 560 * (index + 0.5) / pageRows.length));
     ctx.drawImage(image, 0, 0);
     ctx.fillStyle = '#040b18';
@@ -71,8 +72,7 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
       ctx.fillText(value, x, y, width);
     };
     ctx.textAlign = 'left';
-    text('GAME', 224, 66, 42, 125);
-    text('WIRE', 350, 66, 42, 105, '#ff304d');
+    text('Gamewire', 224, 66, 42, 220);
     ctx.textAlign = 'center';
     text(title.toUpperCase(), 602, 70, 38, 210);
     text([subtitle || [...new Set(rows.map(row => row.label))].join(' / '), rows.length > 4 ? `${offset / 4 + 1} / ${Math.ceil(rows.length / 4)}` : ''].filter(Boolean).join(' · '), 384, 166, 29, 600);
@@ -93,7 +93,14 @@ export async function renderBetTemplate({ title, subtitle, rows, summary, note }
         i === 0 ? 32 : line === row.selection ? 26 : 20, 626 - x));
       ctx.textAlign = 'center';
     });
-    text(summary, 384, 833, 36, 610, '#39bcff');
+    if (summary.startsWith('COMBINED ODDS')) {
+      const odds = summary.slice('COMBINED ODDS'.length).trim();
+      ctx.textAlign = 'left';
+      text('COMBINED ODDS', 108, 833, 36, 390);
+      ctx.textAlign = 'right';
+      text(odds, 678, 833, 50, 180, '#39bcff');
+      ctx.textAlign = 'center';
+    } else text(summary, 384, 833, 36, 610, '#39bcff');
     text(note, 384, 911, 15, 660);
     text('GAMEWIRE.US  /  NO GUARANTEED OUTCOMES', 384, 936, 13, 660);
     pages.push(await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
