@@ -368,7 +368,7 @@ test('Player rosters can use the equivalent ESPN public host without losing all 
   assert.match(data.warnings[0], /equivalent public feed/);
   assert.equal(api.calls.filter((url) => url.includes('/roster') && url.includes('site.web.api.espn.com')).length, 32);
 });
-test('Player analysis validates reports, is available to members and has no chat controls', () => {
+test('Player analysis validates reports, is absent from GamewAIre and has no chat controls', () => {
   const service = readFileSync(new URL('../src/services/gamewireBot.ts', import.meta.url), 'utf8');
   const topicCode = ts.transpileModule(service, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const context = vm.createContext({ exports: {}, require: () => ({ supabase: null }) }); vm.runInContext(topicCode, context);
@@ -388,8 +388,7 @@ test('Player analysis validates reports, is available to members and has no chat
   for (const invalid of [{}, { ...report(), editorial: undefined }, { ...report(), props: [{}] }, { ...report(), workload: [{}] }])
     assert.throws(() => context.exports.readBotReport(invalid), /incomplete player breakdown/);
   const page = readFileSync(new URL('../src/Gamewaire.tsx', import.meta.url), 'utf8');
-  assert.match(page, /<GamewireBot \/>/);
-  assert.doesNotMatch(page, /status\?\.canAnalyze && <GamewireBot/);
+  assert.doesNotMatch(page, /<GamewireBot|gai-bot-tab/);
   const ui = readFileSync(new URL('../src/GamewireBot.tsx', import.meta.url), 'utf8');
   assert.match(ui, /aria-expanded=/); assert.match(ui, /Search-only player analysis/); assert.match(ui, /role="alert"/);
   assert.doesNotMatch(ui, /1 = fewest/);
