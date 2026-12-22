@@ -86,3 +86,18 @@ export async function loadEngineHistory(signal: AbortSignal, canAnalyze = false)
   return { runs: runs.data as AnalysisRun[], picks, published: published.data as PublishedGame[], leans: leans.data as GameLean[],
     batches: batches.data as ScheduleBatch[], jobs: jobs.data as ScheduleJob[], orders: orders.data as PickOrder[], stretches };
 }
+
+export type GamewairePickPerformance = { wins: number; losses: number; pushes: number; voids: number; winRate: number | null };
+export async function loadGamewairePickPerformance(signal: AbortSignal): Promise<GamewairePickPerformance> {
+  if (!supabase) throw new Error('Account services are not configured.');
+  const { data, error } = await supabase.rpc('gamewaire_pick_performance').abortSignal(signal);
+  if (error) throw error;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('GamewAIre performance is unavailable.');
+  const aggregate = data as Record<string, unknown>;
+  const wins = Number(aggregate.wins), losses = Number(aggregate.losses);
+  const pushes = Number(aggregate.pushes), voids = Number(aggregate.voids);
+  if (![wins, losses, pushes, voids].every(value => Number.isSafeInteger(value) && value >= 0))
+    throw new Error('GamewAIre performance returned invalid counts.');
+  const decisive = wins + losses;
+  return { wins, losses, pushes, voids, winRate: decisive ? wins / decisive : null };
+}

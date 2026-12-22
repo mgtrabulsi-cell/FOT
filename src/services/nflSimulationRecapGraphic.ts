@@ -40,8 +40,7 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
   });
   const tableHeight = Math.max(212, rows.reduce((sum, row) => sum + row.height, 0));
   const tableStart = 435, tableBottom = tableStart + tableHeight, analysisTop = tableBottom + 32;
-  const analysis = snapshot.analysis.map(paragraph => wrap(paragraph, 680, 19));
-  const analysisHeight = Math.max(174, 66 + analysis.reduce((sum, lines) => sum + lines.length * 24 + 14, 0));
+  const analysisHeight = 174;
   const height = Math.max(977, analysisTop + analysisHeight + 86);
   canvas.width = 1080; canvas.height = Math.ceil(height * 1080 / 768);
   ctx.scale(1080 / 768, 1080 / 768);
@@ -141,13 +140,14 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
   }
   panel(17, analysisTop, 735, analysisHeight);
   section('GAMEWIRE ANALYSIS', analysisTop + 9);
-  y = analysisTop + 61;
-  ctx.font = '400 19px "DM Sans"'; ctx.fillStyle = white;
-  for (const [index, paragraph] of analysis.entries()) {
-    for (const value of paragraph) { ctx.fillText(value, 44, y); y += 24; }
-    if (index < analysis.length - 1) line(43, y - 5, 729, '#41637e', 1);
-    y += 14;
-  }
+  y = analysisTop + 91;
+  label('SIMULATED SCORE', 44, y, 15, 178, cyan);
+  label(`${snapshot.away.abbr} ${snapshot.simulatedScore.away}  -  ${snapshot.home.abbr} ${snapshot.simulatedScore.home}`,
+    252, y + 2, 23, 470, white);
+  line(43, y + 21, 729, '#41637e', 1);
+  label('FINAL SCORE', 44, y + 54, 15, 178, red);
+  label(`${snapshot.away.abbr} ${snapshot.away.score}  -  ${snapshot.home.abbr} ${snapshot.home.score}`,
+    252, y + 56, 23, 470, white);
   line(24, height - 50, 142, '#008bff', 4); line(659, height - 50, 744, red, 4);
   ctx.save(); ctx.letterSpacing = '2px';
   label('THE GAME. THE NUMBERS.', 164, height - 39, 25, 315, white, true, true);

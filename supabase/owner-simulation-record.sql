@@ -55,8 +55,10 @@ begin
           then round((scenario #>> '{home,score,mean}')::numeric) - round((scenario #>> '{away,score,mean}')::numeric)
           when scenario #>> '{projectedOvertime,source}' is distinct from 'archive-extension'
           then (scenario #>> '{projectedOvertime,home}')::numeric - (scenario #>> '{projectedOvertime,away}')::numeric end as projected,
-        (actuals->'teams'->(scenario #>> '{home,id}')->>'points')::numeric -
-          (actuals->'teams'->(scenario #>> '{away,id}')->>'points')::numeric as actual
+        (select (team->>'points')::numeric from jsonb_array_elements(coalesce(actuals->'teams','[]'::jsonb)) as teams(team)
+          where team->>'id' = scenario #>> '{home,id}' limit 1) -
+        (select (team->>'points')::numeric from jsonb_array_elements(coalesce(actuals->'teams','[]'::jsonb)) as teams(team)
+          where team->>'id' = scenario #>> '{away,id}' limit 1) as actual
       from nfl left join lateral (
         select scenario from jsonb_array_elements(payload->'scenarios') scenario
         where scenario->>'issue' is null and scenario->>'home' is not null and scenario->>'away' is not null

@@ -118,7 +118,7 @@ test('Ambiguous identities, parlays and admin grading remain explicit, with no s
 test('Simulation results show covered spread, correct TD scorer, then close stats with whole-number projections', () => {
   const saved = comparison(), before = JSON.stringify(saved);
   const result = recap.simulationRecapSnapshot(game, summary(), saved, [spread], now);
-  assert.deepEqual(Array.from(result.analysis), ['Simulated score: WSH 25 - NYG 21', 'Final score: WSH 24 - NYG 21']);
+  assert.deepEqual({ ...result.simulatedScore }, { away: 25, home: 21 });
   assert.deepEqual(Array.from(result.rows, row => row.title), ['WSH +3.5', 'Terry McLaurin TD', 'Terry McLaurin receiving yards']);
   assert.equal(result.rows[1].detail, 'Projected 1 TD; final 1.');
   assert.equal(result.rows[2].detail, 'Projected 80; final 84. Within 10%.');
@@ -214,7 +214,10 @@ test('Portrait export matches the reference hierarchy and wraps every row, inclu
   assert.equal(h.canvas.width, 1080); assert.ok(h.canvas.height >= 1350);
   for (const label of ['NFL SIM RESULTS', 'SIMULATION HIGHLIGHTS', 'GAMEWIRE ANALYSIS', 'FINAL', 'Washington Commanders', 'New York Giants'])
     assert.ok(h.labels.some(row => row.value === label), label);
-  assert.ok(data.analysis.every(score => h.labels.some(row => row.value === score)));
+  assert.ok(h.labels.some(row => row.value === 'SIMULATED SCORE'));
+  assert.ok(h.labels.some(row => row.value === 'WSH 25  -  NYG 21'));
+  assert.ok(h.labels.some(row => row.value === 'FINAL SCORE'));
+  assert.ok(h.labels.some(row => row.value === 'WSH 24  -  NYG 21'));
   assert.ok(!h.labels.some(row => /Analyst Desk|BET BREAKDOWN/i.test(row.value)));
   assert.equal(h.draws.length, 1, 'Only the original stadium background is drawn; no player photos or team logos');
   const long = { ...data, rows: Array.from({ length: 5 }, (_, index) => ({ ...data.rows[0],

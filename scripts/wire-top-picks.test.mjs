@@ -87,7 +87,7 @@ test('Wire includes published leans in the shared order and limit, deduplicates 
 test('NFL, NBA and NHL use the same expandable Wire picks banner', () => {
   const wrapper = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
   assert.match(wrapper, /matchMedia\('\(min-width: 1100px\)'\)/);
-  assert.match(wrapper, /<WirePicksDropdown>\{panel\}<\/WirePicksDropdown>/);
+  assert.match(wrapper, /<WirePicksDropdown userId=\{userId\}>\{panel\}<\/WirePicksDropdown>/);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /<WireWithPicks games=\{nbaGames\} sport="NBA"/);
   assert.match(app, /<WireWithPicks games=\{games\} sport="NFL"/);
@@ -108,6 +108,7 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     const context = vm.createContext({ exports: {}, require(name) {
       if (name === 'react') return { lazy: () => 'WireTopPicks', Suspense: 'Suspense', useEffect() {},
         useState: () => { const index = slot++; return [state[index], (value) => { state[index] = value; }]; } };
+      if (name === './useGamewairePickPerformance') return { default: () => ({ record: { winRate: .6 }, loading: false }) };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       return {};
     } });
@@ -123,7 +124,7 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     assert.ok(opened.some(node => node.props?.className?.split(' ').includes('is-game-open')));
     const disclosure = tree.find((node) => node.type === 'details');
     const summary = nodes(disclosure).find(node => node.type === 'summary');
-    assert.ok(nodes(summary).some(node => node.type === 'strong' && node.props.children === 'GameWire Picks & Breakdowns'));
+    assert.ok(nodes(summary).some(node => node.type === 'strong' && node.props.children === 'GameWire Picks'));
     assert.ok(nodes(summary).every(node => node.type !== 'small'), 'The compact disclosure has no subtitle');
     assert.equal(disclosure.props.open, undefined, 'Native disclosure starts closed');
     disclosure.props.onToggle({ currentTarget: { open: true } });

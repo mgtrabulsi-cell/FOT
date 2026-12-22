@@ -11,6 +11,7 @@ import { readRenderSnapshot, saveRenderSnapshot } from './services/renderSnapsho
 import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import { ResultsGraphicDownload } from './GamewaireResultsDownload';
 import { renderAnalystResultsGraphic } from './services/analystResultsGraphic';
+import useGamewairePickPerformance from './useGamewairePickPerformance';
 
 const message = (cause: unknown) => cause && typeof cause === 'object' && 'message' in cause && typeof cause.message === 'string'
   ? cause.message : 'Could not load results. Please retry.';
@@ -32,6 +33,7 @@ export default function OurResults({ user }: { user: User | null }) {
   const [selectedSport, setSelectedSport] = useState<AngleSportKey | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<PickCategory | null>(null);
   const [simulationRecord, setSimulationRecord] = useState<{ ownerId: string; rows?: SimulationRecord[] }>();
+  const gamewaireRecord = useGamewairePickPerformance(user?.id, refresh, false);
   useEffect(() => subscribeForegroundRefresh(() => setRefresh((value) => value + 1)), []);
 
   useEffect(() => {
@@ -101,9 +103,20 @@ export default function OurResults({ user }: { user: User | null }) {
   const picks = publishedAnglePicks(rows);
   const records = angleSportRecords(rows);
   const sportLabel = records.find((sport) => sport.key === selectedSport)?.label;
+  const winRate = gamewaireRecord.record?.winRate ?? null;
+  const winRateLabel = gamewaireRecord.loading ? '…%' : winRate === null ? '—%' : `${(winRate * 100).toFixed(1)}%`;
   const visiblePicks = picks.filter(({ story, pick }) => (!selectedSport || angleSport(story.game_id).key === selectedSport)
     && (!selectedCategory || pickCategory(pick) === selectedCategory));
   return <section className="angle-panel results-panel" aria-label="Our Results">
+    {user && <details open className="results-records results-gamewaire-record" aria-label="GamewAIre pick record">
+      <summary>
+        <span>GamewAIre Win %</span>
+        <strong className={`results-gamewaire-rate${winRate !== null && winRate > 0.5 ? ' is-positive' : ''}`}>{winRateLabel}</strong>
+        <small>{gamewaireRecord.record ? `${gamewaireRecord.record.wins} W · ${gamewaireRecord.record.losses} L · ${gamewaireRecord.record.pushes} pushes · All sports` : 'All tracked GamewAIre picks · pushes and voids excluded'}</small>
+      </summary>
+      <p>All tracked Top Picks, Game Leans, and Wire Picks. Win rate updates with the saved pick results and excludes pushes and voids.</p>
+      {gamewaireRecord.error && <p role="status">Could not refresh the GamewAIre record{gamewaireRecord.record ? '; showing the last loaded result.' : '.'}</p>}
+    </details>}
     {user && simulationRecord?.ownerId === user.id && <details open className="results-records" aria-label="Private simulation record">
       <summary><span>Simulation record</span><strong>NBA &amp; NFL</strong><small>Record by sport · Only you</small></summary>
       {simulationRecord.rows ? <table aria-label="Settled simulation results by sport">

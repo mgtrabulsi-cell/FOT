@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { forecastDistribution, distributionAtLine } from '../supabase/functions/_shared/gamewireBotIntelligence.ts';
-import { fairAmericanOdds, valueClassification, empiricalQuantile, modelVersion } from '../supabase/functions/_shared/gamewaire.ts';
+import { fairAmericanOdds, valueClassification, empiricalQuantile, modelVersion, performance } from '../supabase/functions/_shared/gamewaire.ts';
 import { rankWireTeams, wireAnalysisNotice } from '../src/services/wireTeamPicks.ts';
 import { scoreboardBreakdown } from '../supabase/functions/_shared/gamewaireScoreboard.ts';
 import { pickBreakdown } from '../supabase/functions/_shared/gamewaireNarrative.ts';
@@ -38,6 +38,20 @@ test('shared theme includes Angle, GamewAIre and Locker Room while keeping Wire 
   assert.match(css, /\.sports-theme \.wire-matchup-score, \.sports-theme \.nba-score b \{ text-shadow: none; font-weight: 500;/);
   assert.match(css, /\.sports-theme \.wire-board-team:not\(\.is-loser\)/);
 });
+test('Profile, Locker Room and GamewAIre use themed panels and touch-sized controls', () => {
+  const css = readFileSync(new URL('../src/sports-theme.css', import.meta.url), 'utf8');
+  for (const selector of ['.sports-theme .account-profile-summary', '.sports-theme .account-profile :is(.account-back-button, button)',
+    '.sports-theme .locker-room-zoom .den-favorite-order button', '.sports-theme .locker-room-zoom .den-week-summary button',
+    '.sports-theme .gamewaire-page .gai-panel button', '.sports-theme .gamewaire-page .gai-panel :is(.gai-hero, .gai-latest-published'])
+    assert.ok(css.includes(selector), `${selector} follows the GameWire theme`);
+  assert.match(css, /min-height: 44px/);
+  assert.match(css, /border-radius: 12px 4px/);
+  assert.match(css, /account-delete-button \{ border-color: #e54b60/);
+  assert.match(css, /\.sports-theme \.gamewaire-page \.gai-section-tabs \{[^}]*border-radius: 16px/);
+  assert.match(css, /\.sports-theme \.gamewaire-page \.gai-section-tabs button \{[^}]*font: 600 14px\/1\.3 'DM Sans'/);
+  assert.match(css, /\.sports-theme \.locker-room-zoom :is\(\.den-favorites, \.den-timeline\) \{[\s\S]*?border-radius: 16px/);
+  assert.match(css, /\.sports-theme \.locker-room-zoom :is\(\.den-play-item, \.den-feed-item\) \{[^}]*border-radius: 12px/);
+});
 const observations = Array.from({ length: 10 }, (_, index) => ({
   eventId: String(index), date: new Date(now - (index + 1) * 86400000).toISOString(), value: index, opportunity: 12,
 }));
@@ -72,6 +86,43 @@ test('Value categories are determined from price edge, conservative EV and data 
   assert.equal(fairAmericanOdds(.25), 300);
   assert.equal(fairAmericanOdds(1), null);
   assert.equal(empiricalQuantile([0, 10, 20, 30], .5), 15);
+});
+test('GamewAIre overall win rate counts decisive outcomes and excludes pushes and voids', () => {
+  const record = performance([
+    { probability: .65, pushProbability: 0, american: -110, result: 'win' },
+    { probability: .55, pushProbability: 0, american: -110, result: 'win' },
+    { probability: .6, pushProbability: 0, american: -110, result: 'loss' },
+    { probability: .5, pushProbability: .05, american: -110, result: 'push' },
+    { probability: .5, pushProbability: 0, american: -110, result: 'void' },
+    { probability: .5, pushProbability: 0, american: -110, result: 'pending' },
+  ]);
+  assert.equal(record.wins, 2);
+  assert.equal(record.winRate, 2 / 3);
+});
+test('Wire dropdown and Our Results share the tracked GamewAIre record and green threshold', () => {
+  const wire = readFileSync(new URL('../src/WireWithPicks.tsx', import.meta.url), 'utf8');
+  const results = readFileSync(new URL('../src/OurResults.tsx', import.meta.url), 'utf8');
+  const service = readFileSync(new URL('../src/services/gamewaire.ts', import.meta.url), 'utf8');
+  const hook = readFileSync(new URL('../src/useGamewairePickPerformance.ts', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/sports-theme.css', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/gamewaire-public-performance.sql', import.meta.url), 'utf8');
+  assert.match(service, /rpc\('gamewaire_pick_performance'\)/);
+  assert.match(sql, /security definer[\s\S]*?gamewaire_picks[\s\S]*?is_top_pick[\s\S]*?is_game_lean[\s\S]*?is_automatic/i);
+  assert.match(sql, /grant execute on function public\.gamewaire_pick_performance\(\) to anon, authenticated/i);
+  assert.match(wire, /<WirePicksDropdown userId=\{userId\}/);
+  assert.match(wire, /<strong>GameWire Picks<\/strong>/);
+  assert.match(wire, /className="wire-picks-feature-rate-short">Win %/);
+  assert.match(wire, /rate !== null && rate > 0\.5/);
+  assert.match(results, /useGamewairePickPerformance\(user\?\.id, refresh, false\)/);
+  assert.match(results, /GamewAIre Win %[\s\S]*?winRateLabel/);
+  assert.match(wire, /rateLabel = loading \? '…%' : rate === null \? '—%'/);
+  assert.match(hook, /subscribeForegroundRefresh/);
+  assert.match(hook, /autoRefresh \|\| !!userId/);
+  assert.match(css, /\.wire-picks-feature-rate\.is-positive/);
+  assert.match(css, /\.wire-picks-feature-copy > strong \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap/);
+  assert.match(css, /\.wire-picks-feature-rate-full \{ display: none; \}/);
+  assert.match(css, /\.wire-picks-feature-rate-short \{ display: inline; \}/);
+  assert.match(css, /\.wire-picks-feature-action > svg \{ display: none; \}/);
 });
 const games = Array.from({ length: 4 }, (_, index) => ({
   id: `NBA:${index}`, eventId: String(index), league: 'NBA', status: 'UPCOMING',
