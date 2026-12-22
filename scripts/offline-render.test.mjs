@@ -47,6 +47,7 @@ const compiled = ts.transpileModule(statsPregameSource, {
   .replace(/import PregameInjuries from ['"].\/PregameInjuries['"];/, 'const PregameInjuries = () => null;')
   .replace(/import TeamAbbrMark, \{ teamMarkColor \} from ['"].\/TeamAbbrMark['"];/, 'const TeamAbbrMark = () => null; const teamMarkColor = (color, fallback) => color || fallback;')
   .replace(/import NFLGameSimulationPanel from ['"].\/NFLGameSimulation['"];/, 'const NFLGameSimulationPanel = () => null;')
+  .replace(/import NFLTouchdownLeaders from ['"].\/NFLTouchdownLeaders['"];/, 'const NFLTouchdownLeaders = () => null;')
   .replace(/import \{ NFLSimulationResults \} from ['"].\/NFLSimulationAccuracy['"];/, 'const NFLSimulationResults = () => null;')
   .replace(/import \{ useNFLBoardSimulations \} from ['"].\/useNFLBoardSimulations['"];/, 'const useNFLBoardSimulations = () => ({ simulations: {}, errors: {} });')
   .replace(/import \{ GuestMatchupSignup \} from ['"].\/LockedGameSimulation['"];/, 'const GuestMatchupSignup = ({ children }) => children;')
