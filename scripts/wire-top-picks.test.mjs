@@ -145,17 +145,19 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     assert.equal(nodes(render()).filter((node) => node.type === 'WireTopPicks').length, 0);
 
     state[1] = null;
-    state[2] = { ownerId: 'owner', rows: [{ sport: 'NBA', wins: 6, losses: 3, ties: 1, ungraded: 2 }, { sport: 'NFL', wins: 8, losses: 5, ties: 0, ungraded: 1 }] };
+    state[2] = [{ sport: 'NBA', wins: 6, losses: 3, ties: 1 }, { sport: 'NFL', wins: 5, losses: 5, ties: 0 }];
     tree = nodes(render());
     tree.find((node) => node.type === 'button' && node.props?.className?.startsWith('wire-picks-feature-rate')).props.onClick();
     tree = nodes(render());
-    assert.ok(tree.some((node) => node.type === 'table' && node.props['aria-label'] === 'Private simulation results by sport'));
+    assert.ok(tree.some((node) => node.type === 'table' && node.props['aria-label'] === 'Simulation results by sport'));
     assert.ok(tree.some((node) => node.type === 'th' && node.props.children === 'NBA'));
     assert.ok(tree.some((node) => node.type === 'th' && node.props.children === 'NFL'));
     assert.ok(tree.some((node) => node.type === 'td' && node.props.children === '66.7%'));
     const nonOwnerTree = nodes(render(false, 'member'));
-    assert.ok(!nonOwnerTree.some((node) => node.props?.className === 'wire-simulation-record'));
-    assert.match(wrapper, /data\?\.role !== 'owner'/);
+    assert.ok(nonOwnerTree.some((node) => node.props?.className === 'wire-simulation-record'));
+    assert.ok(!nonOwnerTree.some(node => node.props?.children === 'Ungraded'));
+    assert.equal(nonOwnerTree.find(node => node.props?.children === '66.7%').props.className, 'results-record-wins');
+    assert.equal(nonOwnerTree.find(node => node.props?.children === '50.0%').props.className, undefined);
     assert.match(wrapper, /activePanel !== 'record'/);
   }
 });

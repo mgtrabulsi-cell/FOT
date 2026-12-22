@@ -69,7 +69,6 @@ export async function renderParlayGraphic(graphic: ParlayGraphic): Promise<Blob[
   })));
   return renderBetTemplate({
     title: graphic.title, subtitle: graphic.subtitle.trim(), rows,
-    summary: graphic.odds.trim() ? `COMBINED ODDS  ${Number(graphic.odds) > 0 ? '+' : ''}${Number(graphic.odds)}` : `${graphic.legs.length} LEGS / ONE PARLAY`,
-    note: 'Manually entered selections / Verify the actual sportsbook price',
+    template: graphic.template, odds: graphic.odds.trim(),
   });
 }

@@ -46,7 +46,7 @@ function renderer({ noBlob = false, imageError = false, stadiumError = false } =
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: callback => callback(noBlob ? null : new Blob(['png'], { type: 'image/png' })) };
   let style;
   const context = vm.createContext({ exports: {}, crypto, Blob, Error, setTimeout, clearTimeout,
-    Image: class { naturalWidth = 1024; naturalHeight = 1536; width = 1024; height = 1536; async decode() {} set src(value) { if (value) { if (stadiumError) this.onerror?.(); else this.onload?.(); } } },
+    Image: class { naturalWidth = 1122; naturalHeight = 1402; async decode() {} set src(value) { this.url = value; if (stadiumError) this.onerror?.(); else this.onload?.(); } },
     document: { createElement: () => canvas, fonts: { load: async () => [{}], check: () => true } },
     require: name => name.endsWith('/betGraphicStyle') ? style : name.endsWith('/parlayGraphic') ? { isParlaySubject } : name.endsWith('/parlayGraphicImage') ? {
       loadGraphicImage: async url => { if (imageError) throw new Error('Image could not load'); return { url, naturalWidth: 300, naturalHeight: 200 }; },
@@ -115,26 +115,23 @@ test('Legacy drafts restore with images enabled; selected image snapshots are va
   for (const invalid of [{ ...participant, type: 'other' }, { ...participant, subject: { ...participant.subject, image: 'javascript:bad' } }])
     assert.throws(() => r.readBestBetGraphic({ ...draft, entries: [{ ...draft.entries[0], participant: invalid }] }), /invalid/);
 });
-test('One to eight straight exports use identical 150px rows and count-sized canvases without clipping', async () => {
+test('One to eight straights occupy at most two native template pages', async () => {
   for (let count = 1; count <= 8; count++) {
     const r = renderer(), draft = { title: 'BEST BETS', subtitle: '', entries: Array.from({ length: count }, (_, i) => ({
       id: String(i), sport: 'NFL', selection: `Straight ${i} Over 60 receiving yards`, odds: '-110', result: 'pending',
     })) };
     const pages = await r.renderBestBetGraphic(draft);
-    assert.equal(pages.length, Math.ceil(count / 4));
-    assert.equal(r.canvas.height, 960);
+    assert.equal(pages.length, count <= 3 ? 1 : 2);
+    assert.equal(r.canvas.height, 1402);
     assert.ok(r.texts.every(row => row.y > 0 && row.y < 960));
     assert.equal(r.texts.filter(row => row.text.startsWith('Straight ')).length, count);
     for (let i = 0; i < count; i++) {
       const selection = r.texts.find(row => row.text.startsWith(`Straight ${i}`));
-      assert.equal(selection.x, 294);
-      const slots = Math.min(4, count - 4 * Math.floor(i / 4));
-      const center = slots === 4 ? [265, 406, 548, 690][i % 4] : Math.round(200 + 560 * (i % 4 + .5) / slots);
-      assert.equal(selection.y, center - 15);
-      assert.match(selection.font, /32px/);
+      assert.equal(selection.x, 283);
+      assert.ok(selection.y > 260 && selection.y < 710);
       const odds = r.texts.filter(row => row.text === '-110')[i];
-      assert.equal(odds.x, 294);
-      assert.equal(odds.y, selection.y + 30);
+      assert.equal(odds.x, 163);
+      assert.ok(Math.abs(odds.y - selection.y) <= 38);
     }
   }
 });
@@ -151,10 +148,7 @@ test('Best Bet exports never load player photos or team logos, including legacy 
   ] };
   await r.renderBestBetGraphic(draft);
   assert.equal(r.crops.length, 0);
-  assert.equal(r.images.length, 39, 'Template, brand logo, stadium background, 34 feather rows, and two occupied panels');
-  assert.deepEqual(r.images[2].slice(-4), [0, 200, 768, 560]);
-  assert.deepEqual(r.images[3].slice(-8), [0, 199, 768, 1, 0, 200, 768, 1]);
-  assert.deepEqual(r.images[36].slice(-8), [0, 166, 768, 1, 0, 233, 768, 1]);
+  assert.ok(r.images.every(([image]) => image.url.endsWith('parlay-NFL.png')));
   assert.ok(r.texts.some(row => row.text === 'Player'));
   await renderer({ imageError: true }).renderBestBetGraphic(draft);
   const textOnly = renderer({ imageError: true });
@@ -167,21 +161,23 @@ test('Best Bet matches the brand-style font with lighter medium-bold names and s
     { id: '1', sport: 'NBA', selection: 'Over 25.5 points', odds: '-110', result: 'pending', participant },
   ] });
   assert.match(r.texts.find(row => row.text === 'BEST BETS').font, /^italic 700 .*"DM Sans"/);
-  assert.match(r.texts.find(row => row.text === 'GAME').font, /^italic 700 .*"DM Sans"/);
+  assert.match(r.texts.find(row => row.text === 'NBA Best Bets').font, /^italic 700 .*"DM Sans"/);
   assert.match(r.texts.find(row => row.text === 'Player').font, /^italic 700 .*"DM Sans"/);
   assert.match(r.texts.find(row => row.text === 'Over 25.5 points').font, /^italic 700 .*"DM Sans"/);
   assert.match(r.texts.find(row => row.text === 'Tonight').font, /^italic 700 .*"DM Sans"/);
 });
-test('Both banner titles are optically centered inside the same compact inset frame', async () => {
-  for (const title of ['BEST BETS', 'PARLAY']) {
+test('Best Bets replaces each sport badge and retains custom titles', async () => {
+  for (const template of ['NFL', 'NBA', 'NHL']) {
     const r = renderer(), draft = r.newBestBetGraphic();
-    draft.title = title; draft.entries[0].selection = 'Over 25.5 points';
+    draft.template = template; draft.title = 'Sunday'; draft.entries[0].selection = 'Over 25.5 points';
     await r.renderBestBetGraphic(draft);
-    const label = r.texts.find(row => row.text === title), bounds = label.bounds;
+    assert.ok(r.images[0][0].url.endsWith(`parlay-${template}.png`));
+    assert.ok(r.texts.some(row => row.text === 'Sunday'));
+    const label = r.texts.find(row => row.text === 'BEST BETS'), bounds = label.bounds;
     const left = label.x - bounds.actualBoundingBoxLeft, right = label.x + bounds.actualBoundingBoxRight;
     const top = label.y - bounds.actualBoundingBoxAscent, bottom = label.y + bounds.actualBoundingBoxDescent;
-    assert.equal((left + right) / 2, 602);
-    assert.equal(label.y, 70);
+    assert.equal((left + right) / 2, { NFL: 583, NBA: 584, NHL: 606 }[template]);
+    assert.equal(label.y, 76);
     assert.ok(left > 475 && right < 731, 'Lettering stays within the angled frame');
     assert.ok(top > 30 && bottom < 106);
   }
@@ -192,13 +188,13 @@ test('League captions and row sport labels are centered; default caption contain
     id: String(index), sport, selection: 'Over 25.5 points', odds: '', result: 'pending',
   }));
   await r.renderBestBetGraphic(draft);
-  const caption = r.texts.find(row => row.text === 'NBA / NFL');
+  const caption = r.texts.find(row => row.text === 'NBA Best Bets');
   assert.equal(caption.x, 384);
-  assert.equal(caption.y, 166);
+  assert.equal(caption.y, 185);
   for (let index = 0; index < 2; index++) {
     const label = r.texts.find(row => row.text === draft.entries[index].sport);
-    assert.equal(label.x, 204);
-    assert.equal(label.y, [340, 620][index]);
+    assert.equal(label.x, 163);
+    assert.equal(label.y, [397, 537][index]);
   }
   assert.ok(!r.texts.some(row => /demonstration picks/i.test(row.text)));
 });
@@ -209,9 +205,9 @@ test('Eight name-only rows keep two-line selections above their dividers and out
   })) };
   await r.renderBestBetGraphic(draft);
   for (let i = 0; i < 8; i++) {
-    const first = r.texts.findIndex(row => row.text.includes(`Pick${i}`)), top = [211, 350, 491, 634][i % 4];
+    const first = r.texts.findIndex(row => row.text.includes(`Pick${i}`)), top = [250, 374, 498, 622][i % 4];
     const firstLine = r.texts[first], secondLine = r.texts[first + 1];
-    assert.equal(firstLine.x, 294);
+    assert.equal(firstLine.x, 283);
     assert.ok(firstLine.y > top && firstLine.y < top + 105);
     assert.ok(secondLine.y > firstLine.y && secondLine.y < top + 105);
   }
@@ -222,17 +218,18 @@ test('Best Bet export fits eight independent straights, distinguishes pending fr
   const pages = await r.renderBestBetGraphic(draft);
   assert.equal(pages.length, 2);
   assert.ok(pages.every(page => page.type === 'image/png'));
-  assert.equal(r.canvas.width, 768); assert.equal(r.canvas.height, 960);
-  assert.ok(r.texts.some(row => row.text === '1 / 2 STRAIGHTS HIT'));
+  assert.equal(r.canvas.width, 1122); assert.equal(r.canvas.height, 1402);
+  assert.ok(r.texts.some(row => row.text === 'STRAIGHTS HIT'));
+  assert.ok(r.texts.some(row => row.text === '1 / 2' && row.x > 545));
   assert.ok(r.texts.every(row => row.y > 0 && row.y < 1640));
   for (let i = 0; i < 8; i++) {
     const row = r.texts.find(row => row.text.includes(`Player ${i}`));
-    assert.ok(Math.abs(row.y - [265, 406, 548, 690][i % 4]) <= 32);
+    assert.ok(Math.abs(row.y - [300, 424, 548, 672][i % 4]) <= 32);
   }
   const pending = renderer(); await pending.renderBestBetGraphic({ ...draft, entries: draft.entries.map(row => ({ ...row, result: 'pending' })) });
   assert.equal(r.texts.filter(row => row.text === 'HIT' || row.text === 'MISS').length, 2);
   assert.equal(pending.texts.filter(row => row.text === 'HIT' || row.text === 'MISS').length, 0);
-  assert.ok(pending.texts.some(row => row.text === '8 BEST BETS'));
+  assert.ok(pending.texts.some(row => row.text === '8' && row.x > 545));
   assert.ok(!pending.texts.some(row => /STRAIGHTS HIT/.test(row.text)));
   await assert.rejects(renderer({ noBlob: true }).renderBestBetGraphic(draft), /could not export/);
 });

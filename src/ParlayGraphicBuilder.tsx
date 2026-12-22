@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { newManualParlayLeg, newParlayGraphic, parlayGraphicError, parlayLegLabel, parlayMarketOptions, parlayMarkets } from './services/parlayGraphic';
 import type { ParlayGraphic, ParlayLeg } from './services/parlayGraphic';
 import BestBetSubjectPicker from './BestBetSubjectPicker';
+import BetTemplatePicker from './BetTemplatePicker';
 import { readGraphicPhoto } from './services/graphicPhoto';
 import { renderParlayGraphic } from './services/parlayGraphicImage';
 import './parlayGraphic.css';
@@ -38,6 +39,7 @@ export default function ParlayGraphicBuilder({ value, onChange, standalone = fal
       {!standalone && <p>Mix any sports, players, teams, fighters, and games from one player / team picker. Two to eight legs; one tracked parlay. Lines and odds are your own editorial inputs, not live quotes. Verify availability.</p>}
       {!standalone && new Set(value.legs.map((leg) => leg.sport)).size > 1 && <p className="parlay-warning">For mixed-sport result tracking, choose Combo in the Angle's Matchup selector above.</p>}</header>
     <fieldset disabled={rendering}><legend>Graphic details</legend><div className="parlay-fields">
+      <BetTemplatePicker value={value.template ?? value.legs[0]?.sport ?? 'NFL'} onChange={template => update({ template })} />
       <label>Graphic title<select value={value.title} onChange={(e) => update({ title: e.target.value as ParlayGraphic['title'] })}>
         <option>PARLAY</option><option>SAME GAME PARLAY</option><option>CROSS GAME PARLAY</option></select></label>
       <label>Combined odds (optional)<input maxLength={12} inputMode="text" placeholder="+1360" value={value.odds} onChange={(e) => update({ odds: e.target.value })} /></label>
@@ -45,8 +47,8 @@ export default function ParlayGraphicBuilder({ value, onChange, standalone = fal
     </div><label className="parlay-checkbox"><input type="checkbox" checked={value.images} onChange={(e) => update({ images: e.target.checked })} />Include attached photos</label>
     {!standalone && <small>Combined odds are never calculated from individual legs. Verify the actual sportsbook price. Photos are never auto-filled; attach your own artwork per leg or turn off images for a name-only graphic that renders offline.</small>}</fieldset>
     <fieldset disabled={rendering || value.legs.length >= 8}><legend>Add player / team name · {value.legs.length}/8</legend>
-      <button type="button" onClick={() => update({ legs: [...value.legs, newManualParlayLeg()] })}>Add manual bet</button>
-      <BestBetSubjectPicker sport={value.legs.at(-1)?.sport ?? 'NFL'} onChoose={(league, participant) => {
+      <button type="button" onClick={() => update({ legs: [...value.legs, { ...newManualParlayLeg(), sport: value.template ?? value.legs[0]?.sport ?? 'NFL' }] })}>Add manual bet</button>
+      <BestBetSubjectPicker sport={value.template ?? value.legs.at(-1)?.sport ?? 'NFL'} onChoose={(league, participant) => {
         if (!participant || value.legs.length >= 8) return;
         const roster = league === 'NBA' || league === 'NFL';
         const player = participant.type === 'player';

@@ -8,35 +8,27 @@ import { supabase } from './services/supabaseClient';
 import useGamewairePickPerformance from './useGamewairePickPerformance';
 
 const WireTopPicks = lazy(() => import('./WireTopPicks'));
-type SimulationRecord = { sport: string; wins: number; losses: number; ties: number; ungraded: number };
-type OwnerSimulationRecord = { ownerId: string; rows?: SimulationRecord[]; loading?: boolean; error?: boolean };
+type SimulationRecord = { sport: string; wins: number; losses: number; ties: number };
 
 export function WirePicksDropdown({ children, userId }: { children: ReactNode; userId?: string }) {
   const [activePanel, setActivePanel] = useState<'record' | 'picks' | null>(null);
-  const [simulationRecord, setSimulationRecord] = useState<OwnerSimulationRecord>();
+  const [simulationRecord, setSimulationRecord] = useState<SimulationRecord[] | null>();
   const panelId = useId();
   const { record, loading, error } = useGamewairePickPerformance(userId);
   useEffect(() => {
     let active = true;
     if (activePanel !== 'record') return;
-    if (!userId || !supabase) { setSimulationRecord(undefined); return; }
+    setSimulationRecord(undefined);
     void (async () => {
-      let owner = false;
       try {
-        const role = await supabase.from('livewire_roles').select('role').eq('user_id', userId).maybeSingle();
-        if (role.error) throw role.error;
-        if (role.data?.role !== 'owner') { if (active) setSimulationRecord(undefined); return; }
-        owner = true;
-        if (active) setSimulationRecord({ ownerId: userId, loading: true });
-        const result = await supabase.rpc('owner_simulation_record');
-        if (result.error) throw result.error;
-        if (active) setSimulationRecord({ ownerId: userId, rows: Array.isArray(result.data) ? result.data : [] });
+        const result = await supabase?.rpc('simulation_record_by_sport');
+        if (active) setSimulationRecord(!result?.error && Array.isArray(result?.data) ? result.data : null);
       } catch {
-        if (active) setSimulationRecord(owner ? { ownerId: userId, error: true } : undefined);
+        if (active) setSimulationRecord(null);
       }
     })();
     return () => { active = false; };
-  }, [activePanel, userId]);
+  }, [activePanel]);
   const rate = record?.winRate ?? null;
   const rateLabel = loading ? '…%' : rate === null ? '—%' : `${(rate * 100).toFixed(1)}%`;
   return <section className="wire-mobile-picks wire-picks-feature">
@@ -68,20 +60,20 @@ export function WirePicksDropdown({ children, userId }: { children: ReactNode; u
         {error && <p role="status">Could not refresh the GamewAIre record{record ? '; showing the last loaded result.' : '.'}</p>}
         {!loading && !error && !record && <p className="gai-note">No tracked GamewAIre results yet.</p>}
         <p className="gai-note">All tracked Top Picks, Game Leans, and Wire Picks. Win rate excludes pushes and voids.</p>
-        {simulationRecord && simulationRecord.ownerId === userId && <section className="wire-simulation-record" aria-label="Private simulation record">
-          <header className="wire-simulation-record-heading"><h4>Simulation record</h4><small>Record by sport · Only you</small></header>
-          {simulationRecord.loading && <p role="status">Loading your simulation record…</p>}
-          {simulationRecord.rows && <div className="wire-simulation-record-table-wrap"><table aria-label="Private simulation results by sport">
-            <thead><tr><th scope="col">Sport</th><th scope="col">Wins</th><th scope="col">Losses</th><th scope="col">Win %</th><th scope="col">Ties</th><th scope="col">Ungraded</th></tr></thead>
-            <tbody>{simulationRecord.rows.map(row => <tr key={row.sport}>
+        <section className="wire-simulation-record" aria-label="Simulation record">
+          <header className="wire-simulation-record-heading"><h4>Simulation Record</h4></header>
+          {simulationRecord === undefined && <p role="status">Loading simulation record…</p>}
+          {simulationRecord && <div className="wire-simulation-record-table-wrap"><table aria-label="Simulation results by sport">
+            <thead><tr><th scope="col">Sport</th><th scope="col">Wins</th><th scope="col">Losses</th><th scope="col">Win %</th><th scope="col">Ties</th></tr></thead>
+            <tbody>{simulationRecord.map(row => <tr key={row.sport}>
               <th scope="row">{row.sport}</th>
               <td className="results-record-wins">{row.wins}</td><td className="results-record-losses">{row.losses}</td>
-              <td>{row.wins + row.losses > 0 ? `${(100 * row.wins / (row.wins + row.losses)).toFixed(1)}%` : '-'}</td>
-              <td>{row.ties}</td><td>{row.ungraded}</td>
+              <td className={row.wins > row.losses ? 'results-record-wins' : undefined}>{row.wins + row.losses > 0 ? `${(100 * row.wins / (row.wins + row.losses)).toFixed(1)}%` : '-'}</td>
+              <td>{row.ties}</td>
             </tr>)}</tbody>
           </table></div>}
-          {simulationRecord.error && <p role="status">Simulation record unavailable.</p>}
-        </section>}
+          {simulationRecord === null && <p role="status">Simulation record unavailable.</p>}
+        </section>
       </section>}
       {activePanel === 'picks' && children}
     </div>

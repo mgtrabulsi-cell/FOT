@@ -40,10 +40,10 @@ end;
 $$;
 revoke all on function public.nba_saved_overtime_margin(jsonb) from public, anon, authenticated;
 
-create or replace function public.owner_simulation_record() returns jsonb
+drop function if exists public.owner_simulation_record();
+create or replace function public.simulation_record_by_sport() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if coalesce(public.livewire_role(), '') <> 'owner' then raise exception 'Owner access is required'; end if;
   return (
     with nfl as (
       select distinct on (event_id) * from public.gamewire_game_forecasts
@@ -74,14 +74,13 @@ begin
     select jsonb_agg(summary order by sport) from (
       select leagues.sport, count(*) filter (where sign(projected) = sign(actual) and actual <> 0) as wins,
         count(*) filter (where projected * actual < 0) as losses,
-        count(*) filter (where actual = 0) as ties,
-        count(*) filter (where games.sport is not null and (actual is null or (actual <> 0 and coalesce(projected, 0) = 0))) as ungraded
+        count(*) filter (where actual = 0) as ties
       from (values ('NBA'), ('NFL')) leagues(sport) left join games using (sport) group by leagues.sport
     ) summary
   );
 end;
 $$;
-revoke all on function public.owner_simulation_record() from public, anon;
-grant execute on function public.owner_simulation_record() to authenticated;
+revoke all on function public.simulation_record_by_sport() from public;
+grant execute on function public.simulation_record_by_sport() to anon, authenticated;
 notify pgrst, 'reload schema';
 commit;

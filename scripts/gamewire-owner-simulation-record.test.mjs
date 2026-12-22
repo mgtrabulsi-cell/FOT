@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 
-test('Private simulation record grades NFL final team scores from the saved actuals array', async () => {
+test('Guests and members can read only aggregate simulation results', async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -37,12 +37,16 @@ test('Private simulation record grades NFL final team scores from the saved actu
       await db.query(`insert into public.gamewire_game_forecasts values($1, 'model-v1', '2026-01-01', '2025-12-31', $2, $3, '2026-01-01')`,
         [eventId, payload, actuals]);
     }
-    await db.query("select set_config('test.livewire_role', 'owner', false)");
-    const result = await db.query('select public.owner_simulation_record() as record');
-    assert.deepEqual(result.rows[0].record.find(row => row.sport === 'NFL'),
-      { sport: 'NFL', wins: 1, losses: 1, ties: 1, ungraded: 1 });
-    await db.query("select set_config('test.livewire_role', 'member', false)");
-    await assert.rejects(db.query('select public.owner_simulation_record()'), /Owner access is required/);
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec(`set role ${role}`);
+      const result = await db.query('select public.simulation_record_by_sport() as record');
+      assert.deepEqual(result.rows[0].record, [
+        { sport: 'NBA', wins: 0, losses: 0, ties: 0 },
+        { sport: 'NFL', wins: 1, losses: 1, ties: 1 },
+      ]);
+      await assert.rejects(db.query('select * from public.gamewire_game_forecasts'), /permission denied/);
+      await db.exec('reset role');
+    }
   } finally {
     await db.close();
   }

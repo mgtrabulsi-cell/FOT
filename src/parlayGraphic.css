@@ -5,6 +5,9 @@
 .parlay-builder fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 9px; padding: 14px; margin: 0; }
 .parlay-builder legend { color: var(--ink); font-weight: 700; padding: 0 8px; }
 .parlay-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.bet-template-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: #081425; border-radius: 8px; }
+.parlay-builder .bet-template-picker button { min-height: 42px; background: transparent; border: 1px solid transparent; color: #c7d5eb; font: 700 14px 'DM Sans', sans-serif; }
+.parlay-builder .bet-template-picker button[aria-pressed=true] { background: #12385e; border-color: #39bcff; color: white; }
 .parlay-fields label, .parlay-builder fieldset > label { display: grid; gap: 6px; min-width: 0; color: #d3def0; font-size: 13px; }
 .parlay-fields input, .parlay-fields select, .parlay-builder input[type="search"] { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; min-height: 44px; }
 .parlay-wide { grid-column: 1 / -1; }

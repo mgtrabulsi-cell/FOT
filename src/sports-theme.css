@@ -987,11 +987,11 @@ body:has(.gamewire-shell) {
 
 .sports-theme .wire-simulation-record { margin-top: 14px; padding-top: 12px; border-top: 1px solid #334c70; }
 .sports-theme .wire-simulation-record-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
-.sports-theme .wire-simulation-record-heading h4 { margin: 0; color: #edf7ff; font: 650 13px/1.4 'DM Sans', 'Segoe UI', sans-serif; }
-.sports-theme .wire-simulation-record-heading small { color: #9fb7d3; font: 500 10px/1.4 'DM Sans', 'Segoe UI', sans-serif; }
+.sports-theme .wire-simulation-record-heading h4 { margin: 0; color: #edf7ff; font: 700 16px/1.4 'DM Sans', 'Segoe UI', sans-serif; }
 .sports-theme .wire-simulation-record-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
-.sports-theme .wire-simulation-record table { width: 100%; min-width: 460px; border-collapse: collapse; color: #e5efff; font: 500 11px/1.4 'DM Sans', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
-.sports-theme .wire-simulation-record th, .sports-theme .wire-simulation-record td { padding: 7px 5px; border-bottom: 1px solid #334c70; text-align: center; white-space: nowrap; }
+.sports-theme .wire-simulation-record table { width: 100%; border-collapse: collapse; color: #e5efff; font: 600 14px/1.4 'DM Sans', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
+.sports-theme .wire-simulation-record table :is(th,td) { font: inherit; color: inherit; padding: 10px 3px; border-bottom: 1px solid #334c70; text-align: center; white-space: nowrap; }
+@media (max-width: 420px) { .sports-theme .wire-simulation-record table { font-size: 12px; } }
 .sports-theme .wire-simulation-record thead { background: #101f34; color: #a9c9e6; }
 .sports-theme .wire-simulation-record tbody th { color: #f2f7ff; text-align: left; }
 .sports-theme .wire-simulation-record tbody tr:last-child > * { border-bottom: 0; }

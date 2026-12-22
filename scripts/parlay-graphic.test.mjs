@@ -105,7 +105,7 @@ function renderer() {
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: (callback) => callback(new Blob(['png'], { type: 'image/png' })) };
   let style;
   const context = vm.createContext({ exports: {}, Blob, Map, Promise, setTimeout, clearTimeout,
-    document: { createElement: () => canvas, fonts: { load: async () => [{}], check: () => true } }, Image: class { naturalWidth = 1024; naturalHeight = 1536; set src(value) { if (value) this.onload(); } },
+    document: { createElement: () => canvas, fonts: { load: async () => [{}], check: () => true } }, Image: class { naturalWidth = 1122; naturalHeight = 1402; set src(value) { canvas.asset = value; if (value) this.onload(); } },
     require: name => name.endsWith('/betGraphicStyle') ? style : ({ parlayGraphicError, parlayLegLabel, stadiumImage: async () => ({ naturalWidth: 1536, naturalHeight: 1024 }), loadGamewireGraphicAssets: async () => ({ naturalWidth: 1536, naturalHeight: 1024 }) }) });
   const styleSource = readFileSync(new URL('../src/services/betGraphicStyle.ts', import.meta.url), 'utf8').replaceAll('import.meta.env.BASE_URL', JSON.stringify('/'));
   vm.runInContext(ts.transpileModule(styleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, context);
@@ -115,21 +115,21 @@ function renderer() {
 }
 test('Parlay matches the reference with the plain Gamewire wordmark and slanted white text', async () => {
   const r = renderer();
-  await r.render({ ...graphic(), images: false });
-  assert.ok(r.typography.length > 10);
+  await r.render({ ...graphic(), template: 'NHL', images: false });
+  assert.equal(r.canvas.asset, '/parlay-NHL.png');
+  assert.ok(r.typography.length >= 6);
   for (const row of r.typography) {
     assert.match(row.font, /^italic 700 .*"DM Sans"/, row.text);
-    if (row.text === 'Gamewire') assert.equal(row.ink, '#f2f6fc');
   }
-  assert.ok(r.texts.includes('Gamewire'));
+  assert.ok(!r.texts.includes('Gamewire'));
   assert.ok(!r.texts.includes('GAME') && !r.texts.includes('WIRE'));
 });
 test('Parlay spaces 2, 3 and 4 legs to fill the arena without crowding the odds panel', async () => {
-  for (const [count, centers] of [[2, [370, 590]], [3, [320, 470, 620]], [4, [265, 406, 548, 690]]]) {
-    const r = renderer(), g = { ...graphic(), images: false };
+  for (const [count, centers] of [[2, [397, 537]], [3, [327, 485, 647]], [4, [397, 537, 397, 537]]]) {
+    const r = renderer(), g = { ...graphic(), template: 'NFL', images: false };
     g.legs = Array.from({ length: count }, (_, index) => leg({ subject: { ...subject, id: String(index), name: `Layout Player ${index}` } }));
     await r.render(g);
-    const actual = centers.map((_, index) => r.positions.find(position => position.text === `Layout Player ${index}`).y + 15);
+    const actual = centers.map((_, index) => r.positions.find(position => position.text === `Layout Player ${index}`).y + 18);
     assert.deepEqual(actual, centers);
   }
 });
@@ -138,11 +138,10 @@ test('Combined odds use a white label and a separate cyan value', async () => {
   await r.render({ ...graphic(), images: false, odds: '+236' });
   const label = r.typography.find(row => row.text === 'COMBINED ODDS');
   const odds = r.typography.find(row => row.text === '+236');
-  const labelPosition = r.positions.find(position => position.text === 'COMBINED ODDS');
   const oddsPosition = r.positions.find(position => position.text === '+236');
-  assert.equal(label.ink, '#f2f6fc');
+  assert.equal(label, undefined, 'Combined odds label is baked into the template');
   assert.equal(odds.ink, '#39bcff');
-  assert.ok(labelPosition.x < oddsPosition.x);
+  assert.ok(oddsPosition.x > 545 && oddsPosition.y >= 800);
 });
 test('Portrait framing trims transparent padding and fills the circle with a square head-and-shoulders crop', () => {
   const { crop } = renderer();
@@ -166,8 +165,8 @@ test('Name-only renderer works offline, expands for eight legs and prints every 
     g.legs = Array.from({ length: count }, (_, i) => leg({ subject: { ...subject, id: String(i), name: `Player ${i}` } }));
     const pages = await r.render(g);
     assert.equal(pages.length, Math.ceil(count / 4));
-    assert.equal(r.canvas.width, 768);
-    assert.equal(r.canvas.height, 960);
+    assert.equal(r.canvas.width, 1122);
+    assert.equal(r.canvas.height, 1402);
     for (let i = 0; i < count; i++) assert.ok(r.texts.includes(`Player ${i}`));
     assert.ok(r.texts.includes('20+ Points'));
     assert.ok(!r.texts.some((t) => /^\+\d+$/.test(t)));

@@ -1,6 +1,7 @@
 import type { AnglePick } from './anglePicks';
 
 export type ParlaySport = 'NBA' | 'NFL';
+export type BetTemplate = ParlaySport | 'NHL';
 import { isUploadedPhoto } from './graphicPhoto.ts';
 
 export type ParlaySubject = { id: string; name: string; image: string; teamId: string; teamName: string; teamLogo: string; color: string };
@@ -9,6 +10,7 @@ export type ParlayLeg = {
   market: string; side: 'Over' | 'Under' | 'At least'; line: string;
 };
 export type ParlayGraphic = {
+  template?: BetTemplate;
   version: 1; pickId: string; title: 'PARLAY' | 'SAME GAME PARLAY' | 'CROSS GAME PARLAY';
   subtitle: string; odds: string; images: boolean; legs: ParlayLeg[]; image_path?: string; second_image_path?: string;
 };
@@ -38,6 +40,7 @@ export function isParlaySubject(value: unknown): value is ParlaySubject {
 export function readParlayGraphic(value: unknown): ParlayGraphic {
   if (!object(value) || value.version !== 1 || typeof value.pickId !== 'string' || !uuid.test(value.pickId)
     || !['PARLAY', 'SAME GAME PARLAY', 'CROSS GAME PARLAY'].includes(String(value.title))
+    || (value.template !== undefined && !['NFL', 'NBA', 'NHL'].includes(String(value.template)))
     || !bounded(value.subtitle, 100) || !bounded(value.odds, 12) || typeof value.images !== 'boolean'
     || (value.image_path !== undefined && !bounded(value.image_path, 500))
     || (value.second_image_path !== undefined && !bounded(value.second_image_path, 500))

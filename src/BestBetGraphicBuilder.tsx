@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import BetTemplatePicker from './BetTemplatePicker';
 import { bestBetGraphicError, bestBetGraphicHeight, newBestBetEntry, newBestBetGraphic, readBestBetGraphic, renderBestBetGraphic } from './services/bestBetGraphic';
 import type { BestBetEntry, BestBetGraphic } from './services/bestBetGraphic';
 import BestBetSubjectPicker from './BestBetSubjectPicker';
@@ -41,6 +42,8 @@ export default function BestBetGraphicBuilder({ userId }: { userId: string }) {
       {storageError && <p role="alert" className="feed-warning">{storageError}
         {!blocked && <button type="button" onClick={() => save(value)}>Retry draft save</button>}</p>}
       <fieldset disabled={busy || blocked}><legend>Graphic details</legend><div className="parlay-fields">
+        <BetTemplatePicker value={value.template ?? value.entries[0].sport} onChange={template => update({ ...value, template,
+          entries: value.entries.map(row => !row.participant && !row.selection && !row.odds ? { ...row, sport: template } : row) })} />
         <label>Title<input maxLength={48} value={value.title} onChange={event => update({ ...value, title: event.target.value })} /></label>
         <label>Slate / date / time (optional)<input maxLength={100} placeholder="NFL Week 9 / Sunday / 1 PM ET" value={value.subtitle} onChange={event => update({ ...value, subtitle: event.target.value })} /></label>
       </div>
@@ -60,9 +63,9 @@ export default function BestBetGraphicBuilder({ userId }: { userId: string }) {
       </div>
       <BestBetSubjectPicker sport={row.sport} value={row.participant} allowPhotos={false} onChoose={(sport, participant) => edit(row.id, { ...(participant ? { sport } : {}), participant })} />
       </fieldset>)}
-      <button type="button" disabled={value.entries.length >= 8} onClick={() => update({ ...value, entries: [...value.entries, newBestBetEntry()] })}>Add straight bet · {value.entries.length}/8</button>
+      <button type="button" disabled={value.entries.length >= 8} onClick={() => update({ ...value, entries: [...value.entries, { ...newBestBetEntry(), sport: value.template ?? value.entries[0].sport }] })}>Add straight bet · {value.entries.length}/8</button>
       <p>{bestBetGraphicError(value) ?? 'Ready to download.'}</p>
-      <button type="button" disabled={!!bestBetGraphicError(value)} onClick={() => void download()}>{busy ? 'Creating graphic...' : `Create Best Bet PNGs · 768 x ${bestBetGraphicHeight(value.entries.length)}`}</button>
+      <button type="button" disabled={!!bestBetGraphicError(value)} onClick={() => void download()}>{busy ? 'Creating graphic...' : `Create Best Bet PNGs · 1122 x ${bestBetGraphicHeight(value.entries.length)}`}</button>
       </fieldset>
       {error && <p role="alert" className="feed-warning">{error}</p>}
       {preview.map((src, index) => <div className="parlay-preview" key={src}><img src={src} alt={`Best Bet selections, page ${index + 1}`} /><a href={src} download={`GameWire-Analyst-Desk-Best-Bets-${index + 1}.png`}>Download page {index + 1}</a></div>)}

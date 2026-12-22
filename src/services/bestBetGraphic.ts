@@ -1,9 +1,10 @@
 import { renderBetTemplate } from './betGraphicStyle';
+import type { BetTemplate } from './parlayGraphic';
 import { isParlaySubject } from './parlayGraphic';
 import type { ParlaySubject } from './parlayGraphic';
 export type BestBetSubject = { type: 'player' | 'team'; subject: ParlaySubject };
 export type BestBetEntry = { id: string; sport: string; selection: string; odds: string; result: 'pending' | 'hit' | 'miss'; participant?: BestBetSubject };
-export type BestBetGraphic = { title: string; subtitle: string; entries: BestBetEntry[]; images?: boolean };
+export type BestBetGraphic = { title: string; subtitle: string; entries: BestBetEntry[]; images?: boolean; template?: BetTemplate };
 export const newBestBetEntry = (): BestBetEntry => ({ id: crypto.randomUUID(), sport: 'NFL', selection: '', odds: '', result: 'pending' });
 export const newBestBetGraphic = (): BestBetGraphic => ({ title: 'BEST BETS', subtitle: '', entries: [newBestBetEntry()], images: true });
 export function readBestBetGraphic(value: unknown): BestBetGraphic {
@@ -17,7 +18,9 @@ export function readBestBetGraphic(value: unknown): BestBetGraphic {
       && (row.participant === undefined || (row.participant && ['player', 'team'].includes(row.participant.type)
         && isParlaySubject(row.participant.subject))))
     || new Set(value.entries.map(row => row.id)).size !== value.entries.length) throw new Error('The saved Best Bet draft is invalid. It was not overwritten.');
-  return { title: value.title, subtitle: value.subtitle, entries: value.entries, images: !('images' in value) || value.images === true };
+  const template = 'template' in value ? value.template : undefined;
+  if (template !== undefined && template !== 'NBA' && template !== 'NHL' && template !== 'NFL') throw new Error('The saved template is invalid.');
+  return { template, title: value.title, subtitle: value.subtitle, entries: value.entries, images: !('images' in value) || value.images === true };
 }
 export function bestBetGraphicError(value: BestBetGraphic): string | null {
   readBestBetGraphic(value);
@@ -28,17 +31,15 @@ export function bestBetGraphicError(value: BestBetGraphic): string | null {
 }
 export function bestBetGraphicHeight(count: number) {
   if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Choose one to eight straight bets.');
-  return 960;
+  return 1402;
 }
 export async function renderBestBetGraphic(value: BestBetGraphic): Promise<Blob[]> {
   const error = bestBetGraphicError(value);
   if (error) throw new Error(error);
-  const settled = value.entries.filter(row => row.result !== 'pending'), wins = settled.filter(row => row.result === 'hit').length;
   return renderBetTemplate({
     title: value.title, subtitle: value.subtitle.trim(),
     rows: value.entries.map(row => ({ label: row.sport, name: row.participant?.subject.name ?? '',
       selection: row.selection.trim(), odds: row.odds, result: row.result })),
-    summary: settled.length ? `${wins} / ${settled.length} STRAIGHTS HIT` : `${value.entries.length} BEST BET${value.entries.length === 1 ? '' : 'S'}`,
-    note: settled.length ? 'Results manually entered / Pending excluded from hit total' : 'Separate straight selections / Not a parlay',
+    template: value.template,
   });
 }

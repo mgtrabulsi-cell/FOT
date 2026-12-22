@@ -7,102 +7,117 @@ export type BetGraphicRow = {
 };
 export const betGraphicHeight = (count: number) => 440 + count * 150;
 
-export async function renderBetTemplate({ title, subtitle, rows, summary, note }: {
-  title: string; subtitle: string; rows: BetGraphicRow[]; summary: string; note: string;
+export async function renderBetTemplate({ template, title, subtitle, rows, odds }: {
+  template?: string; title: string; subtitle: string; rows: BetGraphicRow[]; odds?: string;
 }): Promise<Blob[]> {
-  const [image, logo] = await Promise.all([new Promise<HTMLImageElement>((resolve, reject) => {
+  const league = template ?? rows[0].label;
+  const sport = league === 'NBA' || league === 'NHL' ? league : 'NFL';
+  const straight = odds === undefined;
+  const [image] = await Promise.all([new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('The betting template could not load.'));
-    image.src = `${import.meta.env.BASE_URL}bet-builder-template.png`;
-  }), loadGamewireGraphicAssets(), loadNameFont()]);
-  const stadium = rows.length % 4 ? await stadiumImage() : null;
+    image.src = `${import.meta.env.BASE_URL}parlay-${sport}.png`;
+  }), loadNameFont()]);
+  const layout = {
+    NFL: { centers: [327, 485, 647], badge: 583, divider: 545, footer: 800 },
+    NBA: { centers: [327, 486, 647], badge: 584, divider: 541, footer: 810 },
+    NHL: { centers: [325, 487, 649], badge: 606, divider: 526, footer: 806 },
+  }[sport];
+  const pageSize = rows.length > 3 ? Math.ceil(rows.length / 2) : 3;
   const pages: Blob[] = [];
-  for (let offset = 0; offset < rows.length; offset += 4) {
+  for (let offset = 0; offset < rows.length; offset += pageSize) {
     const canvas = document.createElement('canvas');
-    canvas.width = 768; canvas.height = 960;
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Your browser could not render the betting template.');
-    const pageRows = rows.slice(offset, offset + 4);
-    const originalCenters = [265, 406, 548, 690];
-    const centersByLegCount: Record<number, number[]> = { 1: [480], 2: [370, 590], 3: [320, 470, 620], 4: originalCenters };
-    const centers = centersByLegCount[pageRows.length] ?? pageRows.map((_, index) =>
-      Math.round(200 + 560 * (index + 0.5) / pageRows.length));
-    ctx.drawImage(image, 0, 0);
-    ctx.fillStyle = '#040b18';
-    ctx.fillRect(30, 10, 151, 105);
-    const logoScale = Math.min(141 / logo.naturalWidth, 97 / logo.naturalHeight);
-    const logoWidth = logo.naturalWidth * logoScale, logoHeight = logo.naturalHeight * logoScale;
+    const pageRows = rows.slice(offset, offset + pageSize);
+    const count = pageRows.length;
+    const centers = count === 3 ? layout.centers : count === 4 ? [300, 424, 548, 672] : count === 2 ? [397, 537] : [458];
+    const scaleX = canvas.width / 768, scaleY = canvas.height / 960;
+    ctx.scale(scaleX, scaleY);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(logo, 105.5 - logoWidth / 2, 62.5 - logoHeight / 2, logoWidth, logoHeight);
-    if (pageRows.length < 4 && stadium) {
-      const scale = Math.max(768 / stadium.naturalWidth, 560 / stadium.naturalHeight);
-      const w = 768 / scale, h = 560 / scale;
-      ctx.save();
-      ctx.filter = 'brightness(1.65) saturate(1.5)';
-      ctx.drawImage(stadium, (stadium.naturalWidth - w) / 2, (stadium.naturalHeight - h) / 2, w, h, 0, 200, 768, 560);
-      ctx.restore();
-      // Reflect the unfiltered edge pixels so the floodlights meet at full brightness.
-      const feather = 34;
-      ctx.save();
-      for (let offset = 0; offset < feather; offset++) {
-        const t = offset / (feather - 1);
-        ctx.globalAlpha = 1 - t * t * (3 - 2 * t);
-        ctx.drawImage(image, 0, 199 - offset, 768, 1, 0, 200 + offset, 768, 1);
-      }
-      ctx.restore();
+    const strip = (start: number, end: number, top: number, bottom: number) => {
+      const first = Math.round(top * scaleY), last = Math.round(bottom * scaleY);
+      ctx.drawImage(image, 0, start * scaleY, canvas.width, (end - start) * scaleY,
+        0, first / scaleY, 768, (last - first) / scaleY);
+    };
+    if (count === 3) ctx.drawImage(image, 0, 0, 768, 960);
+    else if (count === 4) {
+      strip(0, 240, 0, 240);
       centers.forEach((center, index) => {
-        const [left, right, slant] = [[102, 681, 38], [85, 694, 36], [77, 694, 37]][index];
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(left + slant, center - 59);
-        ctx.lineTo(right, center - 59);
-        ctx.lineTo(right - slant, center + 59);
-        ctx.lineTo(left, center + 59);
-        ctx.closePath();
-        ctx.clip();
-        ctx.drawImage(image, 0, originalCenters[index] - 60, 768, 120, 0, center - 60, 768, 120);
-        ctx.restore();
+        const source = layout.centers[[0, 1, 1, 2][index]];
+        strip(source - 76, source + 76, center - 62, center + 62);
       });
+      strip(734, 960, 734, 960);
+    } else {
+      const top = centers[0] - 70, bottom = centers[count - 1] + 70;
+      strip(0, 236, 0, 236);
+      ctx.save();
+      ctx.filter = 'blur(18px) brightness(55%)';
+      strip(225, 255, 236, top);
+      strip(865, 960, bottom, 735);
+      ctx.restore();
+      const shade = ctx.createLinearGradient(0, 236, 0, 735);
+      shade.addColorStop(0, '#020d21'); shade.addColorStop(.55, '#020d2140'); shade.addColorStop(1, '#020d21');
+      ctx.fillStyle = shade; ctx.fillRect(0, 236, 768, 499);
+      centers.forEach((center, index) => {
+        const source = layout.centers[index * 2];
+        strip(source - 70, source + 70, center - 70, center + 70);
+      });
+      strip(735, 960, 735, 960);
     }
-    const text = (value: string, x: number, y: number, size: number, width: number, color = '#f2f6fc') => {
+    const text = (value: string, x: number, y: number, size: number, width: number, color = '#fff') => {
       ctx.font = `italic 700 ${size}px "DM Sans"`;
+      while (size > 17 && ctx.measureText(value).width > width) ctx.font = `italic 700 ${--size}px "DM Sans"`;
       ctx.fillStyle = color;
       ctx.textBaseline = 'middle';
       ctx.fillText(value, x, y, width);
     };
-    ctx.textAlign = 'left';
-    text('Gamewire', 224, 66, 42, 220);
     ctx.textAlign = 'center';
-    text(title.toUpperCase(), 602, 70, 38, 210);
-    text([subtitle || [...new Set(rows.map(row => row.label))].join(' / '), rows.length > 4 ? `${offset / 4 + 1} / ${Math.ceil(rows.length / 4)}` : ''].filter(Boolean).join(' · '), 384, 166, 29, 600);
+    if (straight) {
+      ctx.fillStyle = '#020d21';
+      ctx.fillRect(layout.badge - 99, 53, 198, 45);
+      text('BEST BETS', layout.badge, 76, 38, 190);
+      const mask = ctx.createLinearGradient(103, 0, 665, 0);
+      mask.addColorStop(0, 'transparent'); mask.addColorStop(.06, '#020d21');
+      mask.addColorStop(.97, '#020d21'); mask.addColorStop(1, 'transparent');
+      ctx.fillStyle = mask; ctx.fillRect(103, 134, 562, 104);
+      text(title.trim().toUpperCase() === 'BEST BETS' ? `${sport} Best Bets` : title, 384, 185, 88, 530);
+      const graded = rows.filter(row => row.result === 'hit' || row.result === 'miss');
+      ctx.fillStyle = '#020d21'; ctx.fillRect(72, layout.footer - 31, layout.divider - 86, 63);
+      text(graded.length ? 'STRAIGHTS HIT' : 'BEST BETS', (layout.divider + 65) / 2, layout.footer, 52, layout.divider - 106);
+      text(graded.length ? `${graded.filter(row => row.result === 'hit').length} / ${graded.length}` : String(rows.length),
+        (layout.divider + 699) / 2, layout.footer, 48, 134, '#39bcff');
+    } else text(odds || '—', (layout.divider + 699) / 2, layout.footer, 48, 134, '#39bcff');
+    const caption = [!straight && title !== 'PARLAY' ? title : '', subtitle, rows.length > pageSize ? `${pages.length + 1} / 2` : ''].filter(Boolean).join(' · ');
+    if (caption) text(caption, 384, 245, 18, 550);
     pageRows.forEach((row, index) => {
       const y = centers[index];
-      text(row.label.toUpperCase(), 204, y, 34, 108);
-      ctx.textAlign = 'left';
-      let x = 294;
       if (row.photo) {
-        const scale = Math.min(52 / row.photo.naturalWidth, 70 / row.photo.naturalHeight);
-        ctx.drawImage(row.photo, x, y - 35, row.photo.naturalWidth * scale, row.photo.naturalHeight * scale);
-        x += 62;
-      }
-      const lines = [row.name, row.selection, [row.detail, row.odds].filter(Boolean).join(' · '),
-        [row.note, row.result && row.result !== 'pending' ? row.result.toUpperCase() : ''].filter(Boolean).join(' · ')].filter((line): line is string => !!line);
-      const spacing = lines.length > 2 ? 24 : 30;
-      lines.forEach((line, i) => text(line, x, y + (i - (lines.length - 1) / 2) * spacing,
-        i === 0 ? 32 : line === row.selection ? 26 : 20, 626 - x));
-      ctx.textAlign = 'center';
-    });
-    if (summary.startsWith('COMBINED ODDS')) {
-      const odds = summary.slice('COMBINED ODDS'.length).trim();
+        const scale = Math.min(150 / row.photo.naturalWidth, 76 / row.photo.naturalHeight);
+        const width = row.photo.naturalWidth * scale, height = row.photo.naturalHeight * scale;
+        ctx.drawImage(row.photo, 163 - width / 2, y - height / 2, width, height);
+      } else text(row.label.toUpperCase(), 163, y - (row.odds ? 15 : 0), 38, 150);
+      if (row.odds) text(row.odds, 163, y + 20, 27, 146, '#39bcff');
       ctx.textAlign = 'left';
-      text('COMBINED ODDS', 108, 833, 36, 390);
-      ctx.textAlign = 'right';
-      text(odds, 678, 833, 50, 180, '#39bcff');
+      const settled = row.result === 'hit' || row.result === 'miss';
+      const lines = [row.selection];
+      ctx.font = 'italic 700 24px "DM Sans"';
+      if (ctx.measureText(row.selection).width > 380) {
+        const split = row.selection.indexOf(' ', Math.floor(row.selection.length / 2) - 3);
+        if (split > 0) lines.splice(0, 1, row.selection.slice(0, split), row.selection.slice(split + 1));
+      }
+      const total = Number(!!row.name) + lines.length;
+      const gap = total === 3 ? 26 : 36;
+      const start = y - (total - 1) * gap / 2;
+      const width = settled ? 315 : 380;
+      if (row.name) text(row.name, 283, start, total === 3 ? 26 : 34, width);
+      lines.forEach((line, lineIndex) => text(line, 283, start + (lineIndex + Number(!!row.name)) * gap,
+        total === 3 ? 22 : total === 2 ? 29 : 36, width));
       ctx.textAlign = 'center';
-    } else text(summary, 384, 833, 36, 610, '#39bcff');
-    text(note, 384, 911, 15, 660);
-    text('GAMEWIRE.US  /  NO GUARANTEED OUTCOMES', 384, 936, 13, 660);
+      if (settled) text(row.result!.toUpperCase(), 636, y, 20, 54, row.result === 'hit' ? '#58e39d' : '#ff8f98');
+    });
     pages.push(await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
       if (blob) resolve(blob); else reject(new Error('Your browser could not export the PNG.'));
     }, 'image/png')));
