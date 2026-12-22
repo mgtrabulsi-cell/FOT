@@ -1,0 +1,80 @@
+.gamewire-shell .wire-pregame-mode .wire-td-toggle[aria-pressed=true] {
+  background: linear-gradient(#0868cb, #063b81);
+  border-color: #39baff;
+  box-shadow: inset 0 -2px #46c9ff;
+}
+.nfl-td {
+  --td-line: #2b425f;
+  --td-cyan: #43c7ff;
+  color: #f3f7ff;
+  font: 500 14px/1.4 'DM Sans', 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+  margin: 14px auto 32px;
+  width: 100%;
+  max-width: 1100px;
+  container-type: inline-size;
+}
+.nfl-td .nfl-td-hero {
+  padding: 22px 26px;
+  border: 1px solid #2686cb;
+  border-radius: 8px;
+  background: linear-gradient(95deg, #020c1dfc 5%, #03112cdb 43%, #02112738), url('/bet-stadium-night.png') center 62% / cover;
+}
+.nfl-td-hero > div, .nfl-td-board h3 { display: flex; align-items: center; gap: 12px; }
+.nfl-td-hero > div { color: #82c8ff; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.nfl-td-hero svg { color: #ff264b; width: 34px; }
+.nfl-td-hero span { margin-left: auto; text-transform: none; color: white; background: #031126e6; border: 1px solid #497fbb; border-radius: 18px; padding: 5px 11px; }
+.nfl-td .nfl-td-hero h2 { margin: 5px 0; font: italic 900 52px/1.1 'DM Sans', sans-serif; color: white; }
+.nfl-td .nfl-td-hero p, .nfl-td > p { color: #c1d5ed; margin: 6px 0; }
+.nfl-td .nfl-td-stats { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 12px; margin: 16px 0; }
+.nfl-td-stats > div, .nfl-td-board { background: linear-gradient(120deg, #0c1a30, #030c1d); border: 1px solid var(--td-line); border-radius: 8px; }
+.nfl-td-stats > div { position: relative; padding: 10px 8px 10px 62px; }
+.nfl-td-stats dt { color: #abc1dd; font-size: 12px; }
+.nfl-td-stats svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--td-cyan); width: 28px; height: 28px; }
+.nfl-td-stats dd { margin: 0; font-size: 19px; font-weight: 800; }
+.nfl-td .nfl-td-board h3 { padding: 14px 20px; margin: 0; color: white; font-size: 16px; }
+.nfl-td-board h3 svg { color: #ffca43; flex-shrink: 0; }
+.nfl-td-board h3 span { margin-left: auto; text-align: right; font-size: 11px; color: #a8c5e8; text-transform: uppercase; }
+.nfl-td-board ol { padding: 0; margin: 0; list-style: none; }
+.nfl-td-board li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1.15fr) 90px 68px 62px minmax(0, 1.35fr);
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--td-line);
+  padding: 10px 20px;
+}
+.nfl-td-board li:nth-child(even) { background: #10223d66; }
+.nfl-td-board li span { color: #b0c7e4; font-size: 12px; }
+.nfl-td-board li strong { overflow-wrap: anywhere; }
+.nfl-td-board li i, .nfl-td-board li b { font-size: 17px; font-weight: 800; }
+.nfl-td-board li b { color: var(--td-cyan); text-align: right; font-style: italic; }
+.nfl-td-board progress { appearance: none; width: 100%; height: 11px; border: 0; border-radius: 8px; overflow: hidden; background: #253850; }
+.nfl-td-board progress::-webkit-progress-bar { background: #253850; }
+.nfl-td-board progress::-webkit-progress-value { background: linear-gradient(90deg, #139be9, #47d3ff); border-radius: 8px; }
+.nfl-td-board progress::-moz-progress-bar { background: var(--td-cyan); border-radius: 8px; }
+@media (max-width: 760px) {
+  .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
+  .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] button { min-width: 0; min-height: 44px; padding: 6px; white-space: normal; font-size: 12px; }
+  .wire-pregame-mode [aria-label="NFL pregame view"] .wire-simulation-toggle { grid-area: 1 / 1; }
+  .wire-pregame-mode [aria-label="NFL pregame view"] .wire-td-toggle { grid-area: 1 / 2; }
+}
+@container (max-width: 660px) {
+  .nfl-td .nfl-td-hero { padding: 14px; }
+  .nfl-td-hero > div { gap: 6px; font-size: 10px; }
+  .nfl-td-hero svg { width: 20px; }
+  .nfl-td .nfl-td-hero h2 { font-size: 32px; }
+  .nfl-td .nfl-td-hero p { font-size: 12px; }
+  .nfl-td .nfl-td-stats { gap: 5px; margin: 10px 0; }
+  .nfl-td-stats > div { padding: 8px 4px; text-align: center; }
+  .nfl-td-stats svg { display: none; }
+  .nfl-td-stats dd { font-size: 13px; }
+  .nfl-td .nfl-td-board h3 { gap: 7px; font-size: 13px; padding: 11px 9px; }
+  .nfl-td-board h3 span { font-size: 10px; max-width: 80px; }
+  .nfl-td-board li { grid-template-columns: 22px auto 1fr 26%; padding: 10px 8px; gap: 3px 7px; }
+  .nfl-td-board li i { grid-row: 1 / 3; font-size: 14px; }
+  .nfl-td-board li strong { grid-column: 2 / 4; font-size: 13px; }
+  .nfl-td-board li span { grid-row: 2; font-size: 11px; }
+  .nfl-td-board li b { grid-area: 1 / 4; font-size: 15px; }
+  .nfl-td-board progress { grid-area: 2 / 4; height: 7px; }
+}
