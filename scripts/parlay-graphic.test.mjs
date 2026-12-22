@@ -125,7 +125,7 @@ test('Parlay matches the reference with the plain Gamewire wordmark and slanted 
   assert.ok(!r.texts.includes('GAME') && !r.texts.includes('WIRE'));
 });
 test('Parlay spaces 2, 3 and 4 legs to fill the arena without crowding the odds panel', async () => {
-  for (const [count, centers] of [[2, [398, 574]], [3, [327, 485, 647]], [4, [310, 428, 546, 664]]]) {
+  for (const [count, centers] of [[2, [411, 615]], [3, [327, 485, 647]], [4, [310, 428, 546, 664]]]) {
     const r = renderer(), g = { ...graphic(), template: 'NFL', images: false };
     g.legs = Array.from({ length: count }, (_, index) => leg({ subject: { ...subject, id: String(index), name: `Layout Player ${index}` } }));
     const pages = await r.render(g);

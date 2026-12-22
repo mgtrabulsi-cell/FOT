@@ -33,7 +33,8 @@ export async function renderBetTemplate({ template, title, subtitle, rows, odds 
     if (!ctx) throw new Error('Your browser could not render the betting template.');
     const pageRows = rows.slice(offset, offset + pageSize);
     const count = pageRows.length;
-    const centers = count === 3 ? layout.centers : count === 4 ? [310, 428, 546, 664] : count === 2 ? [398, 574] : [458];
+    const nflPair = count === 2 && sport === 'NFL' && !straight;
+    const centers = count === 3 ? layout.centers : count === 4 ? [310, 428, 546, 664] : nflPair ? [411, 615] : count === 2 ? [398, 574] : [458];
     const scaleX = canvas.width / 768, scaleY = canvas.height / 960;
     ctx.scale(scaleX, scaleY);
     ctx.imageSmoothingQuality = 'high';
@@ -49,6 +50,10 @@ export async function renderBetTemplate({ template, title, subtitle, rows, odds 
       strip(395, 406, 477, 487);
       strip(406, 566, 487, 605);
       strip(566, 728, 605, 728);
+    } else if (nflPair) {
+      strip(234, 257, 234, 309);
+      strip(257, 397, 309, 513);
+      strip(577, 717, 513, 717);
     } else if (count === 2) {
       strip(234, layout.centers[0] - 70, 234, 310);
       strip(layout.centers[0] - 70, layout.centers[0] + 70, 310, 486);
