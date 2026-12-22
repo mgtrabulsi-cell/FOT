@@ -38,7 +38,7 @@ const comparison = () => ({ eventId: game.eventId, kickoff, forecastAt: '2026-11
   players: [
     { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'rushingTouchdowns', projected: .1, actual: 0, error: .1 },
     { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'receivingTouchdowns', projected: .7, actual: 1, error: .3 },
-    { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'receivingYards', projected: 80, actual: 84, error: 4 },
+    { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'receivingYards', projected: 79.9, actual: 84, error: 4.1 },
     { playerId: '3', name: 'Malik Nabers', team: 'NYG', stat: 'receivingYards', projected: 30, actual: 70, error: 40 },
   ] });
 function moduleFrom(path, require, globals = {}) {
@@ -53,8 +53,10 @@ const recap = moduleFrom('../src/services/nflSimulationRecap.ts', name => {
   if (name.includes('gamewaire')) return engine;
   throw new Error(name);
 });
-const snapshot = (stories = [story(['McLaurin TD', 'Commanders +3.5', 'J. Daniels over 40.5 rushing yards', 'Over 45'])]) =>
-  recap.simulationRecapSnapshot(game, summary(), stories, undefined, [], now);
+const pickRows = (stories = [story(['McLaurin TD', 'Commanders +3.5', 'J. Daniels over 40.5 rushing yards', 'Over 45'])]) =>
+  recap.recapAdminRows(stories, game, recap.readRecapFinal(summary(), game));
+const spread = { teamId: '28', line: 3.5, recordedAt: '2026-11-12T12:00:00Z' };
+const snapshot = () => recap.simulationRecapSnapshot(game, summary(), comparison(), [spread], now);
 
 test('A per-game recap verifies the final identity, normal completion, teams and scores', () => {
   for (const change of [
@@ -71,13 +73,11 @@ test('A per-game recap verifies the final identity, normal completion, teams and
   assert.throws(() => recap.readRecapFinal(summary(), { ...game, status: 'LIVE' }), /final/i);
 });
 test('Posted picks include actual hits, misses and pushes without inventing causal explanations', () => {
-  const result = snapshot();
-  assert.deepEqual(Array.from(result.rows, row => row.grade), ['hit', 'hit', 'miss', 'push']);
-  assert.equal(result.mode, 'admin');
-  assert.match(result.rows[2].detail, /38 rushing yards/);
-  assert.match(result.rows[3].detail, /Push/);
-  assert.doesNotMatch(JSON.stringify(result), /kneel|perfect|all.*cashed/i);
-  assert.match(result.analysis[0], /2 hit, 1 missed, 1 pushed/);
+  const rows = pickRows();
+  assert.deepEqual(Array.from(rows, row => row.grade), ['hit', 'hit', 'miss', 'push']);
+  assert.match(rows[2].detail, /38 rushing yards/);
+  assert.match(rows[3].detail, /Push/);
+  assert.doesNotMatch(JSON.stringify(rows), /kneel|perfect|all.*cashed/i);
 });
 test('Missing statistics and DNPs are not zeros and passing TDs are not anytime TDs', () => {
   const final = recap.readRecapFinal(summary(), game);
@@ -97,12 +97,11 @@ test('Only pregame published game-matched picks qualify; general NFL posts requi
     story(['Jayden Daniels over 40.5 rushing yards'], { id: 'old-week', game_id: 'NFL:0', week: 9 }),
     story(['Jayden Daniels over 40.5 rushing yards', 'Diggs TD', 'Over 45'], { id: 'general', game_id: 'NFL:0' }),
   ];
-  assert.equal(snapshot(stories).rows.length, 2);
-  const unresolved = snapshot([story(['Unstructured special bet'])]);
-  assert.equal(unresolved.mode, 'admin', 'Unresolved admin picks must not be hidden by a success-only fallback');
-  assert.equal(unresolved.rows[0].grade, 'review');
-  const unknownTime = snapshot([story(['Commanders ML'], { published_at: null })]);
-  assert.equal(unknownTime.rows[0].grade, 'review');
+  assert.equal(pickRows(stories).length, 2);
+  const unresolved = pickRows([story(['Unstructured special bet'])]);
+  assert.equal(unresolved[0].grade, 'review');
+  const unknownTime = pickRows([story(['Commanders ML'], { published_at: null })]);
+  assert.equal(unknownTime[0].grade, 'review');
 });
 test('Ambiguous identities, parlays and admin grading remain explicit, with no silent truncation', () => {
   const data = summary();
@@ -110,31 +109,29 @@ test('Ambiguous identities, parlays and admin grading remain explicit, with no s
   assert.equal(recap.gradeRecapPick('McLaurin TD', recap.readRecapFinal(data, game)).grade, 'review');
   const source = story(['McLaurin TD\nCommanders +3.5', 'McLaurin TD\nOther Team ML', 'Special pick']);
   source.picks[0].category = 'parlay'; source.picks[1].category = 'parlay'; source.picks[2].result = 'miss';
-  const result = snapshot([source]);
-  assert.deepEqual(Array.from(result.rows, row => row.grade), ['hit', 'review', 'miss']);
-  assert.equal(result.rows[2].source, 'admin');
-  assert.match(result.rows[2].detail, /Admin-graded/);
-  assert.equal(snapshot([story(Array.from({ length: 12 }, () => 'Commanders +3.5'))]).rows.length, 12);
+  const rows = pickRows([source]);
+  assert.deepEqual(Array.from(rows, row => row.grade), ['hit', 'review', 'miss']);
+  assert.equal(rows[2].source, 'admin');
+  assert.match(rows[2].detail, /Admin-graded/);
+  assert.equal(pickRows([story(Array.from({ length: 12 }, () => 'Commanders +3.5'))]).length, 12);
 });
-test('Simulation fallback uses only actual saved pregame comparisons and labels selected highlights honestly', () => {
+test('Simulation results show covered spread, correct TD scorer, then close stats with whole-number projections', () => {
   const saved = comparison(), before = JSON.stringify(saved);
-  const result = recap.simulationRecapSnapshot(game, summary(), [], saved,
-    [{ teamId: '28', line: 3.5, recordedAt: '2026-11-12T12:00:00Z' }], now);
-  assert.equal(result.mode, 'simulation');
-  assert.match(result.analysis[0], /selected.*not a betting record/);
-  assert.ok(result.rows.some(row => row.title === 'Terry McLaurin TD'));
-  assert.ok(result.rows.some(row => /WSH \+3.5/.test(row.title)));
-  assert.ok(result.rows.some(row => /Within 10%, not an exact-stat hit/.test(row.detail)));
+  const result = recap.simulationRecapSnapshot(game, summary(), saved, [spread], now);
+  assert.deepEqual(Array.from(result.analysis), ['Simulated score: WSH 25 - NYG 21', 'Final score: WSH 24 - NYG 21']);
+  assert.deepEqual(Array.from(result.rows, row => row.title), ['WSH +3.5', 'Terry McLaurin TD', 'Terry McLaurin receiving yards']);
+  assert.equal(result.rows[1].detail, 'Projected 1 TD; final 1.');
+  assert.equal(result.rows[2].detail, 'Projected 80; final 84. Within 10%.');
   assert.ok(!result.rows.some(row => /Nabers/.test(row.title)));
   assert.equal(JSON.stringify(saved), before);
-  assert.throws(() => recap.simulationRecapSnapshot(game, summary(), [], undefined, [], now), /No pregame admin picks/);
+  assert.throws(() => recap.simulationRecapSnapshot(game, summary(), undefined, [], now), /No verified saved pregame simulation/);
   for (const invalid of [{ ...saved, forecastAt: kickoff }, { ...saved, eventId: 'other' },
     { ...saved, home: { ...saved.home, actual: 99 } }])
-    assert.throws(() => recap.simulationRecapSnapshot(game, summary(), [], invalid, [], now), /does not match/);
+    assert.throws(() => recap.simulationRecapSnapshot(game, summary(), invalid, [], now), /does not match/);
 });
 test('Fallback does not manufacture highlights, postgame lines or a perfect record', () => {
   const saved = comparison(); saved.players = [];
-  const result = recap.simulationRecapSnapshot(game, summary(), [], saved,
+  const result = recap.simulationRecapSnapshot(game, summary(), saved,
     [{ teamId: '28', line: 3.5, recordedAt: kickoff }], now);
   assert.equal(result.rows.length, 1); assert.equal(result.rows[0].grade, 'review');
   assert.match(result.rows[0].title, /No qualifying/);
@@ -150,38 +147,37 @@ test('Saved spread lines must be pregame, event-matched and selected before know
   });
   const lines = loader.readRecapSpreads([run(3.5), run(-10, '2026-11-12T23:00:00Z')], game);
   assert.equal(lines.length, 1); assert.equal(lines[0].line, -10, 'Latest saved line is chosen without consulting the result');
-  const result = recap.simulationRecapSnapshot(game, summary(), [], comparison(), lines, now);
+  const result = recap.simulationRecapSnapshot(game, summary(), comparison(), lines, now);
   assert.ok(!result.rows.some(row => /WSH/.test(row.title)), 'An earlier favorable line is not cherry-picked');
   assert.equal(loader.readRecapSpreads([run(3.5, kickoff)], game).length, 0);
   const otherGame = run(3.5); otherGame.payload.teamLean.pick.identifiers.espnEventId = 'other';
   assert.equal(loader.readRecapSpreads([otherGame], game).length, 0);
 });
-test('Loading recaps fails explicitly on pick-feed errors and never substitutes highlights for existing admin picks', async () => {
+test('Loading simulation recaps reads the saved spread and comparison, never Analyst Desk picks', async () => {
   for (const fail of [false, true]) {
     let archives = 0, fetches = 0;
     const calls = [], client = { from(table) {
       const builder = {
-        select() { calls.push(table); return this; }, eq() { return this; }, in() { return this; },
+        select() { calls.push(table); return this; }, eq() { return this; }, lt() { return this; },
         order() { return this; }, range() { return this; },
         abortSignal(signal) { assert.ok(signal instanceof AbortSignal); return Promise.resolve({
-          data: fail ? null : [story(['Commanders +3.5'])], error: fail ? { message: 'offline' } : null,
+          data: fail ? null : [], error: fail ? { message: 'offline' } : null,
         }); },
       };
       return builder;
     } };
     const loader = moduleFrom('../src/services/loadNFLSimulationRecap.ts', name => {
       if (name.includes('supabaseClient')) return { supabase: client };
-      if (name.includes('theAngle')) return { readAngles: value => value };
-      if (name.includes('gamewireBot')) return { loadSimulationAccuracy: () => { archives++; throw new Error('Must not replace picks with highlights'); } };
+      if (name.includes('gamewireBot')) return { loadSimulationAccuracy: async () => { archives++; return { games: [comparison()] }; } };
       if (name.includes('nflSimulationRecap')) return recap;
       if (name.includes('gamewaire')) return engine;
       throw new Error(name);
     }, { fetch: async () => { fetches++; return Response.json(summary()); } });
     const signal = new AbortController().signal;
-    if (fail) await assert.rejects(loader.loadNFLSimulationRecap(game, signal), /Could not load Analyst Desk picks: offline/);
-    else assert.equal((await loader.loadNFLSimulationRecap(game, signal)).mode, 'admin');
-    assert.equal(archives, 0); assert.equal(fetches, 1);
-    assert.deepEqual(calls, ['angles'], 'Recap grading performs no record updates, post publication or odds requests');
+    if (fail) await assert.rejects(loader.loadNFLSimulationRecap(game, signal), /Could not verify saved pregame spread lines: offline/);
+    else assert.equal((await loader.loadNFLSimulationRecap(game, signal)).rows[0].title, 'Terry McLaurin TD');
+    assert.equal(archives, 1); assert.equal(fetches, 1);
+    assert.deepEqual(calls, ['gamewaire_runs']);
   }
 });
 
@@ -216,15 +212,18 @@ test('Portrait export matches the reference hierarchy and wraps every row, inclu
   const h = graphicHarness(), data = snapshot();
   await h.renderSimulationRecapGraphic(data);
   assert.equal(h.canvas.width, 1080); assert.ok(h.canvas.height >= 1350);
-  for (const label of ['NFL SIM RECAP', 'BET BREAKDOWN', 'GAMEWIRE ANALYSIS', 'FINAL', 'Washington Commanders', 'New York Giants'])
+  for (const label of ['NFL SIM RESULTS', 'SIMULATION HIGHLIGHTS', 'GAMEWIRE ANALYSIS', 'FINAL', 'Washington Commanders', 'New York Giants'])
     assert.ok(h.labels.some(row => row.value === label), label);
+  assert.ok(data.analysis.every(score => h.labels.some(row => row.value === score)));
+  assert.ok(!h.labels.some(row => /Analyst Desk|BET BREAKDOWN/i.test(row.value)));
   assert.equal(h.draws.length, 1, 'Only the original stadium background is drawn; no player photos or team logos');
-  const long = snapshot([story(Array.from({ length: 12 }, (_, i) => `${i}: ${'Original posted pick wording '.repeat(8)}`))]);
+  const long = { ...data, rows: Array.from({ length: 5 }, (_, index) => ({ ...data.rows[0],
+    title: `${index}: ${'Long player-stat heading '.repeat(8)}` })) };
   const longer = graphicHarness();
   await longer.renderSimulationRecapGraphic(long);
   assert.ok(longer.canvas.height > h.canvas.height, 'All picks remain readable rather than shrinking or dropping rows');
-  const table = longer.panels.find(panel => panel.y === 442);
-  const analysis = longer.panels.find(panel => panel.y === 442 + table.height + 16);
+  const table = longer.panels.find(panel => panel.y === 415);
+  const analysis = longer.panels.find(panel => panel.y === 415 + table.height + 32);
   assert.ok(analysis);
 });
 test('Export errors are explicit, not success-shaped incomplete PNGs', async () => {

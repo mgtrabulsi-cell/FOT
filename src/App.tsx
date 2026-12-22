@@ -49,7 +49,7 @@ import DraggableTabs from './DraggableTabs';
 import { preloadNBABoxes, preloadNBADates, preloadNBAPregame } from './services/nbaPreload';
 import { preloadNFLBoxes } from './services/nflBoxPreload';
 import type { NBAPlayerStatKey } from './services/nbaData';
-import { fetchNBAScoreboard, fetchStoredNBAScoreboard, fetchStoredNFLScoreboard, nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
+import { fetchNBAScoreboard, fetchStoredNBAScoreboard, fetchStoredNFLScoreboard, initialNBAScoreboardDate, isNBASlateComplete, nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
 import FavorableMatchups from './FavorableMatchups';
 import { useWireTeamPicks } from './useWireTeamPicks';
 import TheAngle from './TheAngle';
@@ -551,14 +551,14 @@ function App() {
   const [nhlDate, setNhlDate] = useState(nbaCalendarDate);
   const nhlAllowed = useNHLPreview(authUser?.id);
   const nhlVisible = view === 'Wire' && nhlAllowed && nhlSelected;
-  const [selectedNBADate, setSelectedNBADate] = useState(nbaCalendarDate);
+  const [selectedNBADate, setSelectedNBADate] = useState(initialNBAScoreboardDate);
   const [nbaDateOverride, setNBADateOverride] = useState(false);
   const [nbaSelectedGameId, setNBASelectedGameId] = useState<string | null>(null);
   const [nbaGameOpen, setNBAGameOpen] = useState(false);
   const [nbaOpenSimulationId, setNBAOpenSimulationId] = useState<string | null>(null);
   const [nflGameOpen, setNFLGameOpen] = useState(false);
-  const [loadedNBAGames, setNBAGames] = useState<Game[]>(() => readRenderSnapshot('scoreboard', `NBA:${nbaCalendarDate()}`)?.games ?? []);
-  const [nbaGamesDate, setNBAGamesDate] = useState(nbaCalendarDate);
+  const [loadedNBAGames, setNBAGames] = useState<Game[]>(() => readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`)?.games ?? []);
+  const [nbaGamesDate, setNBAGamesDate] = useState(selectedNBADate);
   const loadedNBASchedule = useRef({ date: nbaGamesDate, games: loadedNBAGames });
   loadedNBASchedule.current = { date: nbaGamesDate, games: loadedNBAGames };
   const savedNBADateGames = useMemo(() => readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`)?.games ?? [], [selectedNBADate]);
@@ -579,9 +579,8 @@ function App() {
   const nbaWarmKey = `${selectedNBADate}:${nbaRetry}`;
   const [nbaWarmReadyKey, setNBAWarmReadyKey] = useState('');
   useEffect(() => subscribeForegroundRefresh(() => {
-    if (!nbaDateOverride) setSelectedNBADate(nbaCalendarDate());
     setNBARetry((value) => value + 1);
-  }), [nbaDateOverride]);
+  }), []);
   const sportsView = view === 'Wire' || view === 'Players' || view === 'Den';
   const warmNBA = sportsView && (!window.matchMedia('(max-width: 760px)').matches || sportLeague === 'NBA');
   useEffect(() => {
@@ -632,6 +631,10 @@ function App() {
           receivedFreshSchedule = true;
           latestSchedule = next;
           setNBAGames(next); setNBAStatus('ready'); setNBAError('');
+          if (!nbaDateOverride && isNBASlateComplete(next)) {
+            const today = nbaCalendarDate();
+            if (selectedNBADate < today) setSelectedNBADate(today);
+          }
         }
       } catch (cause) {
         if (active && !controller.signal.aborted) {
@@ -650,8 +653,7 @@ function App() {
       ticks++;
       if (document.visibilityState === 'hidden' || !navigator.onLine) return;
       if (ticks % 3 !== 0 && !(wireVisibleRef.current && latestSchedule.some(game => game.status === 'LIVE'))) return;
-      if (!nbaDateOverride && selectedNBADate !== nbaCalendarDate()) setSelectedNBADate(nbaCalendarDate());
-      else void refresh();
+      void refresh();
     }, 10_000);
     return () => { active = false; controller.abort(); window.clearInterval(timer); };
   }, [selectedNBADate, nbaDateOverride, nbaRetry]);
@@ -1414,7 +1416,7 @@ function App() {
     setNBADateOverride(true); setSelectedNBADate(event.target.value); setNBASelectedGameId(null);
   }} /><button type="button" className="nba-date-arrow" aria-label="Next NBA day" title="Next day" disabled={selectedNBADate >= '2200-12-31'} onClick={() => {
     setNBADateOverride(true); setSelectedNBADate((date) => shiftNBACalendarDate(date, 1)); setNBASelectedGameId(null);
-  }}><ChevronRight size={16} aria-hidden="true" /></button></div><button type="button" onClick={() => { setNBADateOverride(false); setSelectedNBADate(nbaCalendarDate()); setNBARetry((value) => value + 1); }}>Today</button></>;
+  }}><ChevronRight size={16} aria-hidden="true" /></button></div><button type="button" onClick={() => { setNBADateOverride(false); setSelectedNBADate(initialNBAScoreboardDate()); setNBARetry((value) => value + 1); }}>Today</button></>;
 
   return (
     <div className="app-shell sports-theme gamewire-shell">

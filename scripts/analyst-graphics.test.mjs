@@ -58,7 +58,7 @@ function renderer({ noBlob = false, imageError = false, stadiumError = false } =
   vm.runInContext(`{ ${compile('../src/services/nbaSimulationGraphic.ts')} }`, context);
   return { ...context.exports, texts, lines, canvas, images, crops, fills, panels };
 }
-test('Daily Triple download fits every selected final box score inside its square canvas', async () => {
+test('Daily Triple download keeps the square court layout with projections only', async () => {
   for (const count of [1, 2, 3]) {
     const r = renderer();
     await r.renderNBADailyTripleGraphic(Array.from({ length: count }, (_, index) => ({
@@ -67,10 +67,12 @@ test('Daily Triple download fits every selected final box score inside its squar
       actual: { minutes: 32, points: 28, rebounds: 10, assists: 7, threePointers: 3 },
     })));
     assert.equal(r.canvas.width, r.canvas.height);
-    const boxes = r.panels.filter(([, , width]) => width === 694);
-    assert.equal(boxes.length, count);
-    assert.ok(boxes.every(([, y, , height]) => (y + height) * 1080 / 768 <= r.canvas.height - 16));
-    assert.equal(r.texts.filter(row => row.text === '3PM').length, count);
+    assert.equal(r.images.length, 2);
+    assert.ok(r.texts.some(row => row.text === 'P R A   N B A   S I M'));
+    assert.equal(r.panels.length, count + 1);
+    assert.ok(r.panels.every(([, y, , height]) => y + height < 615));
+    assert.equal(r.texts.filter(row => row.text === 'projected PRA').length, count);
+    assert.ok(!r.texts.some(row => /box score|3PM/i.test(row.text)));
   }
 });
 test('NBA forecasts use stadium branding and organized detail rows with no cropped text or betting labels', async () => {

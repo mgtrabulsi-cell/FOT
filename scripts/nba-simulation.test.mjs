@@ -112,7 +112,7 @@ test('NBA daily performers rank three distinct players by matchup-adjusted PRA o
 });
 test('Daily PRA leaders start collapsed and retain all three players, matchup details and the clean graphic export', async () => {
   const forecast = simulateNBAGame(game, observations(), roster, now);
-  let exported, selection = null, archived = false;
+  let exported, selection = null;
   let stateIndex = 0, locked = false, snapshot;
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({ exports: {}, require(name) {
@@ -126,12 +126,8 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
       }
     } };
     if (name === './useSimulationGraphicAccess') return { useSimulationGraphicAccess: () => ({ allowed: true }) };
-    if (name === './services/nbaData') return { fetchNBASummary: async eventId => ({ eventId, status: 'post',
-      teams: [forecast.home, forecast.away].map(team => ({ id: team.id, players: team.players.map(player => ({ id: player.id,
-        stats: { points: 28, rebounds: 10, assists: 7, minutes: 32, threePointersMade: 3 } })) })) }) };
-    if (name === './services/nbaSimulation') return { isNBADailyTripleLocked: () => locked, loadNBAAccuracy: async () => ({ games: archived ? [{ eventId: game.id, kickoff: game.date,
-      actuals: { home: { id: game.home.id, players: Object.fromEntries(forecast.home.players.map(player => [player.id, { points: 31 }])) },
-        away: { id: game.away.id, players: Object.fromEntries(forecast.away.players.map(player => [player.id, { points: 31 }])) } } }] : [] }) };
+    if (name === './services/nbaSimulation') return { isNBADailyTripleLocked: () => locked,
+      loadNBAAccuracy: () => assert.fail('Daily Triple export must not fetch final box scores') };
     if (name === './services/nbaSimulationGraphic') return { renderNBADailyTripleGraphic: async rows => { exported = rows; return new Blob(['png']); } };
     return {};
   } });
@@ -156,16 +152,14 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
   nodes.length = 0; visit(render());
   await nodes.find(node => node.type?.name === 'NBAGraphicDownload').props.generate(new AbortController().signal);
   assert.equal(exported.length, 3);
-  assert.ok(exported.every(({ actual }) => actual?.minutes === 32 && actual.points === 28 && actual.rebounds === 10
-    && actual.assists === 7 && actual.threePointers === 3));
-  archived = true;
+  assert.ok(exported.every(row => !('actual' in row)));
   nodes.find(node => node.type === 'input').props.onChange({ target: { checked: false } });
   nodes.length = 0; visit(render());
   const download = nodes.find(node => node.type?.name === 'NBAGraphicDownload');
   await download.props.generate(new AbortController().signal);
   assert.equal(exported.length, 2);
   assert.equal(exported[0].rank, 2);
-  assert.ok(exported.every(row => row.player.name && row.actual.points === 31 && /\d+ PTS \/ \d+ REB \/ \d+ AST/.test(row.projection)));
+  assert.ok(exported.every(row => row.player.name && /\d+ PTS \/ \d+ REB \/ \d+ AST/.test(row.projection)));
   locked = true;
   nodes.length = 0; visit(render());
   assert.equal(nodes.filter(node => node.type === 'article').length, 0, 'Live rankings never replace a missing locked snapshot');
@@ -493,7 +487,7 @@ test('NBA graphics reuse the Best Bet renderer and preserve every supported row 
   let rendered;
   const context = vm.createContext({ exports: {}, Error, Blob, Math,
     require: () => ({ renderBetGraphic: async options => { rendered = options; return new Blob(['png']); } }) });
-  vm.runInContext(compile('../src/services/nbaSimulationGraphic.ts'), context);
+  vm.runInContext(compile('../src/services/nbaSimulationGraphic.ts').replaceAll('import.meta.env.BASE_URL', JSON.stringify('/')), context);
   await context.exports.renderNBASimulationGraphic('NBA results', 'Verified archived forecasts', Array.from({ length: 40 }, (_, i) =>
     ({ title: `Player ${i}`, detail: 'Personal game evidence', line: '20 PTS / 10 REB / 5 AST', note: '35 projected PRA' })));
   assert.equal(rendered.typography, 'brand');

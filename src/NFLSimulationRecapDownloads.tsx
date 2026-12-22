@@ -9,7 +9,7 @@ export default function NFLSimulationRecapDownloads({ games }: { games: Game[] }
   const access = useSimulationGraphicAccess(), requests = useRef(new Set<AbortController>());
   useEffect(() => () => { for (const controller of requests.current) controller.abort(); }, [access.allowed]);
   const generate = async (game: Game) => {
-    if (!access.allowed) throw new Error('Simulation recap graphics are restricted to the owner and admins.');
+    if (!access.allowed) throw new Error('Simulation recap graphics are restricted to the owner.');
     const controller = new AbortController();
     requests.current.add(controller);
     try {
@@ -28,8 +28,8 @@ export default function NFLSimulationRecapDownloads({ games }: { games: Game[] }
     {finals.map(game => <ResultsGraphicDownload key={`${game.eventId}:${game.date}`} disabled={false}
       generate={() => generate(game)} label={`Download sim recap · ${game.away.abbr} at ${game.home.abbr}`}
       filename={`GameWire-NFL-Sim-Recap-${game.away.abbr}-${game.home.abbr}-${game.date.slice(0, 10)}.png`}
-      description="1080px-wide portrait PNG · final score, pick breakdown and factual analysis"
-      alt={`${game.away.name} at ${game.home.name} final NFL sim recap with verified picks or selected simulation highlights`}
-      snapshotNote="Refreshed final results and saved pick wording from this download. Checks are not guarantees; review states are not wins." />)}
+      description="1080px-wide portrait PNG with final scores and saved simulation highlights"
+      alt={`${game.away.name} at ${game.home.name} NFL recap comparing the pregame simulation with the final results`}
+      snapshotNote="Uses saved pregame projections and verified final results." />)}
   </section>;
 }

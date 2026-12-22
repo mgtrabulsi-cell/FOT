@@ -12,7 +12,7 @@ type RecapPlayer = { id: string; name: string; teamId: string; aliases: string[]
 export type RecapFinal = { eventId: string; kickoff: string; week: number | null; venue: string; home: RecapTeam; away: RecapTeam; players: RecapPlayer[] };
 export type SimulationRecapSnapshot = {
   eventId: string; capturedAt: string; kickoff: string; venue: string; home: RecapTeam; away: RecapTeam;
-  mode: 'admin' | 'simulation'; rows: SimulationRecapRow[]; analysis: string[]; issues: string[];
+  rows: SimulationRecapRow[]; analysis: string[]; issues: string[];
 };
 export type RecapSpread = { teamId: string; line: number; recordedAt: string };
 const key = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -20,7 +20,6 @@ const key = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g
 const validNumber = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value);
 const contains = (value: string, alias: string) => alias !== '' && ` ${key(value)} `.includes(` ${key(alias)} `);
 const unique = <T>(rows: T[]) => [...new Set(rows)];
-const display = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1);
 const signed = (value: number) => value > 0 ? `+${value}` : String(value);
 const metricKeys = ['passingAttempts', 'completions', 'passingYards', 'passingTouchdowns', 'rushingAttempts', 'rushingYards',
   'rushingTouchdowns', 'receptions', 'receivingYards', 'receivingTouchdowns'] as const;
@@ -187,11 +186,6 @@ function simulationHighlights(saved: SimulationAccuracyGame, final: RecapFinal, 
     const id = `${player.team}:${player.playerId}`, group = groups.get(id) ?? [];
     group.push(player); groups.set(id, group);
   }
-  for (const group of groups.values()) {
-    const rush = group.find(row => row.stat === 'rushingTouchdowns'), rec = group.find(row => row.stat === 'receivingTouchdowns');
-    if (rush && rec && rush.projected + rec.projected >= .5 && rush.actual + rec.actual >= 1)
-      add(`${group[0].name} TD`, `Saved sim ${display(rush.projected + rec.projected)} rush + rec TD; final ${rush.actual + rec.actual}.`);
-  }
   for (const spread of spreads) {
     if (!Number.isFinite(spread.line) || !(Date.parse(spread.recordedAt) < Date.parse(final.kickoff))) continue;
     const team = spread.teamId === final.home.id ? saved.home : spread.teamId === final.away.id ? saved.away : undefined;
@@ -201,6 +195,12 @@ function simulationHighlights(saved: SimulationAccuracyGame, final: RecapFinal, 
       break;
     }
   }
+  for (const group of groups.values()) {
+    const touchdowns = group.filter(row => row.stat === 'rushingTouchdowns' || row.stat === 'receivingTouchdowns');
+    const projected = Math.round(touchdowns.reduce((total, row) => total + row.projected, 0));
+    const actual = touchdowns.reduce((total, row) => total + row.actual, 0);
+    if (projected >= 1 && actual >= 1) add(`${group[0].name} TD`, `Projected ${projected} TD; final ${actual}.`);
+  }
   const minimums: Partial<Record<keyof SimulationStat, number>> = { passingYards: 200, rushingYards: 30, receivingYards: 30, receptions: 3 };
   const labels: Partial<Record<keyof SimulationStat, string>> = { passingYards: 'passing yards', rushingYards: 'rushing yards', receivingYards: 'receiving yards', receptions: 'receptions' };
   const close = saved.players.filter(row => minimums[row.stat] !== undefined && Number.isFinite(row.projected) && Number.isFinite(row.actual)
@@ -209,26 +209,23 @@ function simulationHighlights(saved: SimulationAccuracyGame, final: RecapFinal, 
     .sort((a, b) => a.error - b.error || a.playerId.localeCompare(b.playerId));
   for (const player of close) {
     if (rows.length >= 5) break;
-    add(`${player.name} ${labels[player.stat]}`, `Sim ${display(player.projected)}; final ${player.actual}. Within 10%, not an exact-stat hit.`);
+    const projected = Math.round(player.projected);
+    add(`${player.name} ${labels[player.stat]}`, `Projected ${projected}; final ${player.actual}. ${projected === player.actual ? 'Matched at whole-stat precision.' : 'Within 10%.'}`);
   }
   if (!rows.length) rows.push(review('No qualifying simulation highlights', 'No verified TD, covered saved line or supported stat within 10% qualified.'));
   return rows.slice(0, 5);
 }
 
-export function simulationRecapSnapshot(game: Game, summary: unknown, stories: Angle[], saved?: SimulationAccuracyGame,
+export function simulationRecapSnapshot(game: Game, summary: unknown, saved?: SimulationAccuracyGame,
   spreads: RecapSpread[] = [], now = Date.now()): SimulationRecapSnapshot {
-  const final = readRecapFinal(summary, game), admin = recapAdminRows(stories, game, final);
+  const final = readRecapFinal(summary, game);
   if (!Number.isFinite(now) || now < Date.parse(game.date)) throw new Error('A valid postgame capture time is required.');
-  if (!admin.length && !saved) throw new Error('No pregame admin picks or verified saved simulation comparison are available for this game yet.');
-  const mode = admin.length ? 'admin' : 'simulation', rows = admin.length ? admin : simulationHighlights(saved!, final, spreads);
-  const count = (grade: RecapGrade) => rows.filter(row => row.grade === grade).length;
-  const graded = count('hit') + count('miss'), manual = rows.filter(row => row.source === 'admin').length;
-  const analysis = mode === 'admin'
-    ? [`Analyst Desk: ${count('hit')} hit, ${count('miss')} missed, ${count('push')} pushed; ${count('review')} need review. ${graded} win/loss results shown.`,
-      `${manual ? `${manual} result${manual === 1 ? '' : 's'} use explicit admin grading. ` : ''}Verified grades use the final box score and original pick wording. Pushes and unverified picks are not counted as wins.`]
-    : ['No pregame Analyst Desk picks were matched to this game. These are selected saved-simulation highlights, not a betting record.',
-      `Saved score: ${saved!.away.abbr} ${Math.round(saved!.away.projected)} - ${saved!.home.abbr} ${Math.round(saved!.home.projected)}. All player comparisons use verified, comparable statistics; missing data is not treated as zero.`];
+  if (!saved) throw new Error('No verified saved pregame simulation is available for this game yet.');
+  const rows = simulationHighlights(saved, final, spreads);
+  const analysis = [
+    `Simulated score: ${final.away.abbr} ${Math.round(saved.away.projected)} - ${final.home.abbr} ${Math.round(saved.home.projected)}`,
+    `Final score: ${final.away.abbr} ${final.away.score} - ${final.home.abbr} ${final.home.score}`,
+  ];
   return { eventId: game.eventId, capturedAt: new Date(now).toISOString(), kickoff: game.date, venue: final.venue,
-    home: { ...final.home }, away: { ...final.away }, mode, rows: rows.map(row => ({ ...row })), analysis,
-    issues: mode === 'simulation' ? [...saved!.issues] : [] };
+    home: { ...final.home }, away: { ...final.away }, rows, analysis, issues: [...saved.issues] };
 }

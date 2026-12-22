@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { isNBASlateComplete, nbaCalendarDate } from '../src/services/sportsData.ts';
 
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const app = ts.createSourceFile('App.tsx', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -15,6 +16,32 @@ visit(app);
 const compile = (source, context) => vm.runInContext(ts.transpileModule(`(${source})`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText, context);
+
+test('NBA auto-rollover waits for the last final even after a refresh, while manually selected dates stay put', async () => {
+  for (const nbaDateOverride of [false, true]) {
+    const selectedNBADate = '2026-12-21', switched = [], noop = () => {};
+    const final = { id: 'NBA:1', status: 'FINAL', period: 'Final' };
+    const late = { id: 'NBA:2', status: 'LIVE', period: 'OT2' };
+    let games = [final, late], tick;
+    const context = vm.createContext({ AbortController, console, nbaDateOverride, selectedNBADate, nbaRetry: 1,
+      loadedNBASchedule: { current: { date: selectedNBADate, games } }, wireVisibleRef: { current: true },
+      document: { visibilityState: 'visible' }, navigator: { onLine: true },
+      window: { setInterval: callback => { tick = callback; return 1; }, clearInterval: noop },
+      readRenderSnapshot: () => ({ games }), fetchNBAScoreboard: async () => games,
+      isNBASlateComplete, nbaCalendarDate: () => nbaCalendarDate(new Date('2026-12-22T06:00:00Z')),
+      setSelectedNBADate: value => switched.push(value), setNBAGames: noop, setNBAGamesDate: noop,
+      setNBAStatus: noop, setNBAError: noop, setNBAWarmReadyKey: noop,
+    });
+    const stop = compile(effects.find(effect => effect.includes('fetchNBAScoreboard(') && effect.includes('setNBAWarmReadyKey')), context)();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(switched, [], 'An overnight refresh must keep the game in overtime visible');
+    games = [final, { ...late, status: 'FINAL' }, { id: 'NBA:3', status: 'UPCOMING', period: 'Postponed' }];
+    tick();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(switched, nbaDateOverride ? [] : ['2026-12-22']);
+    stop();
+  }
+});
 
 test('Feed viewing pauses heavy sports preloads on phone and desktop without gating scoreboard reads', () => {
   const declarations = new Map();

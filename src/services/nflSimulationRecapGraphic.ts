@@ -15,7 +15,7 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
   })]);
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Your browser could not create the NFL sim recap.');
-  const white = '#eff5fc', cyan = '#19aff4', muted = '#b7d7ed';
+  const white = '#eff5fc', cyan = '#19aff4', muted = '#bdc8d8', red = '#ff173b';
   const wrap = (value: string, width: number, size: number, weight = 400) => {
     ctx.font = `${weight} ${size}px "DM Sans"`;
     const lines: string[] = [];
@@ -39,10 +39,10 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
     return { ...row, title, detail, height: Math.max(42, Math.max(title.length * 24, detail.length * 22) + 16) };
   });
   const tableHeight = Math.max(212, rows.reduce((sum, row) => sum + row.height, 0));
-  const tableBottom = 442 + tableHeight, analysisTop = tableBottom + 16;
+  const tableStart = 435, tableBottom = tableStart + tableHeight, analysisTop = tableBottom + 32;
   const analysis = snapshot.analysis.map(paragraph => wrap(paragraph, 680, 19));
-  const analysisHeight = Math.max(202, 66 + analysis.reduce((sum, lines) => sum + lines.length * 24 + 14, 0));
-  const height = Math.max(960, analysisTop + analysisHeight + 86);
+  const analysisHeight = Math.max(174, 66 + analysis.reduce((sum, lines) => sum + lines.length * 24 + 14, 0));
+  const height = Math.max(977, analysisTop + analysisHeight + 86);
   canvas.width = 1080; canvas.height = Math.ceil(height * 1080 / 768);
   ctx.scale(1080 / 768, 1080 / 768);
   ctx.drawImage(stadium, 0, 0, 768, height);
@@ -60,62 +60,62 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
   const line = (x: number, y: number, end: number, color = cyan, width = 3) => {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(end, y); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
   };
-  const panel = (x: number, y: number, width: number, panelHeight: number, radius = 16) => {
+  const panel = (x: number, y: number, width: number, panelHeight: number, radius = 16, badge = false) => {
     const fill = ctx.createLinearGradient(x, y, x + width, y + panelHeight);
-    fill.addColorStop(0, '#193650f5'); fill.addColorStop(.4, '#091f36f8'); fill.addColorStop(1, '#021225fa');
+    fill.addColorStop(0, '#061b2f'); fill.addColorStop(.55, '#050e1a'); fill.addColorStop(1, badge ? '#05182b' : '#1a0d19');
     ctx.beginPath(); ctx.roundRect(x, y, width, panelHeight, radius); ctx.fillStyle = fill; ctx.fill();
-    ctx.strokeStyle = cyan; ctx.lineWidth = 2.5; ctx.stroke();
+    const border = ctx.createLinearGradient(x, y + panelHeight, x + width, y);
+    border.addColorStop(0, '#29aaff'); border.addColorStop(.72, '#3f96db'); border.addColorStop(1, red);
+    ctx.strokeStyle = badge ? '#098bff' : border; ctx.lineWidth = 2.5; ctx.stroke();
   };
   const section = (value: string, y: number) => {
-    line(26, y, 742, cyan, 5);
     ctx.font = 'italic 700 31px Oswald';
     const width = Math.min(680, ctx.measureText(value).width + 44);
-    panel(384 - width / 2, y - 20, width, 40, 8);
+    panel(384 - width / 2, y - 21, width, 43, 13, true);
     center(value, y + 11, 31, white, true);
   };
-  line(28, 41, 207, cyan, 4); line(566, 41, 740, cyan, 4);
-  ctx.font = 'italic 700 52px "DM Sans"';
+  line(28, 43, 258, '#008bff', 4); line(512, 43, 740, red, 4);
+  ctx.font = '700 36px "DM Sans"';
   const parts = ['Gamew', 'AI', 're'], widths = parts.map(part => ctx.measureText(part).width);
   let brandX = (768 - widths.reduce((sum, width) => sum + width, 0)) / 2;
   for (const [index, part] of parts.entries()) {
-    ctx.fillStyle = index === 1 ? '#ff3041' : white; ctx.fillText(part, brandX, 55); brandX += widths[index];
+    ctx.fillStyle = index === 1 ? red : white; ctx.fillText(part, brandX, 49); brandX += widths[index];
   }
-  const title = ctx.createLinearGradient(0, 68, 0, 132);
-  title.addColorStop(0, '#bdeaff'); title.addColorStop(.5, '#43b9f4'); title.addColorStop(1, '#d7f0ff');
-  ctx.font = 'italic 700 78px Oswald'; ctx.textAlign = 'center'; ctx.fillStyle = title;
-  ctx.fillText('NFL SIM RECAP', 384, 130); ctx.textAlign = 'left';
-  panel(26, 144, 716, 46, 12);
+  ctx.save(); ctx.textAlign = 'center'; ctx.letterSpacing = '5px';
+  label('NFL SIM RESULTS', 384, 81, 22, 350); ctx.restore();
+  line(24, 100, 744, '#154372', 1);
+  panel(19, 116, 730, 46, 15);
   ctx.fillStyle = cyan;
   for (let index = 0; index < 3; index++) {
     const x = 43 + index * 12;
-    ctx.beginPath(); ctx.moveTo(x, 151); ctx.lineTo(x + 9, 151); ctx.lineTo(x - 5, 181); ctx.lineTo(x - 14, 181); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, 126); ctx.lineTo(x + 9, 126); ctx.lineTo(x - 4, 153); ctx.lineTo(x - 13, 153); ctx.closePath(); ctx.fill();
   }
   const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' }).format(new Date(snapshot.kickoff)).toUpperCase();
   const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(snapshot.kickoff)));
-  label(`${day}${hour >= 17 ? ' NIGHT' : ''} FOOTBALL`, 110, 175, 23, 306, white, true);
-  line(427, 153, 427, cyan);
-  ctx.beginPath(); ctx.moveTo(427, 153); ctx.lineTo(427, 181); ctx.stroke();
-  label(`${snapshot.away.abbr} vs ${snapshot.home.abbr}`, 454, 175, 23, 270, muted);
-  panel(24, 198, 720, 194);
-  label('FINAL', 44, 289, 27, 150, cyan, true);
+  label(`${day}${hour >= 17 ? ' NIGHT' : ''} FOOTBALL`, 107, 148, 21, 297, white, true);
+  ctx.beginPath(); ctx.moveTo(416, 127); ctx.lineTo(416, 153); ctx.strokeStyle = '#58baff'; ctx.lineWidth = 2; ctx.stroke();
+  label(`${snapshot.away.abbr} vs ${snapshot.home.abbr}`, 455, 149, 23, 270);
+  panel(19, 177, 731, 198);
+  ctx.beginPath(); ctx.moveTo(175, 200); ctx.lineTo(175, 308); ctx.strokeStyle = '#41637e'; ctx.lineWidth = 1; ctx.stroke();
+  label('FINAL', 42, 270, 30, 130, cyan);
   const kickoffDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }).format(new Date(snapshot.kickoff));
-  label(kickoffDate.toUpperCase(), 44, 314, 15, 150, muted);
+  label(kickoffDate.toUpperCase(), 42, 296, 17, 130, muted);
   [snapshot.away, snapshot.home].forEach((team, index) => {
-    const y = 211 + index * 65, color = teamMarkColor(index ? colors.home : colors.away);
-    const fill = ctx.createLinearGradient(244, y, 300, y + 56);
+    const y = 189 + index * 67, color = teamMarkColor(index ? colors.home : colors.away);
+    const fill = ctx.createLinearGradient(234, y, 292, y + 56);
     fill.addColorStop(0, color); fill.addColorStop(1, '#07182d');
-    ctx.beginPath(); ctx.roundRect(244, y, 56, 56, 13); ctx.fillStyle = fill; ctx.fill();
-    ctx.strokeStyle = cyan; ctx.lineWidth = 1; ctx.stroke();
-    ctx.save(); ctx.textAlign = 'center'; label(team.abbr, 272, y + 34, 20, 48); ctx.restore();
-    label(team.name, 316, y + 25, 24, 348);
-    label(`${team.abbr}${team.record ? `  |  ${team.record}` : index ? '  |  HOME' : '  |  AWAY'}`, 316, y + 51, 17, 348, muted);
-    ctx.save(); ctx.textAlign = 'right'; label(String(team.score), 727, y + 43, 40, 64, white, true); ctx.restore();
+    ctx.beginPath(); ctx.roundRect(234, y, 58, 56, 13); ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.textAlign = 'center'; label(team.abbr, 263, y + 36, 24, 50); ctx.restore();
+    label(team.name, 310, y + 26, 24, 348);
+    label(`${team.abbr}${index ? '  |  HOME' : '  |  AWAY'}`, 310, y + 50, 17, 348, muted);
+    ctx.save(); ctx.textAlign = 'right'; label(String(team.score), 730, y + 48, 44, 64, white, true); ctx.restore();
   });
-  line(40, 345, 728, '#27749f', 1);
-  label(snapshot.venue || 'NFL FINAL', 44, 376, 21, 495, muted);
-  label('FINAL BOX SCORE', 574, 376, 17, 154, cyan);
-  section(snapshot.mode === 'admin' ? 'BET BREAKDOWN' : 'SIMULATION HIGHLIGHTS', 423);
-  panel(20, 442, 728, tableHeight);
+  line(42, 330, 729, '#41637e', 1);
+  label(snapshot.venue || 'NFL FINAL', 42, 359, 21, 495);
+  ctx.save(); ctx.textAlign = 'right'; label('FINAL BOX SCORE', 729, 359, 19, 168, cyan); ctx.restore();
+  panel(17, 415, 735, tableHeight + 20);
+  section('SIMULATION HIGHLIGHTS', 412);
   const marker = (grade: RecapGrade, x: number, y: number) => {
     const color = grade === 'hit' ? '#00c958' : grade === 'miss' ? '#ff343c' : '#2cb9ff';
     ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
@@ -127,7 +127,7 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
     ctx.stroke();
     if (grade === 'review') { ctx.beginPath(); ctx.arc(x, y + 9, 2, 0, Math.PI * 2); ctx.fillStyle = white; ctx.fill(); }
   };
-  let y = 442;
+  let y = tableStart;
   const padding = (tableHeight - rows.reduce((sum, row) => sum + row.height, 0)) / rows.length;
   for (const row of rows) {
     const rowHeight = row.height + padding;
@@ -139,18 +139,19 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
     y += rowHeight;
     if (y < tableBottom - 1) line(36, y, 732, '#32617d', 1);
   }
-  panel(20, analysisTop, 728, analysisHeight);
-  section('GAMEWIRE ANALYSIS', analysisTop + 22);
-  y = analysisTop + 64;
+  panel(17, analysisTop, 735, analysisHeight);
+  section('GAMEWIRE ANALYSIS', analysisTop + 9);
+  y = analysisTop + 61;
   ctx.font = '400 19px "DM Sans"'; ctx.fillStyle = white;
-  for (const paragraph of analysis) {
+  for (const [index, paragraph] of analysis.entries()) {
     for (const value of paragraph) { ctx.fillText(value, 44, y); y += 24; }
+    if (index < analysis.length - 1) line(43, y - 5, 729, '#41637e', 1);
     y += 14;
   }
-  line(24, height - 50, 119, cyan, 4); line(649, height - 50, 744, cyan, 4);
-  center('THE GAME. THE NUMBERS. THE RECAP.', height - 40, 29, '#68cfff', true);
-  const captured = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(snapshot.capturedAt));
-  center(`gamewire.us | ${captured} ET | Review states are not wins`, height - 13, 14, muted);
+  line(24, height - 50, 142, '#008bff', 4); line(659, height - 50, 744, red, 4);
+  ctx.save(); ctx.letterSpacing = '2px';
+  label('THE GAME. THE NUMBERS.', 164, height - 39, 25, 315, white, true, true);
+  label('THE RECAP.', 494, height - 39, 25, 152, red, true, true); ctx.restore();
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
     : reject(new Error('Your browser could not export the NFL sim recap PNG. Retry.')), 'image/png'));
 }

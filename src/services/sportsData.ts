@@ -538,6 +538,18 @@ export function shiftNBACalendarDate(date: string, direction: -1 | 1): string {
   return day.toISOString().slice(0, 10);
 }
 
+export function isNBASlateComplete(games: Game[]): boolean {
+  return games.every(game => game.status === 'FINAL' || /postponed|cancel(?:ed|led)/i.test(game.period));
+}
+
+export function initialNBAScoreboardDate(now = new Date()): string {
+  const today = nbaCalendarDate(now), yesterday = shiftNBACalendarDate(today, -1);
+  const saved = readRenderSnapshot('scoreboard', `NBA:${yesterday}`)?.games;
+  if (saved?.length) return isNBASlateComplete(saved) ? today : yesterday;
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(now));
+  return hour < 6 ? yesterday : today;
+}
+
 export function readNBAScoreboard(payload: unknown): Game[] {
   const data = asObject(payload);
   if (!Array.isArray(data.events)) throw new Error('NBA scoreboard returned an invalid game list.');

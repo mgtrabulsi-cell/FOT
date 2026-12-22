@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { fetchNBAScoreboard, nbaCalendarDate, readNBAScoreboard, shiftNBACalendarDate } from '../src/services/sportsData.ts';
+import { fetchNBAScoreboard, initialNBAScoreboardDate, nbaCalendarDate, readNBAScoreboard, shiftNBACalendarDate } from '../src/services/sportsData.ts';
 import { matchWirePicks, wireMoneylineMatchesScore } from '../src/services/wireTeamPicks.ts';
 
 test('Wire moneyline labels require a strict win in the displayed projection', () => {
@@ -114,6 +114,12 @@ test('NBA dates use Eastern calendar boundaries and requests preserve date and c
     assert.equal((await fetchNBAScoreboard('2026-10-23', controller.signal)).length, 1);
     for (const date of ['2026-02-30', '', '2026/10/23']) await assert.rejects(fetchNBAScoreboard(date), /valid NBA calendar date/);
   } finally { globalThis.fetch = original; }
+});
+
+test('An overnight NBA reload checks the previous slate before opening the new date', () => {
+  assert.equal(initialNBAScoreboardDate(new Date('2026-12-22T05:30:00Z')), '2026-12-21');
+  assert.equal(initialNBAScoreboardDate(new Date('2026-07-22T04:30:00Z')), '2026-07-21');
+  assert.equal(initialNBAScoreboardDate(new Date('2026-12-22T11:00:00Z')), '2026-12-22');
 });
 
 test('NBA spreads preserve the reported home-team sign and never invent missing odds', () => {

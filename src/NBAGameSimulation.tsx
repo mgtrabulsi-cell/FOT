@@ -11,7 +11,6 @@ import { nbaDailyPerformers, projectedNBAScore } from '../supabase/functions/_sh
 import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '../supabase/functions/_shared/nbaSimulation';
 import { isNBADailyTripleLocked, loadNBAAccuracy, loadNBADailyTriple, loadNBASimulation, readGuestNBASimulation, readSavedNBADailyTriple } from './services/nbaSimulation';
 import type { NBADailyTriple } from './services/nbaSimulation';
-import { fetchNBASummary } from './services/nbaData';
 import { renderNBADailyTripleGraphic } from './services/nbaSimulationGraphic';
 import { renderNBAMatchupGraphic, renderNBASimRecap } from './services/nbaMatchupGraphic';
 import type { Game } from './services/sportsData';
@@ -83,28 +82,8 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
   const covered = games.filter(game => forecasts.some(row => row.eventId === game.eventId && row.status === 'ready'
     && Date.parse(row.kickoff) === Date.parse(game.date))).length;
   const generate = async (signal: AbortSignal) => {
-    const finals = games.filter(game => game.status === 'FINAL' && selected.some(player => player.eventId === game.eventId));
-    const results = finals.length ? (await loadNBAAccuracy(finals, signal)).games : [];
-    const rows = selected.map(player => {
-      const result = results.find(row => row.eventId === player.eventId && Date.parse(row.kickoff) === Date.parse(player.kickoff));
-      const team = [result?.actuals?.away, result?.actuals?.home].find(entry => entry?.id === player.teamId);
-      return { player, rank: players.indexOf(player) + 1, projection: line(player), actual: team?.players[player.id] };
-    });
-    const summaries = await Promise.all(finals.filter(game => rows.some(({ player, actual }) =>
-      !actual && player.eventId === game.eventId)).map(game => fetchNBASummary(game.eventId, signal).catch(error => {
-      signal.throwIfAborted();
-      console.error(`Could not load final NBA box score ${game.eventId}`, error);
-      return null;
-    })));
-    return renderNBADailyTripleGraphic(rows.map(row => {
-      if (row.actual) return row;
-      const summary = summaries.find(entry => entry?.eventId === row.player.eventId && entry.status === 'post');
-      const box = summary?.teams.find(team => team.id === row.player.teamId)?.players.find(player => player.id === row.player.id);
-      if (!box || box.didNotPlay) return row;
-      const { minutes, points, rebounds, assists, threePointersMade } = box.stats;
-      if (minutes === undefined || points === undefined || rebounds === undefined || assists === undefined) return row;
-      return { ...row, actual: { minutes, points, rebounds, assists, threePointers: threePointersMade } };
-    }));
+    signal.throwIfAborted();
+    return renderNBADailyTripleGraphic(selected.map(player => ({ player, rank: players.indexOf(player) + 1, projection: line(player) })));
   };
   return <details open={initiallyOpen} className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
     <summary className="nba-simulation-leaders-toggle">
@@ -129,8 +108,8 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
       {players.map(player => <label key={player.id}><input type="checkbox" checked={selection.ids.includes(player.id)}
         onChange={event => setSelection({ date, ids: event.target.checked ? [...selection.ids, player.id] : selection.ids.filter(id => id !== player.id) })} />{player.name}</label>)}
       <NBAGraphicDownload generate={generate} disabled={!selected.length} filename={`GameWire-NBA-Daily-Triple-${date}.png`}
-        label="Download PNG" description="Selected projections and verified final box scores"
-        alt="Daily Triple projections and actual NBA box scores" />
+        label="Download PNG" description="Selected Daily Triple projections"
+        alt="Daily Triple projected points, rebounds and assists leaders" />
     </fieldset>}
     </div>
   </details>;
