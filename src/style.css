@@ -190,7 +190,7 @@ button { color: inherit; }
 }
 .wire-picks-feature-copy { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .wire-picks-feature-copy > svg { flex: 0 0 auto; color: #ff687d; }
-.wire-picks-feature-copy > strong { color: #fff; font-size: 20px; font-weight: 700; line-height: 1.2; }
+.wire-picks-feature-copy > strong { color: #fff; font-size: 22px; font-weight: 700; line-height: 1.2; }
 .wire-picks-feature-rate, .wire-picks-feature-action { font-family: inherit; cursor: pointer; }
 .wire-picks-feature-action {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto;
@@ -202,7 +202,7 @@ button { color: inherit; }
 .wire-picks-feature :is(button):focus-visible { outline: 2px solid #8ce2ff; outline-offset: 3px; }
 @media (max-width: 760px) {
   .sports-theme .wire-mobile-picks.wire-picks-feature > .wire-picks-feature-header { min-height: 54px; padding: 6px 9px; gap: 8px; }
-  .wire-picks-feature-copy > strong { font-size: 15px; }
+  .wire-picks-feature-copy > strong { font-size: 16px; }
   .wire-picks-feature-action { padding-inline: 8px; font-size: 11px; }
 }
 @media (min-width: 1100px) {

@@ -502,6 +502,10 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   }, [games, nflGames, selectedGameId, featuredFavoriteTeamId]);
 
   const selectedGame = nflGames.find((g) => g.id === selectedGameId) ?? nflGames[0];
+  const currentBoardForecast = selectedGame ? boardSimulations[selectedGame.eventId] : undefined;
+  const selectedOriginalKickoff = selectedGame && (originalNFLKickoff(selectedGame)
+    ?? (currentBoardForecast?.status === 'ready' && Date.parse(currentBoardForecast.kickoff) !== Date.parse(selectedGame.date)
+      && Date.parse(currentBoardForecast.forecastAt ?? '') < Date.parse(selectedGame.date) ? currentBoardForecast.kickoff : undefined));
   const changePregameView = (view: 'stats' | 'simulation') => {
     setResultsOpen(false);
     setPregameView(view);
@@ -785,10 +789,12 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const homeScore = homeBoxTeam?.score ?? selectedGame?.home.score;
   const selectedForecast = boardSimulations[selectedGame?.eventId ?? ''];
   const [detailForecast, setDetailForecast] = useState<NFLGameSimulation | null>(null);
-  const originalKickoff = selectedGame && originalNFLKickoff(selectedGame);
+  const originalKickoff = selectedGame && (originalNFLKickoff(selectedGame)
+    ?? (selectedForecast?.status === 'ready' && Date.parse(selectedForecast.kickoff) !== Date.parse(selectedGame.date)
+      && Date.parse(selectedForecast.forecastAt ?? '') < Date.parse(selectedGame.date) ? selectedForecast.kickoff : undefined));
   const matchingDetailForecast = detailForecast?.eventId === selectedGame?.eventId
     && Date.parse(detailForecast?.kickoff ?? '') === Date.parse(originalKickoff || selectedGame?.date || '') ? detailForecast : null;
-  const headerForecast = matchingDetailForecast ?? (!originalKickoff && Date.parse(selectedForecast?.kickoff ?? '') === Date.parse(selectedGame?.date ?? '') ? selectedForecast : undefined);
+  const headerForecast = matchingDetailForecast ?? (Date.parse(selectedForecast?.kickoff ?? '') === Date.parse(originalKickoff || selectedGame?.date || '') ? selectedForecast : undefined);
   const simulationScore = subTab === 'simulation' && headerForecast?.status === 'ready'
     ? projectedSimulationScore(selectedSimulationScenario(headerForecast)) : undefined;
   const awayLost = subTab !== 'simulation' && finalScore && awayScore !== undefined && homeScore !== undefined && awayScore < homeScore;
@@ -996,7 +1002,9 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
       const upcoming = game.status === 'UPCOMING';
       const simulationMode = pregameView === 'simulation';
       const savedSimulation = boardSimulations[game.eventId];
-      const originalKickoff = originalNFLKickoff(game) ?? (savedSimulation?.status === 'ready' && Date.parse(savedSimulation.kickoff) !== Date.parse(game.date) ? savedSimulation.kickoff : undefined);
+      const originalKickoff = originalNFLKickoff(game) ?? (savedSimulation?.status === 'ready'
+        && Date.parse(savedSimulation.kickoff) !== Date.parse(game.date)
+        && Date.parse(savedSimulation.forecastAt ?? '') < Date.parse(game.date) ? savedSimulation.kickoff : undefined);
       const simulation = simulationMode && savedSimulation?.status === 'ready' && Date.parse(savedSimulation.kickoff) === Date.parse(originalKickoff ?? game.date)
         ? selectedSimulationScenario(savedSimulation) : undefined;
       const intl = internationalVenue(game);
@@ -1480,7 +1488,8 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
               onGuestRestricted={setRestrictedSimulationId}
               onForecast={rememberSimulation}
               onDisplayedForecast={setDetailForecast}
-              initialSimulation={!guest && Date.parse(boardSimulations[selectedGame.eventId]?.kickoff ?? '') === Date.parse(selectedGame.date) ? boardSimulations[selectedGame.eventId] : undefined} />
+              initialSimulation={!guest && currentBoardForecast?.status === 'ready'
+                && Date.parse(currentBoardForecast.kickoff) === Date.parse(selectedOriginalKickoff ?? selectedGame.date) ? currentBoardForecast : undefined} />
           ) : loading && !boxScore && !isUpcoming ? (
             <div className="panel empty-games">Loading game box score and player stats…</div>
           ) : failed && !boxScore && !isUpcoming ? (

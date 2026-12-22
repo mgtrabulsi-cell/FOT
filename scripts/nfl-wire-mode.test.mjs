@@ -53,6 +53,7 @@ test('Device simulations survive a cold restart, reject mismatches, and never re
       require(name) {
         if (name.includes('draftStorage')) return { createDraftStorage: () => ({
           load: async key => records.get(key),
+          loadAll: async () => [...records.values()].map(value => structuredClone(value)),
           save: async (key, value) => { if (fail) throw new Error('Storage quota'); records.set(key, structuredClone(value)); },
         }) };
         return simulation;
@@ -64,7 +65,9 @@ test('Device simulations survive a cold restart, reject mismatches, and never re
   assert.equal(await first.saveGameSimulation(game, forecast), true);
   const restarted = runtime();
   assert.deepEqual(await restarted.readSavedGameSimulation(game), forecast);
-  assert.equal(await restarted.readSavedGameSimulation({ ...game, date: new Date(Date.parse(game.date) + 3600000).toISOString() }), null);
+  assert.deepEqual(await restarted.readSavedGameSimulation({ ...game, date: new Date(Date.parse(game.date) + 3600000).toISOString() }), forecast);
+  assert.equal(await restarted.readSavedGameSimulation({ ...game, date: new Date(Date.now() - 60000).toISOString() }), null,
+    'A forecast created after an advanced kickoff is not reused.');
   assert.equal(await restarted.readSavedGameSimulation({ ...game, home: { ...game.home, id: '9' } }), null);
   const collecting = { ...forecast, status: 'collecting', forecastAt: null, scenarios: [] };
   assert.equal(await restarted.saveGameSimulation(game, collecting), false);
@@ -78,6 +81,26 @@ test('Device simulations survive a cold restart, reject mismatches, and never re
   const name = [...records.keys()][0];
   records.set(name, { ...forecast, eventId: '999' });
   assert.equal(await runtime().readSavedGameSimulation(game), null);
+});
+
+test('Rescheduled games restore and migrate their validated original pregame simulation', async () => {
+  const records = new Map(), forecast = cachedForecast();
+  const legacyKey = `${game.eventId}:${Date.parse(game.date)}:${game.home.id}:${game.away.id}`;
+  records.set(legacyKey, forecast);
+  const context = vm.createContext({ exports: {}, Date, Error, Map, console: { error() {} }, require(name) {
+    if (name.includes('draftStorage')) return { createDraftStorage: () => ({
+      load: async key => records.get(key),
+      loadAll: async () => [...records.values()].map(value => structuredClone(value)),
+      save: async (key, value) => { records.set(key, structuredClone(value)); },
+    }) };
+    return simulation;
+  } });
+  vm.runInContext(compile('../src/services/nflSimulationCache.ts'), context);
+  const moved = { ...game, date: new Date(Date.parse(game.date) + 3600000).toISOString() };
+  const restored = await context.exports.readSavedGameSimulation(moved);
+  assert.equal(restored.kickoff, game.date);
+  assert.equal(restored.status, 'ready');
+  assert.equal(records.get(`${game.eventId}:${game.home.id}:${game.away.id}`).kickoff, game.date);
 });
 
 test('The full saved slate restores even when the first network workers never respond', async () => {
@@ -359,9 +382,20 @@ test('Wire toggle shows simulated scores, opens the simulation directly, and res
     availableSnapshot = snapshot;
   }
   props.games = [game]; tree = render();
+  const movedForecast = { ...snapshot, kickoff: new Date(Date.parse(game.date) - 3600000).toISOString(),
+    forecastAt: new Date(Date.parse(game.date) - 7200000).toISOString() };
+  availableSnapshot = movedForecast; tree = render();
+  assert.deepEqual(tree.filter(node => node.props.className === 'wire-board-score').map(node => node.props.children), [22, 28]);
+  assert.ok(tree.some(node => node.type === 'small' && node.props.children === 'Original pregame sim · kickoff moved'));
+  availableSnapshot = { ...snapshot, kickoff: new Date(Date.parse(game.date) + 86400000).toISOString(),
+    forecastAt: new Date(Date.parse(game.date) + 43200000).toISOString() };
+  tree = render();
+  assert.deepEqual(tree.filter(node => node.props.className === 'wire-board-score').map(node => node.props.children), ['—', '—']);
+  assert.ok(!tree.some(node => node.type === 'small' && node.props.children === 'Original pregame sim · kickoff moved'));
+  availableSnapshot = movedForecast; tree = render();
   tree.find(node => node.props['data-game-id'] === game.id).props.onClick(); tree = render();
   const panel = tree.find(node => node.type === 'SimulationPanel');
-  assert.equal(panel.props.game.eventId, game.eventId); assert.equal(panel.props.initialSimulation, snapshot);
+  assert.equal(panel.props.game.eventId, game.eventId); assert.equal(panel.props.initialSimulation, movedForecast);
   assert.ok(tree.some(node => node.props.className === 'wire-matchup-score' && node.props.children === '22 – 28'));
   panel.props.onForecast({ ...snapshot, qbMatchup: { scenarioId: 'backup' } }); tree = render();
   assert.ok(tree.some(node => node.props.className === 'wire-matchup-score' && node.props.children === '15 – 30'));
@@ -507,6 +541,27 @@ test('Scoreboard simulation loading is bounded, preserves saved results on failu
   for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.state[0]['0'].status, 'ready'); assert.equal(h.state[1]['0'], 'Offline');
   cleanups.forEach(cleanup => cleanup?.()); assert.equal(timers.size, 0);
+});
+test('A validated original forecast stays visible while a rescheduled kickoff is preparing', async () => {
+  const h = hooks(), timers = new Map();
+  const moved = { ...game, date: new Date(Date.parse(game.date) + 86400000).toISOString() };
+  const original = { ...snapshot, kickoff: game.date, forecastAt: new Date(Date.parse(game.date) - 3600000).toISOString() };
+  const collecting = { ...snapshot, kickoff: moved.date, status: 'collecting', forecastAt: null, scenarios: [] };
+  const context = vm.createContext({ exports: {}, AbortController, Error, console: { error() {} }, window: {
+    setTimeout: (fn, delay) => { timers.set(delay, fn); return delay; }, clearTimeout: id => timers.delete(id),
+    addEventListener() {}, removeEventListener() {},
+  }, require(name) {
+    if (name === 'react') return h.react;
+    return { readSavedGameSimulation: async () => original, loadGameSimulation: async () => collecting };
+  } });
+  vm.runInContext(compile('../src/useNFLBoardSimulations.ts'), context);
+  context.exports.useNFLBoardSimulations([moved], true);
+  const cleanups = h.effects.map(effect => effect());
+  for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.state[0][game.eventId].kickoff, game.date);
+  assert.equal(h.state[0][game.eventId].status, 'ready');
+  assert.equal(h.state[0][game.eventId].refreshing, true);
+  cleanups.forEach(cleanup => cleanup?.());
 });
 test('Live scoring area polls all plays, preserves them offline and cleans up on navigation', async () => {
   const h = hooks(), timers = new Map(), jsx = (type, props) => ({ type, props });

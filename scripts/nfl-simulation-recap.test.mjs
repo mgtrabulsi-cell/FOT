@@ -119,7 +119,8 @@ test('Simulation results show covered spread, correct TD scorer, then close stat
   const saved = comparison(), before = JSON.stringify(saved);
   const result = recap.simulationRecapSnapshot(game, summary(), saved, [spread], now);
   assert.deepEqual({ ...result.simulatedScore }, { away: 25, home: 21 });
-  assert.deepEqual(Array.from(result.rows, row => row.title), ['WSH +3.5', 'Terry McLaurin TD', 'Terry McLaurin receiving yards']);
+  assert.deepEqual(Array.from(result.rows, row => row.title), ['Winning spread', 'Terry McLaurin TD', 'Terry McLaurin receiving yards']);
+  assert.match(result.rows[0].detail, /WSH \+3\.5/);
   assert.equal(result.rows[1].detail, 'Projected 1 TD; final 1.');
   assert.equal(result.rows[2].detail, 'Projected 80; final 84. Within 10%.');
   assert.ok(!result.rows.some(row => /Nabers/.test(row.title)));
@@ -128,6 +129,16 @@ test('Simulation results show covered spread, correct TD scorer, then close stat
   for (const invalid of [{ ...saved, forecastAt: kickoff }, { ...saved, eventId: 'other' },
     { ...saved, home: { ...saved.home, actual: 99 } }])
     assert.throws(() => recap.simulationRecapSnapshot(game, summary(), invalid, [], now), /does not match/);
+});
+test('Rushing and receiving touchdown lines add their displayed whole-number projections', () => {
+  const saved = comparison();
+  saved.players = [
+    { playerId: '4', name: 'Kenneth Walker III', team: 'SEA', stat: 'rushingTouchdowns', projected: .7, actual: 1, error: .3 },
+    { playerId: '4', name: 'Kenneth Walker III', team: 'SEA', stat: 'receivingTouchdowns', projected: .6, actual: 1, error: .4 },
+  ];
+  const result = recap.simulationRecapSnapshot(game, summary(), saved, [spread], now);
+  const scorer = result.rows.find(row => row.title === 'Kenneth Walker III TD');
+  assert.equal(scorer?.detail, 'Projected 2 TD; final 2.');
 });
 test('Fallback does not manufacture highlights, postgame lines or a perfect record', () => {
   const saved = comparison(); saved.players = [];

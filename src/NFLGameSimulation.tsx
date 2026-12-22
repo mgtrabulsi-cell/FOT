@@ -104,10 +104,12 @@ function TeamEvidence({ team }: { team: SimulationTeamResult }) {
 }
 
 export default function NFLGameSimulationPanel({ game, initialSimulation, onForecast, onDisplayedForecast, onScenarioChange, onGuestRestricted, guest = false }: { game: Game; initialSimulation?: NFLGameSimulation; onForecast?: (forecast: NFLGameSimulation) => void; onDisplayedForecast?: (forecast: NFLGameSimulation | null) => void; onScenarioChange?: (scenarioId: string) => void; onGuestRestricted?: (eventId: string) => void; guest?: boolean }) {
-  const originalKickoff = originalNFLKickoff(game);
   const graphicAccess = useSimulationGraphicAccess();
   const [response, setResponse] = useState<NFLGameSimulation | null>(initialSimulation ?? null);
   const [forecast, setForecast] = useState<NFLGameSimulation | null>(initialSimulation?.status === 'ready' ? initialSimulation : null);
+  const originalKickoff = originalNFLKickoff(game)
+    ?? (forecast?.status === 'ready' && Date.parse(forecast.kickoff) !== Date.parse(game.date)
+      && Date.parse(forecast.forecastAt ?? '') < Date.parse(game.date) ? forecast.kickoff : undefined);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [locked, setLocked] = useState(Date.parse(game.date) - 30 * 60000 <= Date.now());
@@ -127,8 +129,10 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
     const controller = new AbortController();
     let timer: number | undefined, attempts = 0, failures = 0, inFlight = false, guestRestricted = false;
     setError('');
-    setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
-    setForecast(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) ? previous : null);
+    setResponse(previous => previous?.eventId === game.eventId
+      && (Date.parse(previous.kickoff) === Date.parse(game.date) || originalKickoff && Date.parse(previous.kickoff) === Date.parse(originalKickoff)) ? previous : null);
+    setForecast(previous => previous?.eventId === game.eventId
+      && (Date.parse(previous.kickoff) === Date.parse(game.date) || originalKickoff && Date.parse(previous.kickoff) === Date.parse(originalKickoff)) ? previous : null);
     if (!guest) void readSavedGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game).then(saved => {
       if (!saved || controller.signal.aborted) return;
       setResponse(previous => previous?.eventId === game.eventId && Date.parse(previous.kickoff) === Date.parse(game.date) && previous.status === 'ready' ? previous : saved);

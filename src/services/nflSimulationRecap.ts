@@ -191,13 +191,13 @@ function simulationHighlights(saved: SimulationAccuracyGame, final: RecapFinal, 
     const team = spread.teamId === final.home.id ? saved.home : spread.teamId === final.away.id ? saved.away : undefined;
     const opponent = team?.id === saved.home.id ? saved.away : saved.home;
     if (team && team.projected - opponent.projected + spread.line > 0 && team.actual - opponent.actual + spread.line > 0) {
-      add(`${team.abbr} ${signed(spread.line)}`, `Saved pregame line; sim and final both cover ${signed(spread.line)}.`);
+      add('Winning spread', `${team.abbr} ${signed(spread.line)}; saved pregame line; sim and final both cover ${signed(spread.line)}.`);
       break;
     }
   }
   const touchdowns = [...groups.values()].flatMap(group => {
     const touchdowns = group.filter(row => row.stat === 'rushingTouchdowns' || row.stat === 'receivingTouchdowns');
-    const projected = Math.round(touchdowns.reduce((total, row) => total + row.projected, 0));
+    const projected = touchdowns.reduce((total, row) => total + Math.round(row.projected), 0);
     const actual = touchdowns.reduce((total, row) => total + row.actual, 0);
     return projected >= 1 && actual >= 1 ? [{ name: group[0].name, projected, actual }] : [];
   }).sort((first, second) => second.projected - first.projected || first.name.localeCompare(second.name));

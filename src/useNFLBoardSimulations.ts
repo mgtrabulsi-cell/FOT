@@ -19,10 +19,11 @@ export function useBoardSimulations<T extends { eventId: string; kickoff: string
     [enabled, refreshOnResume]);
   const rememberSimulation = useCallback((result: T, clearError = true) => {
     setSimulations(previous => {
-      const saved = previous[result.eventId], sameGame = saved && Date.parse(saved.kickoff) === Date.parse(result.kickoff);
-      if (sameGame && saved.status === 'ready' && result.status === 'ready'
+      const saved = previous[result.eventId], sameEvent = saved?.eventId === result.eventId;
+      if (sameEvent && saved.status === 'ready' && result.status === 'ready'
         && Date.parse(saved.forecastAt ?? '') > Date.parse(result.forecastAt ?? '')) return previous;
-      return { ...previous, [result.eventId]: result.status !== 'ready' && sameGame && saved.status === 'ready'
+      return { ...previous, [result.eventId]: result.status !== 'ready' && sameEvent && saved.status === 'ready'
+        && Date.parse(saved.forecastAt ?? '') < Date.parse(result.kickoff)
         ? { ...saved, refreshing: true } : result };
     });
     if (clearError) setErrors(previous => { const updated = { ...previous }; delete updated[result.eventId]; return updated; });
