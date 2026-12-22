@@ -18,6 +18,7 @@ const source = ts.transpileModule(readFileSync(new URL('../src/OurResults.tsx', 
   .replace(/import \{ subscribeForegroundRefresh \} from [^;]+;/, 'const subscribeForegroundRefresh = () => () => {};')
   .replace(/import \{ ResultsGraphicDownload \} from [^;]+;/, `const ResultsGraphicDownload = () => 'Analyst result download';`)
   .replace(/import \{ renderAnalystResultsGraphic \} from [^;]+;/, 'const renderAnalystResultsGraphic = () => {};')
+  .replace(/import useGamewairePickPerformance from [^;]+;/, 'const useGamewairePickPerformance = () => ({ record: null, loading: false, error: false });')
   .replace(/from ['"]\.\/services\/theAngle['"]/g, `from '${new URL('../src/services/theAngle.ts', import.meta.url)}'`)
   .replace(/from ['"]\.\/services\/anglePicks['"]/g, `from '${new URL('../src/services/anglePicks.ts', import.meta.url)}'`)
   .replace(/import \{ PickResult \} from [^;]+;/, 'const PickResult = () => null;');
