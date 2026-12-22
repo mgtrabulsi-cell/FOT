@@ -124,7 +124,7 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     assert.ok(opened.some(node => node.props?.className?.split(' ').includes('is-game-open')));
     const disclosure = tree.find((node) => node.type === 'details');
     const summary = nodes(disclosure).find(node => node.type === 'summary');
-    assert.ok(nodes(summary).some(node => node.type === 'strong' && node.props.children === 'GameWire Picks'));
+    assert.ok(nodes(summary).some(node => node.type === 'strong' && node.props.children === 'Gamewire Picks'));
     assert.ok(nodes(summary).every(node => node.type !== 'small'), 'The compact disclosure has no subtitle');
     assert.equal(disclosure.props.open, undefined, 'Native disclosure starts closed');
     disclosure.props.onToggle({ currentTarget: { open: true } });

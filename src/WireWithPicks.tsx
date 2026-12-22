@@ -15,7 +15,7 @@ export function WirePicksDropdown({ children, userId }: { children: ReactNode; u
   const rateLabel = loading ? '…%' : rate === null ? '—%' : `${(rate * 100).toFixed(1)}%`;
   return <details className="wire-mobile-picks wire-picks-feature" onToggle={(event) => setExpanded(event.currentTarget.open)}>
     <summary><span className="wire-picks-feature-copy"><Activity size={16} aria-hidden="true" />
-      <strong>GameWire Picks</strong></span>
+      <strong>Gamewire Picks</strong></span>
       <span className="wire-picks-feature-trailing">
         <span className={`wire-picks-feature-rate${rate !== null && rate > 0.5 ? ' is-positive' : ''}`} aria-label={`GamewAIre win rate ${rateLabel}`}>
           <span><span className="wire-picks-feature-rate-full">GamewAIre Win %</span><span className="wire-picks-feature-rate-short">Win %</span></span>
