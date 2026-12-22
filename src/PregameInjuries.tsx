@@ -4,7 +4,7 @@ import { fetchGameInjuries } from './services/gameInjuries';
 import type { GameInjuryReport } from './services/gameInjuries';
 import './pregame-injuries.css';
 
-export default function PregameInjuries({ game }: { game: Game }) {
+export default function PregameInjuries({ game, compact = false }: { game: Game; compact?: boolean }) {
   const [report, setReport] = useState<GameInjuryReport | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -28,8 +28,10 @@ export default function PregameInjuries({ game }: { game: Game }) {
     window.addEventListener('online', reconnect); document.addEventListener('visibilitychange', reconnect);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('online', reconnect); document.removeEventListener('visibilitychange', reconnect); };
   }, [game.league, game.eventId, game.date, game.home.id, game.away.id, retry]);
-  return <details className="pregame-injuries" aria-label="Pregame injury report">
-    <summary><span><span aria-hidden="true">🏥 +</span> Injury report</span><span className="pregame-injury-toggle" aria-hidden="true">+</span></summary>
+  return <details className={`pregame-injuries${compact ? ' pregame-injuries-compact' : ''}`} aria-label="Pregame injury report">
+    <summary><span><span className="pregame-injury-icon" aria-hidden="true">🏥 +</span> Injury report</span>
+      {compact && report && !error && <span className="pregame-injury-count">{report.players.filter(player => player.status === 'OUT').length} reported out</span>}
+      <span className="pregame-injury-toggle" aria-hidden="true">+</span></summary>
     <div className="pregame-injury-content">
     <header><span>{report ? `Checked ${new Date(report.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Pregame availability'}</span></header>
     <p>OUT means the provider explicitly reports the player out. Questionable or doubtful is not a confirmed absence. Designations can change before the game.</p>

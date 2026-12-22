@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import type { FavoriteTarget } from './services/sportsData';
-import TeamAbbrMark from './TeamAbbrMark';
+import TeamAbbrMark, { teamMarkColor } from './TeamAbbrMark';
 import NotificationBell from './NotificationBell';
 import { WirePicksDropdown } from './WireWithPicks';
 import { nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
@@ -94,7 +94,10 @@ function Scorebug({ game, score, status, controls }: { game: Game; score: string
     {controls && <NHLFavorite item={team} type="team" controls={controls} />}
   </div>;
   const projected = status === 'Projected score';
-  return <div className={`nba-matchup matchup-scoreboard${projected ? ' wire-simulation-scoreboard' : ''}`}>{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{status === 'Final' && score !== 'vs' ? <><span className={finalLoser(game, game.sides[0]) ? 'is-loser' : undefined}>{game.sides[0].score}</span>{' – '}<span className={finalLoser(game, game.sides[1]) ? 'is-loser' : undefined}>{game.sides[1].score}</span></> : score}</b><small className={projected ? 'wire-simulation-score-label' : game.live || status === 'Final' ? 'nhl-live-clock' : undefined}>{status}</small></div>{side(game.sides[1], true)}</div>;
+  return <div className={`nba-matchup matchup-scoreboard${projected ? ' wire-simulation-scoreboard' : ''}`} style={projected ? {
+    '--simulation-away-color': teamMarkColor(game.sides[0].color, '#3b82f6'),
+    '--simulation-home-color': teamMarkColor(game.sides[1].color, '#ef4444'),
+  } as CSSProperties : undefined}>{side(game.sides[0], false)}<div className="nba-score matchup-score" aria-live="polite"><b>{status === 'Final' && score !== 'vs' ? <><span className={finalLoser(game, game.sides[0]) ? 'is-loser' : undefined}>{game.sides[0].score}</span>{' – '}<span className={finalLoser(game, game.sides[1]) ? 'is-loser' : undefined}>{game.sides[1].score}</span></> : score}</b><small className={projected ? 'wire-simulation-score-label' : game.live || status === 'Final' ? 'nhl-live-clock' : undefined}>{status}</small></div>{side(game.sides[1], true)}</div>;
 }
 
 function TeamTabs({ game, side, select }: { game: Game; side: number; select: (side: number) => void }) {

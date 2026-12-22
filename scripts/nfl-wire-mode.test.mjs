@@ -316,6 +316,7 @@ test('Wire toggle shows simulated scores, opens the simulation directly, and res
     if (name.includes('usePublicDataRevision')) return { usePublicDataRevision: () => 0 };
     if (name.includes('renderSnapshots')) return { readRenderSnapshot: () => null, teamSnapshotKey: () => 'fixture' };
     if (name.includes('teamComparisonRanks')) return { teamComparisonMetrics: [] };
+    if (name === './TeamAbbrMark') return { default: () => null, teamMarkColor: (color, fallback) => color || fallback };
     return { default: () => null };
   } });
   vm.runInContext(compile('../src/TheWire.tsx'), context);

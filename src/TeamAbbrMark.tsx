@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 
-export function teamMarkColor(color?: string) {
+export function teamMarkColor(color?: string, fallback = '#8ba2c3') {
   const hex = (color ?? '').trim().replace(/^#/, '');
-  return /^[0-9a-fA-F]{6}$/.test(hex) ? `#${hex}` : '#8ba2c3';
+  return /^[0-9a-fA-F]{6}$/.test(hex) ? `#${hex}` : fallback;
 }
 
 export function teamMarkAbbr(abbr?: string) {

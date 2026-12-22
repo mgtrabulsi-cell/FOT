@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PregameInjuries from './PregameInjuries';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { ArrowRight, ChevronLeft, Dribbble, Star, X } from 'lucide-react';
-import TeamAbbrMark from './TeamAbbrMark';
+import TeamAbbrMark, { teamMarkColor } from './TeamAbbrMark';
 import StatHubHeader from './StatHubHeader';
 import DraggableTabs from './DraggableTabs';
 import type { FavoriteTarget, Game, Team } from './services/sportsData';
@@ -530,7 +530,10 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
       {[item.away, item.home].map((side) => <span className={item.status === 'FINAL' && side.score < (side.id === item.away.id ? item.home.score : item.away.score) ? 'is-loser' : undefined} key={side.id}><TeamAbbrMark abbr={side.abbr} color={side.color} name={side.name} /><b>{side.abbr}</b><strong>{item.status === 'UPCOMING' ? '—' : side.score}</strong></span>)}
       <em className="nba-wheel-selection">{game?.id === item.id ? 'Viewing matchup' : 'View matchup'}</em>
     </button>)}</ScrollRow>{!visibleGames.length && <p>No matchups match your search. Player searches apply to the roster below.</p>}</>}
-    {game && showingDetails && <><GuestMatchupSignup game={game} locked={mode === 'wire' && tab === 'simulation' && isLockedSimulation(game.eventId)}><div className={`nba-matchup matchup-scoreboard${tab === 'simulation' ? ' wire-simulation-scoreboard' : ''}`}>
+    {game && showingDetails && <><GuestMatchupSignup game={game} locked={mode === 'wire' && tab === 'simulation' && isLockedSimulation(game.eventId)}><div className={`nba-matchup matchup-scoreboard${tab === 'simulation' ? ' wire-simulation-scoreboard' : ''}`} style={tab === 'simulation' ? {
+      '--simulation-away-color': teamMarkColor(game.away.color, '#3b82f6'),
+      '--simulation-home-color': teamMarkColor(game.home.color, '#ef4444'),
+    } as CSSProperties : undefined}>
       <div className={`matchup-side matchup-away${awayLost ? ' is-loser' : ''}`}>
         <TeamAbbrMark large abbr={game.away.abbr} color={game.away.color} name={game.away.name} />
         <div className="matchup-identity"><strong>{onOpenTeamLog ? <button type="button" className="team-game-log-link" aria-label={`View ${game.away.name} game log`} onClick={() => onOpenTeamLog(game.away, game.seasonYear)}>{game.away.name}</button> : game.away.name}</strong><small>{game.away.record || 'Away'}</small><BackToBackBadge game={game} team={game.away} previousGames={previousGames} /></div>
@@ -548,7 +551,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
         <FavoriteButton target={nbaTeamFavorite(game.home)} favorites={favorites} toggle={onToggleFavorite} />
       </div>
     </div></GuestMatchupSignup>
-      {upcoming && <PregameInjuries key={`${game.eventId}:${game.date}`} game={game} />}
+      {upcoming && <PregameInjuries key={`${game.eventId}:${game.date}`} game={game} compact={tab === 'simulation'} />}
       {upcoming && game.nbaMarket?.spread != null && <div className="wire-spread-badge" aria-label="Pregame spread"><span>Spread</span><b>{game.home.abbr} {game.nbaMarket.spread > 0 ? `+${game.nbaMarket.spread}` : game.nbaMarket.spread}</b></div>}
       {game.venue && <p className="nba-note">{game.venue}</p>}
     </>}

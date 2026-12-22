@@ -215,7 +215,8 @@ function setup(mode = 'wire', snapshots = new Map(), component, dataOverrides = 
         snapshots.set(`nbaSummary:${key}`, value);
       } };
       if (name === './services/foregroundRefresh') return { subscribeForegroundRefresh: () => () => {} };
-      if (name === './TeamAbbrMark' || name === './OfflineImage') return { default: () => null };
+      if (name === './TeamAbbrMark') return { default: () => null, teamMarkColor: (color, fallback) => color || fallback };
+      if (name === './OfflineImage') return { default: () => null };
       return {};
     },
   });
