@@ -24,7 +24,7 @@ export async function renderBetTemplate({ template, title, subtitle, rows, odds 
     NBA: { centers: [327, 486, 647], badge: 584, divider: 541, footer: 810 },
     NHL: { centers: [325, 487, 649], badge: 606, divider: 526, footer: 806 },
   }[sport];
-  const pageSize = rows.length > 3 ? Math.ceil(rows.length / 2) : 3;
+  const pageSize = rows.length > 4 ? Math.ceil(rows.length / 2) : 4;
   const pages: Blob[] = [];
   for (let offset = 0; offset < rows.length; offset += pageSize) {
     const canvas = document.createElement('canvas');
@@ -33,7 +33,7 @@ export async function renderBetTemplate({ template, title, subtitle, rows, odds 
     if (!ctx) throw new Error('Your browser could not render the betting template.');
     const pageRows = rows.slice(offset, offset + pageSize);
     const count = pageRows.length;
-    const centers = count === 3 ? layout.centers : count === 4 ? [300, 424, 548, 672] : count === 2 ? [397, 537] : [458];
+    const centers = count === 3 ? layout.centers : count === 4 ? [310, 428, 546, 664] : count === 2 ? [398, 574] : [458];
     const scaleX = canvas.width / 768, scaleY = canvas.height / 960;
     ctx.scale(scaleX, scaleY);
     ctx.imageSmoothingQuality = 'high';
@@ -42,15 +42,19 @@ export async function renderBetTemplate({ template, title, subtitle, rows, odds 
       ctx.drawImage(image, 0, start * scaleY, canvas.width, (end - start) * scaleY,
         0, first / scaleY, 768, (last - first) / scaleY);
     };
-    if (count === 3) ctx.drawImage(image, 0, 0, 768, 960);
-    else if (count === 4) {
-      strip(0, 240, 0, 240);
-      centers.forEach((center, index) => {
-        const source = layout.centers[[0, 1, 1, 2][index]];
-        strip(source - 76, source + 76, center - 62, center + 62);
-      });
-      strip(734, 960, 734, 960);
-    } else {
+    ctx.drawImage(image, 0, 0, 768, 960);
+    if (count === 4) {
+      strip(246, 406, 246, 369);
+      strip(406, 553, 369, 477);
+      strip(395, 406, 477, 487);
+      strip(406, 566, 487, 605);
+      strip(566, 728, 605, 728);
+    } else if (count === 2) {
+      strip(234, layout.centers[0] - 70, 234, 310);
+      strip(layout.centers[0] - 70, layout.centers[0] + 70, 310, 486);
+      strip(layout.centers[2] - 70, layout.centers[2] + 70, 486, 662);
+      strip(layout.centers[2] + 70, 742, 662, 742);
+    } else if (count === 1) {
       const top = centers[0] - 70, bottom = centers[count - 1] + 70;
       strip(0, 236, 0, 236);
       ctx.save();
@@ -109,10 +113,10 @@ export async function renderBetTemplate({ template, title, subtitle, rows, odds 
         if (split > 0) lines.splice(0, 1, row.selection.slice(0, split), row.selection.slice(split + 1));
       }
       const total = Number(!!row.name) + lines.length;
-      const gap = total === 3 ? 26 : 36;
+      const gap = count === 4 ? (total === 3 ? 23 : 30) : total === 3 ? 26 : 36;
       const start = y - (total - 1) * gap / 2;
       const width = settled ? 315 : 380;
-      if (row.name) text(row.name, 283, start, total === 3 ? 26 : 34, width);
+      if (row.name) text(row.name, 283, start, total === 3 ? 26 : count === 4 ? 30 : 34, width);
       lines.forEach((line, lineIndex) => text(line, 283, start + (lineIndex + Number(!!row.name)) * gap,
         total === 3 ? 22 : total === 2 ? 29 : 36, width));
       ctx.textAlign = 'center';

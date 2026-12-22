@@ -121,7 +121,7 @@ test('One to eight straights occupy at most two native template pages', async ()
       id: String(i), sport: 'NFL', selection: `Straight ${i} Over 60 receiving yards`, odds: '-110', result: 'pending',
     })) };
     const pages = await r.renderBestBetGraphic(draft);
-    assert.equal(pages.length, count <= 3 ? 1 : 2);
+    assert.equal(pages.length, count <= 4 ? 1 : 2);
     assert.equal(r.canvas.height, 1402);
     assert.ok(r.texts.every(row => row.y > 0 && row.y < 960));
     assert.equal(r.texts.filter(row => row.text.startsWith('Straight ')).length, count);
@@ -194,7 +194,7 @@ test('League captions and row sport labels are centered; default caption contain
   for (let index = 0; index < 2; index++) {
     const label = r.texts.find(row => row.text === draft.entries[index].sport);
     assert.equal(label.x, 163);
-    assert.equal(label.y, [397, 537][index]);
+    assert.equal(label.y, [398, 574][index]);
   }
   assert.ok(!r.texts.some(row => /demonstration picks/i.test(row.text)));
 });
