@@ -18,7 +18,7 @@ export function useSimulationGraphicAccess() {
         if (!session.data.session?.user) { setAllowed(false); return; }
         const result = await client.from('livewire_roles').select('role').eq('user_id', session.data.session.user.id).maybeSingle();
         if (result.error) throw result.error;
-        if (active && current === revision) setAllowed(result.data?.role === 'owner' || result.data?.role === 'admin');
+        if (active && current === revision) setAllowed(result.data?.role === 'owner');
       } catch (cause) {
         if (!active || current !== revision) return;
         setAllowed(false);

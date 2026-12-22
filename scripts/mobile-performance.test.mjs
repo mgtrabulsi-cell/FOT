@@ -42,6 +42,7 @@ test('Mobile NFL viewing performs no unrelated NBA roster, box, or nearby-date d
       warmNBA, AbortController, console, selectedNBADate: '2026-10-25',
       nbaDateOverride: true, nbaRetry: 0, nbaWarmKey: '2026-10-25:0',
       nbaWarmReadyKey: warmNBA ? '2026-10-25:0' : '',
+      loadedNBASchedule: { current: { date: '2026-10-25', games: [] } },
       document: { visibilityState: 'visible' },
       window: { setInterval: () => 1, clearInterval: noop },
       readRenderSnapshot: () => ({ games: [{ id: 'NBA:1' }] }),

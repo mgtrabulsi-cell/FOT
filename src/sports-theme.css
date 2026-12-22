@@ -56,6 +56,12 @@
 .sports-theme .wire-wheel-card, .sports-theme .nba-game-wheel button.nba-game-option { background: var(--sports-glass); border-color: #365e80; box-shadow: inset 0 1px #ffffff18; }
 .sports-theme .wire-wheel-card.selected, .sports-theme .nba-game-wheel button.is-selected { border-color: #42caff; box-shadow: inset 0 -2px #19baff, 0 0 12px #008dff35; }
 .sports-theme .wire-back-button, .sports-theme .wire-stathub-link, .sports-theme .nba-detail-navigation button { border-color: #43779d; background: var(--sports-glass); color: #d7efff; box-shadow: inset 0 1px #ffffff26; }
+.sports-theme.gamewire-shell :is(.wire-back-button, .nba-detail-navigation > button:first-child) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 1px solid #425d84; border-radius: 8px; background: #14243c; color: #eff4ff;
+  box-shadow: none; font: 700 13px/1.2 'DM Sans', 'Segoe UI', sans-serif;
+}
+.sports-theme.gamewire-shell :is(.wire-back-button, .nba-detail-navigation > button:first-child):hover { background: #213956; border-color: #7799c2; }
 .sports-theme .wire-subtabs button, .sports-theme .wire-category-filters button, .sports-theme .nba-experience .nba-segments > button {
   background: linear-gradient(180deg, #ffffff15, transparent 48%), linear-gradient(180deg, #172c45, #081526);
   border-color: #43779d;
@@ -634,6 +640,32 @@ body:has(.gamewire-shell) {
 .gamewire-shell .sign-out-button { display: grid; place-items: center; width: 31px; min-width: 31px; height: 34px; padding: 0; border-radius: 8px; }
 .gamewire-shell .sign-out-button span { display: none; }
 .gamewire-shell .page-wrap { padding-inline: 25px; }
+.gamewire-shell .analyst-page .page-heading h1 { color: #e3edff; font: 750 26px/1.15 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
+.gamewire-shell .analyst-page .player-mode-tabs { gap: 6px; margin-bottom: 12px; padding: 5px; border: 1px solid #253955; border-radius: 8px; background: #0c172a; }
+.gamewire-shell .analyst-page .player-mode-tabs button {
+  min-height: 38px; padding: 6px 12px; border: 1px solid transparent; border-radius: 6px; box-shadow: none;
+  background: transparent; color: #c9d6ee; font: 700 13px/1.25 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0;
+}
+.gamewire-shell .analyst-page .player-mode-tabs button::after { display: none; }
+.gamewire-shell .analyst-page .player-mode-tabs button:hover { border-color: #425d84; color: #fff; }
+.gamewire-shell .analyst-page .player-mode-tabs button[aria-selected=true] { border-color: #a71a37; background: #a31232; color: #fff; }
+.gamewire-shell .analyst-page :is(.angle-card, .angle-active-bets, .angle-editor, .angle-draft, .results-records, .fantasy-graphic-drafts) {
+  border-color: #344d72; border-radius: 8px; background: #0d182d; box-shadow: none;
+}
+.gamewire-shell .analyst-page .angle-card-pinned { border-left: 3px solid #bf994d; }
+.gamewire-shell .analyst-page :is(.angle-heading h2, .angle-card h3, .results-records summary > span) {
+  color: #e4ecfc; font: 750 17px/1.3 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0;
+}
+.gamewire-shell .analyst-page :is(.angle-filters, .angle-actions) button,
+.gamewire-shell .analyst-page .results-records .results-sport-filter { border-color: #344d72; background: #14243c; color: #e4ecfc; }
+.gamewire-shell .analyst-page :is(.angle-filters, .angle-actions) button[aria-pressed=true],
+.gamewire-shell .analyst-page .results-records .results-sport-filter[aria-pressed=true] { border-color: #448df1; background: #174987; color: #fff; }
+.gamewire-shell .analyst-page .results-records thead { background: #14243c; }
+@media (max-width: 760px) {
+  .gamewire-shell .analyst-page .page-heading h1 { font-size: 22px; overflow-wrap: anywhere; }
+  .gamewire-shell .analyst-page .player-mode-tabs button { min-height: 44px; padding-inline: 9px; }
+  .gamewire-shell .analyst-page .angle-card { padding: 12px; }
+}
 .gamewire-shell .wire-page { padding-top: 11px; }
 .gamewire-shell .wire-page .page-heading { min-height: 28px; margin-bottom: 11px; }
 .gamewire-shell .wire-page .date-line { display: flex; align-items: center; gap: 8px; color: #c9d6ee; font: 500 11px/1.25 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }

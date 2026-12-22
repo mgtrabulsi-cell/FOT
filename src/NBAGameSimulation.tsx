@@ -9,7 +9,8 @@ import SimulationParlayBuilder from './SimulationParlayBuilder';
 import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 import { nbaDailyPerformers, projectedNBAScore } from '../supabase/functions/_shared/nbaSimulation';
 import type { NBAAccuracyReport, NBAGameSimulation, NBAPlayerProjection } from '../supabase/functions/_shared/nbaSimulation';
-import { loadNBAAccuracy, loadNBASimulation, readGuestNBASimulation } from './services/nbaSimulation';
+import { isNBADailyTripleLocked, loadNBAAccuracy, loadNBADailyTriple, loadNBASimulation, readGuestNBASimulation, readSavedNBADailyTriple } from './services/nbaSimulation';
+import type { NBADailyTriple } from './services/nbaSimulation';
 import { fetchNBASummary } from './services/nbaData';
 import { renderNBADailyTripleGraphic } from './services/nbaSimulationGraphic';
 import { renderNBAMatchupGraphic, renderNBASimRecap } from './services/nbaMatchupGraphic';
@@ -25,7 +26,7 @@ function NBAGraphicDownload({ generate, ...props }: Omit<ComponentProps<typeof R
   useEffect(() => () => { for (const controller of requests.current) controller.abort(); }, [access.allowed]);
   if (!access.allowed) return access.error ? <p role="alert">{access.error}</p> : null;
   return <ResultsGraphicDownload {...props} generate={async () => {
-    if (!access.allowed) throw new Error('NBA simulation graphics are restricted to the owner and admins.');
+    if (!access.allowed) throw new Error('NBA simulation graphics are restricted to the site owner.');
     const controller = new AbortController(); requests.current.add(controller);
     try {
       const blob = await generate(controller.signal);
@@ -40,7 +41,42 @@ function ForecastStatus({ forecast, error }: { forecast?: NBAGameSimulation; err
     {forecast?.status !== 'ready' && forecast && <progress aria-label="NBA historical games prepared" value={forecast.progress.completed} max={forecast.progress.total} />}</>;
 }
 export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { forecasts: NBAGameSimulation[]; games: Game[]; date: string; initiallyOpen?: boolean }) {
-  const players = nbaDailyPerformers(forecasts, date);
+  const [now, setNow] = useState(() => new Date());
+  const locked = isNBADailyTripleLocked(date, now);
+  const [snapshot, setSnapshot] = useState<{ date: string; players?: NBADailyTriple; error?: boolean }>();
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => { setNow(new Date()); clearTimeout(timer); timer = setTimeout(tick, 60_000 - Date.now() % 60_000); };
+    tick();
+    const unsubscribe = subscribeForegroundRefresh(tick);
+    return () => { clearTimeout(timer); unsubscribe(); };
+  }, []);
+  useEffect(() => {
+    if (!locked) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const players = await loadNBADailyTriple(date, controller.signal);
+        if (controller.signal.aborted) return;
+        setSnapshot({ date, players });
+        if (players) return;
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        console.error('Could not load the locked Daily Triple', cause);
+        setSnapshot({ date, error: true });
+      }
+      timer = setTimeout(() => void refresh(), 30_000);
+    }
+    void readSavedNBADailyTriple(date).then(players => {
+      if (controller.signal.aborted) return;
+      if (players) setSnapshot({ date, players });
+      else void refresh();
+    });
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [date, locked]);
+  const saved = snapshot?.date === date ? snapshot : undefined;
+  const players = locked ? saved?.players ?? [] : nbaDailyPerformers(forecasts, date);
   const access = useSimulationGraphicAccess();
   const [selection, setSelection] = useState<{ date: string; ids: string[] } | null>(null);
   const selected = selection?.date === date ? players.filter(player => selection.ids.includes(player.id)) : [];
@@ -76,8 +112,7 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
       <i className="nba-simulation-leaders-chevron" aria-hidden="true" />
     </summary>
     <div className="nba-simulation-leaders-content">
-    <p className="nba-note">{date} · Points + rebounds + assists · {covered}/{games.length} games ready.
-      {covered < games.length ? ' Provisional leaders; preparing games may change this list.' : ' Ranked across the complete selected slate.'}</p>
+    <p className="nba-note">{date} · Points + rebounds + assists · {locked ? '6 p.m. ET snapshot' : `${covered}/${games.length} games ready. Locks at 6 p.m. ET.`}</p>
     <div className="nba-simulation-leader-grid">{players.map((player, index) => <article key={player.id}>
       <span className="eyebrow">#{index + 1} · {player.team} vs {player.opponent}</span><h4>{player.name}</h4>
       <strong>{value(player.stats.pra.mean)} <small>projected PRA</small></strong><p>{line(player)}</p>
@@ -85,7 +120,9 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
         <small>{value(player.stats.minutes.mean)} MIN · {player.status}{player.limited ? ' · Limited sample' : ''}</small><p>{player.matchup}</p>
         <small>P10–P90: {value(player.stats.pra.p10)}–{value(player.stats.pra.p90)} PRA</small></details>
     </article>)}</div>
-    {!players.length && <p role="status">No supported player projections yet. The background preparation refreshes automatically.</p>}
+    {!players.length && <p role="status">{locked ? saved?.error ? 'The locked Daily Triple could not load. Retrying shortly.'
+      : saved ? 'No locked player projections are available for this date.' : 'Loading the locked Daily Triple...'
+      : 'No supported player projections yet. The background preparation refreshes automatically.'}</p>}
     <small>Conditional on playing. Usage-ranked players, not confirmed starters. Experimental estimates, not betting recommendations.</small>
     {access.allowed && <button type="button" disabled={!players.length} onClick={() => setSelection({ date, ids: players.map(player => player.id) })}>Create Graphic</button>}
     {access.allowed && selection?.date === date && <fieldset><legend>Daily Triple players</legend>

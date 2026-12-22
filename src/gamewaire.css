@@ -373,7 +373,7 @@
 .gai-engine-featured strong { color: #55d8a1; }
 .gai-engine-featured small { color: #bcc9da; }
 .gai-engine-featured button { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; }
-.gai-quick-access > div { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gai-quick-access > div { gap: 8px; }
 .gai-panel .gai-quick-access button { padding: 12px; gap: 8px; font-size: 12px; }
 .gai-admin-workspace > summary { cursor: pointer; padding: 12px 0; }
 @media (max-width: 760px) {

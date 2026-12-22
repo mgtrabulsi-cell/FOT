@@ -108,9 +108,16 @@ function TeamTabs({ game, side, select }: { game: Game; side: number; select: (s
   </div>;
 }
 
-function NHLGameDetails({ game, date, controls }: { game: Game; date: string; controls: Favorites }) {
+function NHLGameDetails({ game, date, userId, controls }: { game: Game; date: string; userId: string; controls: Favorites }) {
   const [side, setSide] = useState(0);
-  const [details, setDetails] = useState<Details>();
+  const cacheKey = `nhl-preview-box:${userId}`;
+  const gameKey = `${game.id}:${game.date}`;
+  const [details, setDetails] = useState<Details | undefined>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(cacheKey) ?? 'null');
+      if (saved?.gameKey === gameKey && Array.isArray(saved.details?.sides) && Array.isArray(saved.details?.goals)) return saved.details;
+    } catch { return undefined; }
+  });
   const [error, setError] = useState(false);
   useEffect(() => {
     const client = supabase;
@@ -122,14 +129,19 @@ function NHLGameDetails({ game, date, controls }: { game: Game; date: string; co
       try {
         const { data, error } = await client.functions.invoke<{ details: Details }>('nhl-preview', { body: { date, eventId: game.id, action: 'details' } });
         if (error || !data?.details) throw new Error('Details unavailable');
-        if (active) { setDetails(data.details); setError(false); }
+        if (active) {
+          setDetails(data.details); setError(false);
+          if (data.details.sides.every(side => side.length) && data.details.sides.length === 2) {
+            try { localStorage.setItem(cacheKey, JSON.stringify({ gameKey, details: data.details })); } catch { return; }
+          }
+        }
       } catch { if (active) setError(true); }
       finally { busy = false; }
     };
     void load();
     const timer = game.live ? window.setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) void load(); }, 5000) : undefined;
     return () => { active = false; window.clearInterval(timer); };
-  }, [date, game.id, game.live, game.status === 'Final']);
+  }, [cacheKey, date, game.id, gameKey, game.live, game.status === 'Final']);
   if (!game.live && game.status !== 'Final') return <p role="status">The box score and scoring plays appear after puck drop.</p>;
   return <section aria-label="NHL game details">
     {error && <p role="alert">Could not refresh the box score.</p>}
@@ -281,7 +293,7 @@ export default function NHLExperience({ userId, date, ...controls }: { userId: s
     {selectedGame && <><div className="nba-detail-navigation"><button type="button" onClick={() => setSelected(undefined)}><ChevronLeft size={16} aria-hidden="true" />Back to {mode === 'simulation' ? 'simulations' : 'games'}</button></div>
       {mode === 'simulation' ? <NHLProjection key={selectedGame.id} game={selectedGame} date={date} userId={userId} delay={0} controls={controls} /> : <>
         <Scorebug game={selectedGame} score={selectedGame.sides.every(team => team.score !== '') ? selectedGame.sides.map(team => team.score).join(' – ') : 'vs'} status={selectedGame.status} controls={controls} />
-        <NHLGameDetails key={selectedGame.id} game={selectedGame} date={date} controls={controls} />
+        <NHLGameDetails key={`${userId}:${selectedGame.id}:${selectedGame.date}`} game={selectedGame} date={date} userId={userId} controls={controls} />
       </>}
     </>}
     {error && <p role="alert" className="feed-warning">Could not refresh NHL scores.</p>}

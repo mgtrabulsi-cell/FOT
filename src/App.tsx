@@ -47,7 +47,7 @@ import TeamGameLogs from './TeamGameLogs';
 const Gamewaire = lazy(() => import('./Gamewaire'));
 import DraggableTabs from './DraggableTabs';
 import { preloadNBABoxes, preloadNBADates, preloadNBAPregame } from './services/nbaPreload';
-import { preloadNFLLiveBoxes } from './services/nflBoxPreload';
+import { preloadNFLBoxes } from './services/nflBoxPreload';
 import type { NBAPlayerStatKey } from './services/nbaData';
 import { fetchNBAScoreboard, fetchStoredNBAScoreboard, fetchStoredNFLScoreboard, nbaCalendarDate, shiftNBACalendarDate } from './services/sportsData';
 import FavorableMatchups from './FavorableMatchups';
@@ -669,19 +669,29 @@ function App() {
   useEffect(() => {
     if (!warmNBA || nbaWarmReadyKey !== nbaWarmKey) return;
     const controller = new AbortController();
-    const games = readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`)?.games ?? [];
+    const readGames = () => readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`)?.games ?? [];
+    const games = readGames();
+    let warmingBoxes = true;
     void preloadNBABoxes(games, controller.signal, 'live').then(async () => {
       if (controller.signal.aborted) return;
-      const failed = await Promise.all([preloadNBABoxes(games, controller.signal), preloadNBAPregame(games, controller.signal)]);
+      const failed = await Promise.all([preloadNBABoxes(readGames(), controller.signal).finally(() => { warmingBoxes = false; }), preloadNBAPregame(games, controller.signal)]);
       if (controller.signal.aborted) return;
       if (failed.some((item) => item.length)) setNBAError('Some NBA statistics could not be saved yet. Automatic refresh will retry.');
       return preloadNBADates(selectedNBADate, controller.signal, true);
     }).then((failed) => {
       if (!controller.signal.aborted && failed?.length) setNBAError('Some nearby NBA dates could not be preloaded. Selecting a date will retry.');
     }, (error: unknown) => {
+      warmingBoxes = false;
       if (!controller.signal.aborted) console.error('NBA date preload failed', error);
     });
-    return () => controller.abort();
+    const timer = window.setInterval(() => {
+      if (warmingBoxes || document.visibilityState === 'hidden' || !navigator.onLine) return;
+      warmingBoxes = true;
+      void preloadNBABoxes(readGames(), controller.signal).catch((error: unknown) => {
+        if (!controller.signal.aborted) console.error('NBA box score preload failed', error);
+      }).finally(() => { warmingBoxes = false; });
+    }, 30_000);
+    return () => { controller.abort(); window.clearInterval(timer); };
   }, [selectedNBADate, nbaRetry, warmNBA, nbaWarmKey, nbaWarmReadyKey]);
   const previousView = useRef(view);
   useEffect(() => connectMedianNavigation(), []);
@@ -847,25 +857,26 @@ function App() {
   const favoritesRef = useRef(favorites);
   const gamesRef = useRef(games);
   gamesRef.current = games;
-  const liveNFLBoxKey = games.filter((game) => game.league === 'NFL' && game.status === 'LIVE').map((game) => game.eventId).sort().join(',');
+  const nflBoxKey = games.filter((game) => game.league === 'NFL' && (game.status === 'LIVE' || game.status === 'FINAL'))
+    .map((game) => `${game.eventId}:${game.status}`).sort().join(',');
   useEffect(() => {
-    if (!liveNFLBoxKey) return;
+    if (!sportsView || !nflBoxKey) return;
     const controller = new AbortController();
     let running = false;
     const warm = async () => {
-      if (running || document.visibilityState === 'hidden') return;
+      if (running || document.visibilityState === 'hidden' || !navigator.onLine) return;
       running = true;
       try {
-        await preloadNFLLiveBoxes(gamesRef.current, controller.signal);
+        await preloadNFLBoxes(gamesRef.current, controller.signal);
       } catch (error) {
-        if (!controller.signal.aborted) console.error('Could not warm live NFL box scores', error);
+        if (!controller.signal.aborted) console.error('Could not warm NFL box scores', error);
       } finally { running = false; }
     };
     void warm();
     const stopForeground = subscribeForegroundRefresh(() => { void warm(); });
     const timer = window.setInterval(() => { void warm(); }, 30_000);
     return () => { controller.abort(); stopForeground(); window.clearInterval(timer); };
-  }, [liveNFLBoxKey]);
+  }, [sportsView, nflBoxKey]);
   const featuredFavoriteTeamId = topNFLFavoriteTeamId(favorites);
   const nflPlayFavorites = favorites.filter((favorite) => favorite.feedPath === 'football/nfl'
     && (favorite.type === 'team' || (favorite.type === 'player'

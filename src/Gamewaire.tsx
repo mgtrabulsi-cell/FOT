@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowRight, Bot, Layers } from 'lucide-react';
+import { Activity, ArrowRight, Layers } from 'lucide-react';
 import { isSavedGamePastReview, loadCompletedSavedGames, savedGameKey } from './services/gamewaireGames';
 import { defaultSettings, fullAnalysisSettings, isAllowedPickSide, engineRequest, gamewaireGrade, loadEngineHistory, markets, modelVersion, performance, performanceGroups, probabilityGrade, rankTopPicks, isSoccer, soccerSports, soccerModelVersion } from './services/gamewaire';
 import { pickBreakdown } from '../supabase/functions/_shared/gamewaireNarrative.ts';
@@ -15,7 +15,6 @@ import { bestBetLabels, orderedTopPicks, publishedSelections } from './services/
 import type { PickOrder } from './services/gamewaireOrder';
 import GamewaireResultsDownload from './GamewaireResultsDownload';
 import GamewaireBestBetsDownload from './GamewaireBestBetsDownload';
-import GamewireBot from './GamewireBot';
 import PropPercentage from './PropPercentage';
 import GamewireRankings from './GamewireRankings';
 import { gamewaireMarketLabels as marketLabels, gamewairePickTitle as pickTitle } from './services/gamewairePresentation';
@@ -248,7 +247,7 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
   const [orders, setOrders] = useState<PickOrder[]>([]);
   const [stretches, setStretches] = useState<StretchPick[]>([]);
   const [resultsView, setResultsView] = useState<'top' | 'leans' | 'automatic' | 'all'>('all');
-  const [section, setSection] = useState<'bot' | 'bets' | 'percentage'>('percentage');
+  const [section, setSection] = useState<'rankings' | 'bets' | 'percentage'>('percentage');
   const [memberWeek, setMemberWeek] = useState<number | null>(null);
   const [weekSchedule, setWeekSchedule] = useState<Awaited<ReturnType<typeof loadPublishedNFLWeek>> | null>(null);
   const [weekError, setWeekError] = useState(''), [weekLoading, setWeekLoading] = useState(false);
@@ -396,15 +395,14 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
         tabs[next].focus();
         tabs[next].click();
       }}>
-      {([['percentage', 'Prop Percentage'], ['bets', 'GamewAIre Best Bets and Leans'], ['bot', 'GamewAIre Bot']] as const).map(([key, label]) =>
+      {([['percentage', 'Prop Percentage'], ['bets', 'GamewAIre Best Bets and Leans'], ['rankings', 'Rankings']] as const).map(([key, label]) =>
         <button key={key} type="button" id={`gai-${key}-tab`} role="tab" aria-selected={section === key}
           aria-controls={`gai-${key}-panel`} tabIndex={section === key ? 0 : -1}
           onClick={() => setSection(key)}>{label}</button>)}
     </div>
-    <div id="gai-bot-panel" className="gai-section-panel" role="tabpanel" aria-labelledby="gai-bot-tab"
-      hidden={section !== 'bot'} tabIndex={0}>
-      <GamewireBot />
-      <GamewireRankings />
+    <div id="gai-rankings-panel" className="gai-section-panel" role="tabpanel" aria-labelledby="gai-rankings-tab"
+      hidden={section !== 'rankings'} tabIndex={0}>
+      {section === 'rankings' && <GamewireRankings />}
     </div>
     <div id="gai-percentage-panel" className="gai-section-panel" role="tabpanel" aria-labelledby="gai-percentage-tab" hidden={section !== 'percentage'} tabIndex={0}>
       {section === 'percentage' && <PropPercentage />}
@@ -449,13 +447,6 @@ export default function Gamewaire({ onCreatePost }: { onCreatePost?: (picks: Ret
       <h3>Quick access</h3>
       <div>
         <button type="button" onClick={openPublishedPicks}><Layers size={27} aria-hidden="true" /><b>Top Picks &amp; Game Leans</b><ArrowRight size={18} aria-hidden="true" /></button>
-        <button type="button" onClick={() => {
-          setSection('bot');
-          window.requestAnimationFrame(() => {
-            document.getElementById('gai-bot-tab')?.focus();
-            document.getElementById('gwb-player-search')?.focus();
-          });
-        }}><Bot size={27} aria-hidden="true" /><b>Player Lab &amp; Props</b><ArrowRight size={18} aria-hidden="true" /></button>
         <button type="button" onClick={() => openResults('all')}><Activity size={27} aria-hidden="true" /><b>Results &amp; History</b><ArrowRight size={18} aria-hidden="true" /></button>
         <button type="button" onClick={() => openSoccerGames()}><Layers size={27} aria-hidden="true" /><b>{status?.canAnalyze ? 'Soccer games & picks' : 'Published soccer picks'}</b><ArrowRight size={18} aria-hidden="true" /></button>
       </div>

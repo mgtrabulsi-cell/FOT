@@ -6,6 +6,7 @@ import type { SimulationAccuracyReport } from '../supabase/functions/_shared/nfl
 import type { SimulationStat } from '../supabase/functions/_shared/nflSimulation';
 import NFLSimulationResultsDownloads from './NFLSimulationResultsDownloads';
 import NFLSimulationRecapDownloads from './NFLSimulationRecapDownloads';
+import { useSimulationGraphicAccess } from './useSimulationGraphicAccess';
 
 const number = (value: number) => value.toFixed(1);
 export type SimulationResultsWeek = {
@@ -44,6 +45,7 @@ export function NFLSimulationResults({ games, weekSelection }: { games: Game[]; 
 }
 
 export default function NFLSimulationAccuracy({ games, weekly = false, exportSlate, exportWeek }: { games: Game[]; weekly?: boolean; exportSlate?: Game[]; exportWeek?: number }) {
+  const graphicAccess = useSimulationGraphicAccess();
   const [report, setReport] = useState<SimulationAccuracyReport | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -74,7 +76,7 @@ export default function NFLSimulationAccuracy({ games, weekly = false, exportSla
     return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); };
   }, [scope, hasFinished, retry]);
   const downloadGames = exportSlate ?? (weekly ? games : []);
-  const downloads = downloadGames.length
+  const downloads = graphicAccess.allowed && downloadGames.length
     ? <NFLSimulationResultsDownloads games={downloadGames} stat={stat} week={exportWeek} /> : null;
   if (!hasFinished) return downloads;
   const playerRows = report?.games.flatMap(game => game.players.filter(player => player.stat === stat).map(player => ({ ...player, game })))
@@ -89,7 +91,7 @@ export default function NFLSimulationAccuracy({ games, weekly = false, exportSla
       <button type="button" onClick={() => setRetry(value => value + 1)}>Refresh results</button></header>
     <p>Published pregame scores vs. verified final results. Closest first; smaller differences are better. Select a top-three card to see all comparisons. Final-stat verification normally takes up to 15 minutes.</p>
     {downloads}
-    <NFLSimulationRecapDownloads games={games} />
+    {graphicAccess.allowed && <NFLSimulationRecapDownloads games={games} />}
     {error && <p role="alert">{error} Saved results remain visible when available.</p>}
     {!report && !error && <p role="status">Loading verified results…</p>}
     {report && <>

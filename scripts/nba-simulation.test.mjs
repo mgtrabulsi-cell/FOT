@@ -113,23 +113,33 @@ test('NBA daily performers rank three distinct players by matchup-adjusted PRA o
 test('Daily PRA leaders start collapsed and retain all three players, matchup details and the clean graphic export', async () => {
   const forecast = simulateNBAGame(game, observations(), roster, now);
   let exported, selection = null, archived = false;
+  let stateIndex = 0, locked = false, snapshot;
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({ exports: {}, require(name) {
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name.includes('_shared/nbaSimulation')) return nbaModel;
-    if (name === 'react') return { useState: () => [selection, next => { selection = next; }] };
+    if (name === 'react') return { useEffect() {}, useState: () => {
+      switch (stateIndex++) {
+        case 0: return [new Date()];
+        case 1: return [snapshot];
+        default: return [selection, next => { selection = next; }];
+      }
+    } };
     if (name === './useSimulationGraphicAccess') return { useSimulationGraphicAccess: () => ({ allowed: true }) };
     if (name === './services/nbaData') return { fetchNBASummary: async eventId => ({ eventId, status: 'post',
       teams: [forecast.home, forecast.away].map(team => ({ id: team.id, players: team.players.map(player => ({ id: player.id,
         stats: { points: 28, rebounds: 10, assists: 7, minutes: 32, threePointersMade: 3 } })) })) }) };
-    if (name === './services/nbaSimulation') return { loadNBAAccuracy: async () => ({ games: archived ? [{ eventId: game.id, kickoff: game.date,
+    if (name === './services/nbaSimulation') return { isNBADailyTripleLocked: () => locked, loadNBAAccuracy: async () => ({ games: archived ? [{ eventId: game.id, kickoff: game.date,
       actuals: { home: { id: game.home.id, players: Object.fromEntries(forecast.home.players.map(player => [player.id, { points: 31 }])) },
         away: { id: game.away.id, players: Object.fromEntries(forecast.away.players.map(player => [player.id, { points: 31 }])) } } }] : [] }) };
     if (name === './services/nbaSimulationGraphic') return { renderNBADailyTripleGraphic: async rows => { exported = rows; return new Blob(['png']); } };
     return {};
   } });
   vm.runInContext(compile('../src/NBAGameSimulation.tsx'), context);
-  const render = () => context.exports.NBADailyPerformers({ forecasts: [forecast], games: [{ ...game, eventId: game.id, status: 'FINAL' }], date: '2026-11-17' });
+  const render = (forecasts = [forecast]) => {
+    stateIndex = 0;
+    return context.exports.NBADailyPerformers({ forecasts, games: [{ ...game, eventId: game.id, status: 'FINAL' }], date: '2026-11-17' });
+  };
   const tree = render();
   assert.equal(tree.type, 'details');
   assert.equal(tree.props.open, undefined, 'The leaders panel is closed by default');
@@ -156,6 +166,12 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
   assert.equal(exported.length, 2);
   assert.equal(exported[0].rank, 2);
   assert.ok(exported.every(row => row.player.name && row.actual.points === 31 && /\d+ PTS \/ \d+ REB \/ \d+ AST/.test(row.projection)));
+  locked = true;
+  nodes.length = 0; visit(render());
+  assert.equal(nodes.filter(node => node.type === 'article').length, 0, 'Live rankings never replace a missing locked snapshot');
+  snapshot = { date: '2026-11-17', players: nbaModel.nbaDailyPerformers([forecast], '2026-11-17') };
+  nodes.length = 0; visit(render([]));
+  assert.deepEqual(nodes.filter(node => node.type === 'h4').map(node => node.props.children), Array.from(snapshot.players, player => player.name));
   const css = readFileSync(new URL('../src/nba.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(max-width:480px\)/);
   assert.match(css, /\.nba-simulation-leaders-toggle strong \{ font-size: 13px;/);

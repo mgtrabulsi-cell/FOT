@@ -2,11 +2,39 @@ import { supabase } from './supabaseClient';
 import { guestSimulationId, guestSimulationLimit, savedGuestSimulationId } from './guestSimulation';
 import { createDraftStorage } from './draftStorage';
 import { readNBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
-import type { NBAAccuracyReport, NBAActuals, NBAGameSimulation } from '../../supabase/functions/_shared/nbaSimulation';
+import type { NBAAccuracyReport, NBAActuals, NBAGameSimulation, nbaDailyPerformers } from '../../supabase/functions/_shared/nbaSimulation';
 import type { Game } from './sportsData';
 import { nbaCalendarDate } from './sportsData';
 
 const storage = createDraftStorage('gamewire-nba-simulations');
+const easternHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' });
+export type NBADailyTriple = ReturnType<typeof nbaDailyPerformers>;
+
+export function isNBADailyTripleLocked(date: string, now: Date) {
+  const today = nbaCalendarDate(now);
+  return date < today || (date === today && Number(easternHour.format(now)) >= 18);
+}
+
+function isDailyTriple(value: unknown): value is NBADailyTriple {
+  return Array.isArray(value) && value.length <= 3 && value.every(player => typeof player?.id === 'string'
+    && typeof player.name === 'string' && typeof player.eventId === 'string' && typeof player.stats?.pra?.mean === 'number');
+}
+
+export async function readSavedNBADailyTriple(date: string): Promise<NBADailyTriple | undefined> {
+  const value = await storage.load(`daily-triple:${date}`).catch(() => undefined);
+  return isDailyTriple(value) ? value : undefined;
+}
+
+export async function loadNBADailyTriple(date: string, signal: AbortSignal): Promise<NBADailyTriple | undefined> {
+  if (!supabase) return undefined;
+  const { data, error } = await supabase.from('gamewire_nba_daily_triples').select('players').eq('game_date', date).abortSignal(signal).maybeSingle();
+  if (error) throw error;
+  if (!data) return undefined;
+  if (!isDailyTriple(data.players)) throw new Error('The saved Daily Triple is incomplete.');
+  void storage.save(`daily-triple:${date}`, data.players).catch((cause: unknown) => console.error('Could not cache the Daily Triple', cause));
+  return data.players;
+}
+
 const memory = new Map<string, NBAGameSimulation>();
 const key = (game: Game) => `${game.eventId}:${Date.parse(game.date)}:${game.home.id}:${game.away.id}`;
 let guestPreview: { key: string; forecast: NBAGameSimulation } | undefined;

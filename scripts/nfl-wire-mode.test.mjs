@@ -160,11 +160,11 @@ test('Simulation graphic access fails closed and only owner/admin roles can disp
     await new Promise(resolve => setImmediate(resolve));
     resolveRole({ data: role ? { role } : null, error: role === 'query-error' ? new Error('Unavailable') : null });
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(h.state[0], role === 'owner' || role === 'admin');
+    assert.equal(h.state[0], role === 'owner');
     assert.equal(!!h.state[1], role === 'query-error');
     assert.equal(errors.length, role === 'query-error' ? 1 : 0);
     listeners.get('focus')();
-    assert.equal(h.state[0], role === 'owner' || role === 'admin', 'Focus rechecks must not tear down an existing admin graphic preview');
+    assert.equal(h.state[0], role === 'owner', 'Focus rechecks must not tear down an existing owner graphic preview');
     await new Promise(resolve => setImmediate(resolve));
     session = null; changed();
     assert.equal(h.state[0], false, 'Sign-out hides controls immediately');
@@ -602,6 +602,7 @@ test('Strong combined calls count exceeding either component only when both publ
 });
 test('Accuracy UI shows simulated and actual lines and ranks players only within the chosen statistic', async () => {
   const h = hooks(), timers = new Map(), jsx = (type, props) => ({ type, props });
+  let owner = false;
   const report = { pending: 0, issues: [], games: [{ eventId: game.eventId, kickoff: game.date, scenario: 'Verified QB',
     forecastAt: new Date(Date.parse(game.date) - 3600000).toISOString(),
     settledAt: new Date(Date.parse(game.date) + 4 * 3600000).toISOString(), regulationOnly: true,
@@ -624,6 +625,8 @@ test('Accuracy UI shows simulated and actual lines and ranks players only within
     if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (name.includes('gamewireBot')) return { loadSimulationAccuracy: async () => report };
     if (name.includes('nflSimulationAccuracy')) return { featuredSimulationMinimums, fullPlayerPerformances, strongSimulationPerformances, isFeaturedSimulationPlayer, simulationAccuracyStats };
+    if (name === './useSimulationGraphicAccess') return { useSimulationGraphicAccess: () => ({ allowed: owner }) };
+    if (name === './NFLSimulationResultsDownloads' || name === './NFLSimulationRecapDownloads') return { default: 'GraphicsExport' };
     return {};
   } });
   vm.runInContext(compile('../src/NFLSimulationAccuracy.tsx'), context);
@@ -632,6 +635,10 @@ test('Accuracy UI shows simulated and actual lines and ranks players only within
   render(); const stop = h.effects[0]();
   await new Promise(resolve => setImmediate(resolve));
   let tree = render();
+  assert.ok(!tree.some(node => node.type === 'GraphicsExport'));
+  owner = true;
+  assert.equal(render().filter(node => node.type === 'GraphicsExport').length, 2);
+  owner = false;
   const exceededSection = tree.find(node => node.props['aria-label'] === 'Exceeded strong projections');
   assert.ok(elements(exceededSection).some(node => node.type === 'h5' && node.props.children === 'Closest passer'));
   assert.ok(elements(exceededSection).some(node => node.type === 'strong' && node.props.children === 'Exceeded the pregame call'));

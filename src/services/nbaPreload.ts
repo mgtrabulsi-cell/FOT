@@ -80,8 +80,8 @@ export async function preloadNBABoxes(games: Game[], signal: AbortSignal, mode: 
   const failed: string[] = [];
   const due = games.filter((game) => {
     if (game.status === 'UPCOMING' || (mode === 'live' && game.status !== 'LIVE')) return false;
-    const saved = readRenderSnapshot('nbaSummary', gameSnapshotKey(game.feedPath, game.eventId, game.seasonYear));
-    return !(game.status === 'FINAL' && saved?.status === 'post'
+    const saved = readRenderSnapshot('nbaSummary', gameSnapshotKey(game.feedPath, game.eventId, game.seasonYear), game.status === 'LIVE' ? 15_000 : undefined);
+    return !(saved?.status === (game.status === 'FINAL' ? 'post' : 'in')
       && [game.away.id, game.home.id].every((id) => saved.teams.some((team) => team.id === id && team.players.length)));
   }).sort((a, b) => Number(b.status === 'LIVE') - Number(a.status === 'LIVE'));
   for (let start = 0; start < due.length; start += 2) {

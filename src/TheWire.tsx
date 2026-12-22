@@ -1304,7 +1304,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
               {isLive && gameClockLabel(selectedGame.period, selectedGame.clock) !== 'Halftime' && <span className="nfl-field-position">{nflFieldPosition(selectedGame.situation)}</span>}
               {isLive && <span className="wire-live-notice"><Activity size={12} /> Live box score · polls every 15s</span>}
               {selectedGame.status === 'UPCOMING' && selectedGame.nflMarket?.spread != null && <div className="wire-spread-badge"><span>Spread</span><b>{selectedGame.home.abbr} {selectedGame.nflMarket.spread > 0 ? `+${selectedGame.nflMarket.spread}` : selectedGame.nflMarket.spread}</b></div>}
-              {onOpenStatHub && <button className="wire-stathub-link" onClick={() => onOpenStatHub(selectedGame)} title="Open in Stat Hub">Open in Stat Hub <ChevronRight size={14} /></button>}
+              {subTab !== 'simulation' && onOpenStatHub && <button className="wire-stathub-link" onClick={() => onOpenStatHub(selectedGame)} title="Open in Stat Hub">Open in Stat Hub <ChevronRight size={14} /></button>}
             </div>
             {selectedGame.status === 'UPCOMING' && <PregameInjuries key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame} compact={subTab === 'simulation'} />}
             {isLive && selectedGame.situation?.lastPlay && (
