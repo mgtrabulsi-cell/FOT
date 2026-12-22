@@ -143,17 +143,17 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
       inFlight = true;
       setLoading(true);
       try {
-        const result = await loadGameSimulation(originalKickoff ? { ...game, date: originalKickoff } : game, controller.signal, guest);
+        const result = await loadGameSimulation(game, controller.signal, guest);
         if (controller.signal.aborted) return;
         failures = 0;
         setError('');
         setResponse(result);
         if (guest && result.status === 'ready') rememberGuestSimulationClaim(game);
-        if (result.status === 'ready' && !originalKickoff && Date.parse(result.kickoff) === Date.parse(game.date)) onForecast?.(result);
+        if (result.status === 'ready' && Date.parse(result.kickoff) === Date.parse(game.date)) onForecast?.(result);
         if (result.status === 'ready') setForecast(previous => previous?.eventId === result.eventId
           && Date.parse(previous.kickoff) === Date.parse(result.kickoff)
           && Date.parse(previous.forecastAt ?? '') > Date.parse(result.forecastAt ?? '') ? previous : result);
-        if ((originalKickoff || Date.parse(game.date) <= Date.now()) && result.status === 'ready') return;
+        if (result.status === 'ready' && Math.min(Date.parse(result.kickoff), Date.parse(game.date)) <= Date.now()) return;
         const delay = locked ? 60000 : ++attempts >= 60 || result.status === 'ready' && !result.refreshing ? 300000 : result.status === 'collecting' ? 30000 : 60000;
         timer = window.setTimeout(() => { void load(); }, delay);
       } catch (cause) {

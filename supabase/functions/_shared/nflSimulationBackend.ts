@@ -80,13 +80,14 @@ export async function loadNFLGameSimulation(admin: SupabaseClient, eventId: stri
   if (snapshot.error) throw new Error(migration);
   const saved = snapshot.data && Date.parse(snapshot.data.event_start) === Date.parse(kickoff)
     ? readNFLGameSimulation(snapshot.data.payload, eventId, kickoff, teams) : null;
+  if (snapshot.data && !saved) {
+    const original = readNFLGameSimulation(snapshot.data.payload, eventId, snapshot.data.event_start, teams);
+    const refreshing = now < Math.min(Date.parse(kickoff), Date.parse(original.kickoff));
+    if (original.status === 'ready' && Date.parse(original.forecastAt ?? '') < Math.min(now, Date.parse(kickoff), Date.parse(original.kickoff)))
+      return { ...original, refreshing };
+    if (!refreshing) throw new Error('No valid original pregame forecast is available for this rescheduled game.');
+  }
   if (Date.parse(kickoff) <= now || snapshot.data && Date.parse(snapshot.data.event_start) <= now) {
-    if (snapshot.data && Date.parse(snapshot.data.event_start) !== Date.parse(kickoff)) {
-      const original = readNFLGameSimulation(snapshot.data.payload, eventId, snapshot.data.event_start, teams);
-      if (original.status === 'ready' && Date.parse(original.forecastAt ?? '') < Math.min(now, Date.parse(kickoff), Date.parse(original.kickoff)))
-        return { ...original, refreshing: false };
-      throw new Error('No valid original pregame forecast is available for this rescheduled game.');
-    }
     if (!saved || saved.status !== 'ready' || !Number.isFinite(Date.parse(saved.forecastAt ?? ''))
       || Date.parse(saved.forecastAt ?? '') >= Date.parse(kickoff))
       throw new Error('No saved pregame simulation is available for this game. Forecasts are not generated after kickoff.');
@@ -129,7 +130,7 @@ export async function runNFLGameSimulation(admin: SupabaseClient, eventId: strin
     const latest = await admin.from('gamewire_game_forecasts').select('payload,event_start').eq('event_id', eventId)
       .in('model_version', readableNFLSimulationVersions).order('model_version', { ascending: false }).limit(1).maybeSingle();
     if (latest.error) throw new Error('Could not read the current QB matchup lock.');
-    const previousForecast = latest.data?.payload
+    const previousForecast = latest.data?.payload && Date.parse(latest.data.event_start) === Date.parse(game.date)
       ? readNFLGameSimulation(latest.data.payload, game.id, game.date, { home: game.home.id, away: game.away.id }) : undefined;
     const cache: SimulationCache = {
       readMany: async <T>(keys: string[]) => {

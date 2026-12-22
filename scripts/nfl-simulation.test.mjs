@@ -1433,6 +1433,19 @@ test('Started games read original v4/v5 archives without jobs, quota, regenerati
     assert.equal(api.fetched, 0);
   }
 });
+test('Earlier and later pregame moves serve the matching original while a replacement is prepared', async () => {
+  const saved = backendFixture({ ready: true });
+  const now = Date.parse(saved.initial.forecastAt) + 1;
+  const claim = async () => { throw new Error('No quota for an existing forecast'); };
+  for (const shift of [-60000, 86400000]) {
+    const kickoff = new Date(Date.parse(saved.kickoff) + shift).toISOString();
+    const result = await loadNFLGameSimulation(saved.admin, game.id, kickoff, { home: '1', away: '2' }, claim, now);
+    assert.equal(result.status, 'ready');
+    assert.equal(result.kickoff, saved.kickoff);
+    assert.equal(result.refreshing, true);
+    await assert.rejects(loadNFLGameSimulation(saved.admin, game.id, kickoff, { home: '2', away: '1' }, claim, now), /mismatched forecast/);
+  }
+});
 test('Started games never manufacture forecasts and rescheduled games retain the locked original', async () => {
   const missing = backendFixture();
   await assert.rejects(loadNFLGameSimulation(missing.admin, game.id, missing.kickoff, { home: '1', away: '2' },

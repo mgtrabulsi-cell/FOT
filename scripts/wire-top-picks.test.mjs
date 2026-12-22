@@ -130,9 +130,9 @@ test('Top Picks start collapsed, mount only on expansion and unmount on collapse
     rateButton.props.onClick();
     tree = nodes(render());
     assert.equal(tree.filter((node) => node.type === 'WireTopPicks').length, 0);
-    assert.ok(tree.some((node) => node.type === 'dt' && node.props.children === 'Wins'));
-    assert.ok(tree.some((node) => node.type === 'dd' && node.props.children === 8));
-    assert.ok(tree.some((node) => node.type === 'dd' && node.props.children === 5));
+    assert.equal(rateButton.props['aria-label'], 'Simulation Record');
+    assert.ok(!tree.some(node => node.type === 'dl' || node.props?.children === 'GamewAIre Pick Record'));
+    assert.ok(tree.some(node => node.props?.children === 'Simulation Record'));
     const viewPicksButton = tree.find((node) => node.type === 'button' && node.props?.className === 'wire-picks-feature-action');
     viewPicksButton.props.onClick();
     tree = nodes(render());
