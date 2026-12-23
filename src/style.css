@@ -330,7 +330,9 @@ button { color: inherit; }
 .team-mark::after { content: ''; width: 14px; height: 2px; border-radius: 1px; background: var(--team-color); }
 .team-mark-large { width: 56px; height: 56px; border-radius: 12px; font-size: 14px; letter-spacing: .1em; gap: 5px; }
 .team-mark-large::after { width: 20px; height: 2.5px; }
-.team-mark img { display: none; }
+.team-mark:has(> img:not([hidden])) { position: relative; }
+.team-mark > img:not([hidden]) { display: block; position: absolute; inset: 5%; width: 90%; height: 90%; object-fit: contain; }
+.team-mark > img:not([hidden]) + b, .team-mark:has(> img:not([hidden]))::after { display: none; }
 .team-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
 .team-record { color: #929b93; font: 9px var(--mono); text-align: right; }
 .team-score { font: 600 17px var(--display); text-align: right; }

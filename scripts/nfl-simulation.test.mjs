@@ -1647,6 +1647,7 @@ function simulationMarkup(data, error = '', scenarioId = '', admin = false, team
     if (name.endsWith('/nflOriginalKickoff')) return { originalNFLKickoff: () => undefined };
     if (name === './useSimulationGraphicAccess') return { useSimulationGraphicAccess: () => ({ allowed: admin, error: '' }) };
     if (name === './GamewaireResultsDownload') return { ResultsGraphicDownload: props => jsxRuntime.jsx('button', { children: props.label }) };
+    if (name === './TeamAbbrMark') return { default: () => null };
     if (name === './SimulationParlayBuilder') return { default: () => null };
     if (name === './MyGamePlan') return { SaveResearchButton: () => jsxRuntime.jsx('button', { children: 'Save to My Game Plan' }) };
     if (name.includes('nflSimulation')) return { selectedSimulationScenario, projectedSimulationScore, roundedSimulationBox, legacyNFLSimulationVersion };

@@ -151,10 +151,10 @@ test('NFL dims only a final loser across the board, wheel, matchup and team tabs
     const html = renderToStaticMarkup(createElement(TheWire, { ...props, games: [matchup] }));
     assert.equal((html.match(/wire-wheel-row is-loser/g) ?? []).length, losingSide ? 1 : 0);
     assert.equal((html.match(/wire-matchup-team wire-team-(?:left|right) is-loser/g) ?? []).length, losingSide ? 1 : 0);
-    assert.equal((html.match(/wire-team-half wire-team-half-(?:away|home)[^"]* is-loser/g) ?? []).length, losingSide ? 1 : 0);
+    assert.equal((html.match(/class="team-(?:away|home) is-loser"/g) ?? []).length, losingSide ? 1 : 0);
     if (losingSide) {
       assert.match(html, new RegExp(`wire-matchup-team wire-team-${losingSide === 'away' ? 'left' : 'right'} is-loser`));
-      assert.match(html, new RegExp(`wire-team-half-${losingSide}[^"]* is-loser`));
+      assert.match(html, new RegExp(`class="team-${losingSide} is-loser"`));
     }
   }
 }));

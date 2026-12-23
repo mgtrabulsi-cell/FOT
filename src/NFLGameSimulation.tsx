@@ -1,3 +1,4 @@
+import TeamAbbrMark from './TeamAbbrMark';
 import { guestSimulationLimit, promptSimulationRegistration, rememberGuestSimulationClaim } from './services/guestSimulation';
 import LockedGameSimulation from './LockedGameSimulation';
 import { useEffect, useState } from 'react';
@@ -222,7 +223,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
           {[scenario.away, scenario.home].map(team => <button key={team.id} type="button"
             title={team.name} aria-label={`${team.abbr} ${team.name}`}
             aria-pressed={selectedTeam.id === team.id} onClick={() => setSelectedTeamId(team.id)}>
-            {(team.id === game.home.id ? game.home : game.away).logo && <img alt="" src={(team.id === game.home.id ? game.home : game.away).logo} onError={event => { event.currentTarget.hidden = true; }} />}
+            <TeamAbbrMark league="nfl" logo={team.id === game.home.id ? game.home.logo : game.away.logo} abbr={team.abbr} />
             {team.abbr}
           </button>)}
         </div>}

@@ -554,7 +554,7 @@ test('NBA Wire starts as an NFL-style vertical board and requests full details o
   assert.ok(app.nodes().find((node) => node.props?.className === 'nba-matchup matchup-scoreboard'));
   assert.equal(app.nodes().filter((node) => node.type?.name === 'PlayerBox').length, 1);
   assert.equal(app.nodes().find((node) => node.type?.name === 'PlayerBox').props.team.id, away.id);
-  app.nodes().find((node) => node.props?.className === 'nba-segments nba-team-toggle').props.children[1].props.onClick();
+  app.nodes().find((node) => node.props?.['aria-label'] === 'Box score team').props.children[1].props.onClick();
   app.render();
   assert.equal(app.nodes().find((node) => node.type?.name === 'PlayerBox').props.team.id, home.id);
   app.nodes().find((node) => node.props?.className === 'nba-detail-navigation').props.children[0].props.onClick();

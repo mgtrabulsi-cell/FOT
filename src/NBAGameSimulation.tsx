@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import TeamAbbrMark from './TeamAbbrMark';
 import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import { guestSimulationLimit, promptSimulationRegistration, rememberGuestSimulationClaim } from './services/guestSimulation';
 import LockedGameSimulation from './LockedGameSimulation';
@@ -176,7 +177,7 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
         {(['away', 'home'] as const).map(side => <button key={side} type="button" aria-pressed={selectedSide === side}
           title={game[side].name} aria-label={`${game[side].abbr} ${game[side].name}`}
           onClick={() => setSelection({ eventId: game.eventId, side })}>
-          {game[side].logo && <img alt="" src={game[side].logo} onError={event => { event.currentTarget.hidden = true; }} />}
+          <TeamAbbrMark league="nba" logo={game[side].logo} abbr={game[side].abbr} />
           {game[side].abbr}
         </button>)}
       </div>

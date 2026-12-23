@@ -1057,7 +1057,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 const simulatedScore = projectedScore ? team.id === game.away.id ? projectedScore.away : projectedScore.home : undefined;
                 return (
                   <span className={`wire-board-team${lost ? ' is-loser' : ''}`} key={team.id}>
-                    <TeamAbbrMark className="wire-board-mark" abbr={team.abbr} color={team.color} name={team.name} />
+                    <TeamAbbrMark league="nfl" logo={team.logo} className="wire-board-mark" abbr={team.abbr} color={team.color} name={team.name} />
                     <span className="wire-board-team-name">
                       <b>
                         <span className="wire-board-team-label">{team.name}</span>
@@ -1267,7 +1267,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
               {/* Away Team */}
               <div className={`wire-matchup-team wire-team-left${awayLost ? ' is-loser' : ''}`}>
                 <div className="wire-matchup-mark-wrapper">
-                  <TeamAbbrMark large abbr={selectedGame.away.abbr} color={selectedGame.away.color} name={selectedGame.away.name} />
+                  <TeamAbbrMark league="nfl" logo={selectedGame.away.logo} large abbr={selectedGame.away.abbr} color={selectedGame.away.color} name={selectedGame.away.name} />
                   <button
                     className={`favorite-star-button${isTeamFavorite(selectedGame.away.id, selectedGame.feedPath) ? ' is-favorite' : ''}`}
                     title={isTeamFavorite(selectedGame.away.id, selectedGame.feedPath) ? 'Remove favorite' : 'Add favorite'}
@@ -1309,7 +1309,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                   <small>{selectedGame.home.record || 'Home'}</small>
                 </div>
                 <div className="wire-matchup-mark-wrapper">
-                  <TeamAbbrMark large abbr={selectedGame.home.abbr} color={selectedGame.home.color} name={selectedGame.home.name} />
+                  <TeamAbbrMark league="nfl" logo={selectedGame.home.logo} large abbr={selectedGame.home.abbr} color={selectedGame.home.color} name={selectedGame.home.name} />
                   <button
                     className={`favorite-star-button${isTeamFavorite(selectedGame.home.id, selectedGame.feedPath) ? ' is-favorite' : ''}`}
                     title={isTeamFavorite(selectedGame.home.id, selectedGame.feedPath) ? 'Remove favorite' : 'Add favorite'}
@@ -1357,7 +1357,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                     <tr className={`${selectedTeamSide === 'away' ? 'active-team-row' : ''}${awayLost ? ' is-loser' : ''}`}>
                       <td className="wire-col-team">
                         <div className="wire-team-inline">
-                          <TeamAbbrMark abbr={awayBoxTeam?.abbreviation ?? selectedGame.away.abbr} color={awayBoxTeam?.color || selectedGame.away.color} name={awayBoxTeam?.name ?? selectedGame.away.name} />
+                          <TeamAbbrMark league="nfl" logo={selectedGame.away.logo} abbr={awayBoxTeam?.abbreviation ?? selectedGame.away.abbr} color={awayBoxTeam?.color || selectedGame.away.color} name={awayBoxTeam?.name ?? selectedGame.away.name} />
                           <span>{awayBoxTeam?.abbreviation ?? selectedGame.away.abbr}</span>
                         </div>
                       </td>
@@ -1373,7 +1373,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                     <tr className={`${selectedTeamSide === 'home' ? 'active-team-row' : ''}${homeLost ? ' is-loser' : ''}`}>
                       <td className="wire-col-team">
                         <div className="wire-team-inline">
-                          <TeamAbbrMark abbr={homeBoxTeam?.abbreviation ?? selectedGame.home.abbr} color={homeBoxTeam?.color || selectedGame.home.color} name={homeBoxTeam?.name ?? selectedGame.home.name} />
+                          <TeamAbbrMark league="nfl" logo={selectedGame.home.logo} abbr={homeBoxTeam?.abbreviation ?? selectedGame.home.abbr} color={homeBoxTeam?.color || selectedGame.home.color} name={homeBoxTeam?.name ?? selectedGame.home.name} />
                           <span>{homeBoxTeam?.abbreviation ?? selectedGame.home.abbr}</span>
                         </div>
                       </td>
@@ -1394,66 +1394,16 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
 
           {/* THE HALF-AND-HALF TEAM BAR */}
           {subTab !== 'simulation' && <section className="wire-team-toggle-section">
-            <div className="wire-team-bar" role="tablist" aria-label="Select team to view box score">
-              <button
-                role="tab"
-                aria-selected={selectedTeamSide === 'away'}
-                className={`wire-team-half wire-team-half-away${selectedTeamSide === 'away' ? ' active' : ''}${awayLost ? ' is-loser' : ''}`}
-                onClick={() => setSelectedTeamSide('away')}
-                style={{
-                  '--team-bar-color': awayBoxTeam?.color || selectedGame.away.color || '#3b82f6',
-                } as React.CSSProperties}
-              >
-                <div className="wire-team-half-content">
-                  <div className="wire-team-half-left">
-                    <TeamAbbrMark abbr={awayBoxTeam?.abbreviation || selectedGame.away.abbr} color={awayBoxTeam?.color || selectedGame.away.color} name={awayBoxTeam?.name || selectedGame.away.name} />
-                    <div className="wire-team-half-copy">
-                      <span className="wire-team-half-name">
-                        {awayBoxTeam?.name || selectedGame.away.name}
-                      </span>
-                      <small className="wire-team-half-sub">
-                        Away · {awayBoxTeam?.record || selectedGame.away.record}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="wire-team-half-right">
-                    <strong className="wire-team-half-score">
-                      {selectedGame.status === 'UPCOMING' ? '–' : <ScoreTicker value={awayBoxTeam?.score ?? selectedGame.away.score} gameKey={`${selectedGame.id}:away`} />}
-                    </strong>
-                    {selectedTeamSide === 'away' && <span className="wire-badge-active">Viewing</span>}
-                  </div>
-                </div>
-              </button>
-
-              <button
-                role="tab"
-                aria-selected={selectedTeamSide === 'home'}
-                className={`wire-team-half wire-team-half-home${selectedTeamSide === 'home' ? ' active' : ''}${homeLost ? ' is-loser' : ''}`}
-                onClick={() => setSelectedTeamSide('home')}
-                style={{
-                  '--team-bar-color': homeBoxTeam?.color || selectedGame.home.color || '#ef4444',
-                } as React.CSSProperties}
-              >
-                <div className="wire-team-half-content">
-                  <div className="wire-team-half-left">
-                    <TeamAbbrMark abbr={homeBoxTeam?.abbreviation || selectedGame.home.abbr} color={homeBoxTeam?.color || selectedGame.home.color} name={homeBoxTeam?.name || selectedGame.home.name} />
-                    <div className="wire-team-half-copy">
-                      <span className="wire-team-half-name">
-                        {homeBoxTeam?.name || selectedGame.home.name}
-                      </span>
-                      <small className="wire-team-half-sub">
-                        Home · {homeBoxTeam?.record || selectedGame.home.record}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="wire-team-half-right">
-                    <strong className="wire-team-half-score">
-                      {selectedGame.status === 'UPCOMING' ? '–' : <ScoreTicker value={homeBoxTeam?.score ?? selectedGame.home.score} gameKey={`${selectedGame.id}:home`} />}
-                    </strong>
-                    {selectedTeamSide === 'home' && <span className="wire-badge-active">Viewing</span>}
-                  </div>
-                </div>
-              </button>
+            <div className="sim-team-switch" role="group" aria-label="Select team to view box score">
+              {(['away', 'home'] as const).map(side => {
+                const team = selectedGame[side];
+                const lost = side === 'away' ? awayLost : homeLost;
+                return <button key={side} type="button" className={`team-${side}${lost ? ' is-loser' : ''}`}
+                  title={team.name} aria-label={`${team.abbr} ${team.name}`}
+                  aria-pressed={selectedTeamSide === side} onClick={() => setSelectedTeamSide(side)}>
+                  <TeamAbbrMark league="nfl" logo={team.logo} abbr={team.abbr} />{team.abbr}
+                </button>;
+              })}
             </div>
           </section>}
 
@@ -1518,7 +1468,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
               <div className="wire-comparison-card">
                 <header className="wire-comparison-header">
                   <div className="wire-comp-team">
-                    <TeamAbbrMark abbr={selectedGame.away.abbr} color={compAwayColor} name={awayBoxTeam?.name ?? selectedGame.away.name} />
+                    <TeamAbbrMark league="nfl" logo={selectedGame.away.logo} abbr={selectedGame.away.abbr} color={compAwayColor} name={awayBoxTeam?.name ?? selectedGame.away.name} />
                     <b>{awayBoxTeam?.name ?? selectedGame.away.name}</b>
                     <span
                       className="wire-comp-swatch"
@@ -1534,7 +1484,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                       title={`${homeBoxTeam?.name ?? selectedGame.home.name} bar line`}
                     />
                     <b>{homeBoxTeam?.name ?? selectedGame.home.name}</b>
-                    <TeamAbbrMark abbr={selectedGame.home.abbr} color={compHomeColor} name={homeBoxTeam?.name ?? selectedGame.home.name} />
+                    <TeamAbbrMark league="nfl" logo={selectedGame.home.logo} abbr={selectedGame.home.abbr} color={compHomeColor} name={homeBoxTeam?.name ?? selectedGame.home.name} />
                   </div>
                 </header>
 
@@ -1631,7 +1581,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                             <tr key={athlete.id} role="row">
                               <td className="wire-col-athlete" role="cell">
                                 <div className="wire-athlete-cell">
-                                  {!isUpcoming && activeGameTeam && <span className="wire-box-player-mark" aria-hidden="true"><TeamAbbrMark abbr={activeGameTeam.abbr} color={activeGameTeam.color} /></span>}
+                                  {!isUpcoming && activeGameTeam && <span className="wire-box-player-mark" aria-hidden="true"><TeamAbbrMark league="nfl" logo={activeGameTeam.logo} abbr={activeGameTeam.abbr} color={activeGameTeam.color} /></span>}
                                   {player && currentPlayerAverages && activeGameTeam ? (
                                     <button
                                       className="wire-athlete-meta wire-player-card-button"
