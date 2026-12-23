@@ -53,6 +53,9 @@
 .nfl-td-board progress::-webkit-progress-bar { background: #253850; }
 .nfl-td-board progress::-webkit-progress-value { background: linear-gradient(90deg, #139be9, #47d3ff); border-radius: 8px; }
 .nfl-td-board progress::-moz-progress-bar { background: var(--td-cyan); border-radius: 8px; }
+.nfl-td-board li.is-scored { --td-cyan: #58e39d; color: var(--td-cyan); }
+.nfl-td-board li.is-scored span, .nfl-td-board li.is-scored strong { color: var(--td-cyan); }
+.nfl-td-board li.is-scored progress::-webkit-progress-value { background: var(--td-cyan); }
 @media (max-width: 760px) {
   .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
   .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] button { min-width: 0; min-height: 44px; padding: 6px; white-space: normal; font-size: 12px; }

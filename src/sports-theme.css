@@ -453,13 +453,20 @@
 .nfl-simulation-scenario select { width: 100%; min-width: 0; min-height: 48px; padding: 10px; border: 1px solid #8eacd4; border-radius: 8px; background: #172d49; color: #fff; font: inherit; }
 .nfl-simulation-caption, .nfl-simulation-remainder { font-size: 12px; }
 .nfl-simulation-teams { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 20px; }
-.nfl-simulation-team-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block-start: 6px; }
-.nfl-simulation-team-switch button { display: grid; align-content: center; gap: 4px; min-width: 0; min-height: 48px; padding: 10px; border: 1px solid #526b90; border-radius: 8px; background: #14243b; color: #fff; font: inherit; cursor: pointer; }
-.nfl-simulation-team-switch button span { color: #b5c6dd; font-size: 11px; }
-.nfl-simulation-team-switch button b { font-size: 14px; white-space: normal; word-break: normal; }
-.nfl-simulation-team-switch button:hover { border-color: #ff8290; }
-.nfl-simulation-team-switch button[aria-pressed="true"] { border-color: #ff8290; background: #a51c28; box-shadow: inset 0 -3px #fff; }
-.nfl-simulation-team-switch button[aria-pressed="true"] span { color: #fff; }
+.sim-team-switch { display: flex; justify-content: center; gap: 20px; padding-block: 8px; }
+.sports-theme .sim-team-switch > button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  box-sizing: border-box; width: 76px; height: 76px; padding: 0; border: 2px solid #43779d; border-radius: 50%;
+  background: linear-gradient(160deg, #203e60, #081526 80%); color: #d5eaff; box-shadow: inset 0 1px #ffffff38;
+  font: 800 14px/1 'DM Sans', 'Segoe UI', sans-serif; cursor: pointer;
+}
+.sim-team-switch img { width: 36px; height: 36px; object-fit: contain; }
+.sports-theme .sim-team-switch > button:hover { border-color: #93cfff; }
+.sports-theme .sim-team-switch > button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.sports-theme .sim-team-switch > button[aria-pressed="true"] {
+  color: #fff; border-color: #57d2ff; background: linear-gradient(160deg, #0864a9, #0b2848 85%);
+  box-shadow: inset 0 1px #d4f4ff75, inset 0 -2px #16bdff, 0 0 15px #008dff50;
+}
 .nfl-simulation-team { min-width: 0; padding: 12px; border: 1px solid #31638b; border-radius: 12px 4px; background: linear-gradient(130deg, #142c47, #071323); box-shadow: inset 0 1px #ffffff18; }
 .nfl-simulation-team-title { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
 .nfl-simulation-team-title > span { padding: 8px; border: 1px solid #52bfff; border-radius: 6px; color: #73cfff; font-size: 12px; font-weight: 700; }

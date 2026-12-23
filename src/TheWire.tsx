@@ -510,7 +510,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   useEffect(() => {
     if (pregameView === 'touchdowns' && !detailOpen && !resultsOpen && resultsWeek?.selected === null
       && resultsWeek.current && resultsWeek.current < 18 && !resultsWeek.loading && !resultsWeek.error
-      && nflGames.length && !nflGames.some(game => game.status === 'UPCOMING' && Date.parse(game.date) > (now ?? Date.now()))) {
+      && nflGames.length && nflGames.every(game => game.status === 'FINAL')) {
       resultsWeek.onChange(resultsWeek.current + 1);
     }
   }, [pregameView, detailOpen, resultsOpen, resultsWeek, nflGames, now]);

@@ -218,10 +218,12 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
   return (
     <section className="nfl-simulation" aria-labelledby="nfl-simulation-heading">
       {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' &&
-        <div className="nfl-simulation-team-switch" role="group" aria-label="Projected box score team">
+        <div className="nfl-simulation-team-switch sim-team-switch" role="group" aria-label="Projected box score team">
           {[scenario.away, scenario.home].map(team => <button key={team.id} type="button"
+            title={team.name} aria-label={`${team.abbr} ${team.name}`}
             aria-pressed={selectedTeam.id === team.id} onClick={() => setSelectedTeamId(team.id)}>
-            <span>{team.abbr}</span><b>{team.name}</b>
+            {(team.id === game.home.id ? game.home : game.away).logo && <img alt="" src={(team.id === game.home.id ? game.home : game.away).logo} onError={event => { event.currentTarget.hidden = true; }} />}
+            {team.abbr}
           </button>)}
         </div>}
       {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' && <div className="nfl-simulation-teams wire-simulation-box">

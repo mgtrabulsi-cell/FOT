@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { subscribeForegroundRefresh } from './services/foregroundRefresh';
 import { guestSimulationLimit, promptSimulationRegistration, rememberGuestSimulationClaim } from './services/guestSimulation';
 import LockedGameSimulation from './LockedGameSimulation';
-import type { ComponentProps, CSSProperties } from 'react';
+import type { ComponentProps } from 'react';
 import DraggableTabs from './DraggableTabs';
 import { ResultsGraphicDownload } from './GamewaireResultsDownload';
 import SimulationParlayBuilder from './SimulationParlayBuilder';
@@ -172,10 +172,13 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
       <p className="nba-note">{forecast.runs.toLocaleString()} joint resamples · {forecast.history.away}/{forecast.history.home} historical team games
         · Saved {stamp(forecast.forecastAt!)} · {forecast.lockedAt ? 'Pregame locked; only verified availability changes may revise before tipoff' : 'Automatic pregame refresh every 10 minutes'}
         {forecast.refreshing ? ' · Backfill / refresh continues' : ''}</p>
-      <div className="nba-segments nba-team-toggle" role="group" aria-label="Projected team">
+      <div className="sim-team-switch" role="group" aria-label="Projected team">
         {(['away', 'home'] as const).map(side => <button key={side} type="button" aria-pressed={selectedSide === side}
-          style={{ '--team-bar-color': game[side].color } as CSSProperties}
-          onClick={() => setSelection({ eventId: game.eventId, side })}>{game[side].abbr}</button>)}
+          title={game[side].name} aria-label={`${game[side].abbr} ${game[side].name}`}
+          onClick={() => setSelection({ eventId: game.eventId, side })}>
+          {game[side].logo && <img alt="" src={game[side].logo} onError={event => { event.currentTarget.hidden = true; }} />}
+          {game[side].abbr}
+        </button>)}
       </div>
       <DraggableTabs className="nfl-player-stat-tabs" ariaLabel="NBA projected player statistics" selected={stat} onSelect={setStat}
         options={[{ key: 'pra', label: 'PRA' }, { key: 'points', label: 'Points' }, { key: 'rebounds', label: 'Rebounds' }, { key: 'assists', label: 'Assists' }, { key: 'threePointers', label: '3PM' }]} />

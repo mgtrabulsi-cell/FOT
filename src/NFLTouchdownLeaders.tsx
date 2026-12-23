@@ -1,6 +1,7 @@
 import { Activity, RefreshCw, Trophy, Users } from 'lucide-react';
-import { nflTouchdownLeaders } from './services/nflTouchdownLeaders';
-import type { Game } from './services/sportsData';
+import { useEffect, useState } from 'react';
+import { hasScoredTouchdown, nflTouchdownLeaders } from './services/nflTouchdownLeaders';
+import { fetchNFLBoxScore, type Game, type NFLBoxScoreData } from './services/sportsData';
 import type { NFLGameSimulation } from '../supabase/functions/_shared/nflSimulation';
 import './nflTouchdownLeaders.css';
 
@@ -9,9 +10,39 @@ export default function NFLTouchdownLeaders({ games, forecasts, errors, guest, w
   guest: boolean; week?: number | null; now: number;
 }) {
   const { leaders, ready, total, updated } = nflTouchdownLeaders(games, guest ? {} : forecasts, now);
-  const issues = games.filter(game => game.status === 'UPCOMING' && Date.parse(game.date) > now).map(game => errors[game.eventId]).filter(Boolean);
+  const [boxes, setBoxes] = useState<Record<string, NFLBoxScoreData>>({});
+  const tracked = games.filter(game => game.status !== 'UPCOMING' && leaders.some(player => player.eventId === game.eventId));
+  const scope = tracked.map(game => `${game.eventId}:${game.status}:${game.providerGameId}`).sort().join(',');
+  useEffect(() => {
+    if (!scope) return;
+    const controller = new AbortController();
+    const timers = new Set<number>();
+    async function refresh(game: Game) {
+      try {
+        const box = await fetchNFLBoxScore(game.feedPath, game.eventId, controller.signal, game);
+        if (controller.signal.aborted) return;
+        if (box.eventId === game.eventId && box.teams.some(team => team.categories.length)) {
+          setBoxes(previous => ({ ...previous, [game.eventId]: box }));
+          if (box.isFinal) return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      const timer = window.setTimeout(() => {
+        timers.delete(timer);
+        void refresh(game);
+      }, 15_000);
+      timers.add(timer);
+    }
+    tracked.forEach(game => void refresh(game));
+    return () => {
+      controller.abort();
+      timers.forEach(timer => window.clearTimeout(timer));
+    };
+  }, [scope]);
+  const issues = games.map(game => errors[game.eventId]).filter(Boolean);
   const status = guest || issues.some(issue => /sign in/i.test(issue)) ? 'Sign in to view weekly TD projections.'
-    : !total ? 'No upcoming games remain this week.'
+    : !total ? 'No games scheduled this week.'
     : issues.length ? 'Some simulations could not update. Retrying automatically.'
     : ready < total ? `Preparing projections: ${ready} of ${total} games ready.`
     : !leaders.length ? 'No player touchdown projections are available yet.' : '';
@@ -29,12 +60,15 @@ export default function NFLTouchdownLeaders({ games, forecasts, errors, guest, w
     {status && <p role="status">{status}</p>}
     {!!leaders.length && <div className="nfl-td-board">
       <h3><Trophy aria-hidden="true" /> Projected TD Leaders <span>GameWire Confidence</span></h3>
-      <ol>{leaders.map((player, index) => <li key={player.id}>
+      <ol>{leaders.map((player, index) => {
+        const scored = hasScoredTouchdown(player, boxes[player.eventId]);
+        return <li key={player.id} className={scored ? 'is-scored' : undefined}>
         <i aria-hidden="true">{index + 1}</i><strong>{player.name}</strong>
         <span>{player.position} · {player.team}</span><span>{player.opponent}</span>
-        <b>{(100 * player.probability).toFixed(1)}%</b>
-        <progress aria-hidden="true" value={player.probability} max={1} />
-      </li>)}</ol>
+        <b aria-label={scored ? 'Touchdown scored, 100%' : undefined}>{scored ? '100%' : `${(100 * player.probability).toFixed(1)}%`}</b>
+        <progress aria-hidden="true" value={scored ? 1 : player.probability} max={1} />
+      </li>;
+      })}</ol>
     </div>}
   </section>;
 }
