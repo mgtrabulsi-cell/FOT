@@ -36,6 +36,28 @@ test('NFL On Fire groups qualifying categories with the displayed weekly project
   ]);
 });
 
+test('NFL On Fire keeps the top ten players after ranking the entire slate', () => {
+  const { initial, kickoff } = backendFixture({ ready: true });
+  const scenario = initial.scenarios.find(row => row.home && row.away);
+  const forecast = simulationWithQBSelection(initial, scenario.id);
+  const box = roundedSimulationBox(scenario.home);
+  const receiver = scenario.home.players.find(row => box.players[row.id].receivingYards > 0);
+  const forecasts = {}, hits = {};
+  const slate = Array.from({ length: 11 }, (_, index) => {
+    const eventId = String(1000 + index);
+    const copy = structuredClone(forecast);
+    copy.eventId = eventId;
+    const player = selectedSimulationScenario(copy).home.players.find(row => row.id === receiver.id);
+    player.id = String(90000 + index);
+    hits[player.id] = { receivingYards: { count: index === 10 ? 5 : 4, games: 5 } };
+    forecasts[eventId] = copy;
+    return { eventId, date: kickoff, home: scenario.home, away: scenario.away };
+  });
+  const { onFire } = nflReceivingLeaders(slate, forecasts, hits);
+  assert.equal(onFire.length, 10);
+  assert.equal(onFire[0].id, '90010');
+});
+
 test('NFL On Fire grades each displayed stat separately over ten distinct prior appearances', () => {
   const before = Date.parse('2026-12-20T12:00:00Z');
   const games = Array.from({ length: 12 }, (_, index) => {

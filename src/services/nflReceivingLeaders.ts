@@ -45,5 +45,5 @@ export function nflReceivingLeaders(games: Game[], forecasts: Record<string, NFL
     seen.add(row.id);
     return true;
   }).slice(0, 3);
-  return { ready: readyGames.length, leaders, onFire };
+  return { ready: readyGames.length, leaders, onFire: onFire.slice(0, 10) };
 }
