@@ -418,12 +418,16 @@ export function readNBAGameSimulation(value: unknown, eventId: string, kickoff: 
     throw new Error('The NBA simulation does not match the game or contains invalid forecast data.');
   return value as NBAGameSimulation;
 }
-export function nbaDailyPerformers(forecasts: NBAGameSimulation[], date: string) {
+export function nbaDailyPerformers(forecasts: NBAGameSimulation[], date: string, mode: 'triple' | 'fire' = 'triple') {
   const day = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
   const players = forecasts.filter(row => row.status === 'ready' && day(row.kickoff) === date)
-    .flatMap(forecast => [forecast.home, forecast.away].flatMap(team => team?.players.filter(player => player.stats.minutes.mean >= 10)
+    .flatMap(forecast => [forecast.home, forecast.away].flatMap(team => team?.players.filter(player => {
+      if (mode === 'triple') return player.stats.minutes.mean >= 10;
+      return !player.excluded && [8, 9, 10].includes(player.lastTenHits?.pra ?? 0);
+    })
       .map(player => ({ ...player, eventId: forecast.eventId, kickoff: forecast.kickoff, team: team.abbr,
         opponent: team.id === forecast.homeTeamId ? forecast.away!.abbr : forecast.home!.abbr, forecastAt: forecast.forecastAt })) ?? []))
     .sort((a, b) => b.stats.pra.mean - a.stats.pra.mean || a.id.localeCompare(b.id));
-  return players.filter((player, index) => players.findIndex(row => row.id === player.id) === index).slice(0, 3);
+  const unique = players.filter((player, index) => players.findIndex(row => row.id === player.id) === index);
+  return mode === 'triple' ? unique.slice(0, 3) : unique;
 }

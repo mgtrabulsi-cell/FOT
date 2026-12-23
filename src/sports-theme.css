@@ -710,7 +710,34 @@ body:has(.gamewire-shell) {
 .gamewire-shell .wire-league-dates > .date-button { flex: 0 0 auto; }
 .gamewire-shell .wire-pregame-mode { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin: 0 0 3px; }
 .gamewire-shell .wire-pregame-mode [role="group"] { gap: 9px; }
-.gamewire-shell .wire-pregame-mode + .nba-simulation-leaders { margin-top: 8px; }
+.nba-slate-tools { position: relative; margin: 8px 0 12px; min-width: 0; }
+.nba-slate-tools .nba-simulation-leaders { margin: 0; padding: 0; border: 0; background: none; }
+.nba-slate-tools .nba-simulation-leaders-toggle {
+  margin-right: 70px; min-height: 60px; padding: 6px 12px; box-sizing: border-box;
+  background: linear-gradient(110deg, #142945, #0b162b 75%); border: 1px solid #526c92; border-radius: 10px;
+}
+.nba-fire-list > summary {
+  position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 60px; height: 60px;
+  box-sizing: border-box; border-radius: 50%; border: 1px solid #ee874e; cursor: pointer; list-style: none;
+  background: linear-gradient(155deg, #462436, #111c32 80%); box-shadow: inset 0 1px #ffffff25;
+}
+.nba-fire-list > summary::-webkit-details-marker { display: none; }
+.nba-fire-list[open] > summary, .nba-fire-list > summary:hover { background: #562332; border-color: #ffcd78; box-shadow: 0 0 12px #ff622544; }
+.nba-fire-list > summary:focus-visible { outline: 2px solid #8ce2ff; outline-offset: 3px; }
+.nba-fire-list > section, .nba-slate-tools .nba-simulation-leaders-content {
+  margin-top: 8px; padding: 12px; border: 1px solid #344d72; border-radius: 8px; background: #081626;
+}
+.nba-fire-list header { display: flex; align-items: center; justify-content: space-between; color: #ffcb79; }
+.nba-fire-list h3 { margin: 0; font-size: 18px; }
+.nba-fire-list header span, .nba-fire-list p, .nba-fire-list small { color: #b7c8e8; font: 500 12px/1.4 'DM Sans', sans-serif; }
+.nba-fire-list table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.nba-fire-list :is(th, td) { padding: 9px 0; border-bottom: 1px solid #243450; }
+.nba-fire-list thead th { color: #bed6f1; font-size: 11px; }
+.nba-fire-list th:first-child { overflow-wrap: anywhere; }
+.nba-fire-list small { display: block; }
+.nba-fire-list :is(th, td):not(:first-child) { width: 1%; white-space: nowrap; text-align: right; padding-left: 12px; }
+.nba-fire-list td { color: #ffcb79; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nba-fire-list td:last-child { color: #57d2ff; font-size: 16px; }
 .gamewire-shell .wire-pregame-mode button {
   min-height: 36px; min-width: 101px; padding: 6px 16px; border: 1px solid #15243b; border-radius: 12px;
   background: #101a2d; color: #d3ddf2; font: 500 12px/1.2 'DM Sans', 'Segoe UI', sans-serif; box-shadow: none;

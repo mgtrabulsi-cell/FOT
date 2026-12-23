@@ -491,7 +491,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
     {!nbaGames.length && status === 'ready' && <div className="nba-empty-day" role="status"><b>No NBA games on this date.</b><span>There are no scheduled matchups for this Eastern day. Use the date arrows or Today to pick another day.</span></div>}
     {boardView === 'results' && <NBASimulationResults games={nbaGames} />}
     {boardView !== 'results' && !showingDetails && !!nbaGames.length && <NBADailyPerformers initiallyOpen={openGameId === 'NBA:pra'} forecasts={currentForecasts} games={nbaGames}
-      date={nbaCalendarDate(new Date(nbaGames[0].date))} />}
+      guest={guest} date={nbaCalendarDate(new Date(nbaGames[0].date))} />}
     {mode === 'wire' && !showingDetails && boardView !== 'results' && !!nbaGames.length && <div className="wire-board" ref={boardRef}>
       <header className="wire-board-header"><h2 className="wire-board-league"><Dribbble size={21} aria-hidden="true" />NBA Games</h2></header>
       <ol className="wire-board-list">{visibleGames.map((item) => <li key={item.id} className={`notification-game-card${item.status === 'LIVE' ? ' is-live-game' : item.status === 'FINAL' ? ' is-final-game' : ''}`}>

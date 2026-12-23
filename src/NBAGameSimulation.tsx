@@ -49,7 +49,7 @@ function ForecastStatus({ forecast, error }: { forecast?: NBAGameSimulation; err
     {forecast?.status !== 'ready' && <p role="status">{forecast?.stage ?? 'Loading saved NBA simulation...'}</p>}
     {forecast?.status !== 'ready' && forecast && <progress aria-label="NBA historical games prepared" value={forecast.progress.completed} max={forecast.progress.total} />}</>;
 }
-export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { forecasts: NBAGameSimulation[]; games: Game[]; date: string; initiallyOpen?: boolean }) {
+export function NBADailyPerformers({ forecasts, games, date, initiallyOpen, guest }: { forecasts: NBAGameSimulation[]; games: Game[]; date: string; initiallyOpen?: boolean; guest?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const locked = isNBADailyTripleLocked(date, now);
   const [snapshot, setSnapshot] = useState<{ date: string; players?: NBADailyTriple; error?: boolean }>();
@@ -86,6 +86,7 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
   }, [date, locked]);
   const saved = snapshot?.date === date ? snapshot : undefined;
   const players = locked ? saved?.players ?? [] : nbaDailyPerformers(forecasts, date);
+  const onFire = guest ? [] : nbaDailyPerformers(forecasts, date, 'fire');
   const access = useSimulationGraphicAccess();
   const [selection, setSelection] = useState<{ date: string; ids: string[] } | null>(null);
   const selected = selection?.date === date ? players.filter(player => selection.ids.includes(player.id)) : [];
@@ -95,7 +96,8 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
     signal.throwIfAborted();
     return renderNBADailyTripleGraphic(selected.map(player => ({ player, rank: players.indexOf(player) + 1, projection: line(player) })));
   };
-  return <details open={initiallyOpen} className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
+  return <div className="nba-slate-tools">
+  <details name="nba-slate" open={initiallyOpen} className="nba-simulation-leaders" aria-label="Daily top three projected PRA performers">
     <summary className="nba-simulation-leaders-toggle">
       <span><span className="eyebrow">THE DAILY TRIPLE</span><strong>Daily projected PRA leaders</strong></span>
       <i className="nba-simulation-leaders-chevron" aria-hidden="true" />
@@ -122,7 +124,27 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen }: { 
         alt="Daily Triple projected points, rebounds and assists leaders" />
     </fieldset>}
     </div>
-  </details>;
+  </details>
+  <details name="nba-slate" className="nba-fire-list">
+    <summary aria-label="On Fire players" title="On Fire: matched or beat projected PRA in at least 8 of 10 games">
+      <img src="/projection-flame.svg" width="32" height="38" alt="" />
+    </summary>
+    <section aria-label="On Fire PRA leaders">
+      <header><h3>On Fire</h3><span>{date}</span></header>
+      <p>Matched or beat projected PRA in at least 8 of the last 10 games played.</p>
+      {guest ? <p role="status">Sign in to view On Fire players.</p> : <>
+        {covered < games.length && <p role="status">Updating projections: {covered} of {games.length} games ready.</p>}
+        {!onFire.length && covered === games.length && <p role="status">No qualifying players on this slate.</p>}
+        {!!onFire.length && <table><thead><tr><th>Player</th><th>Last 10</th><th>Proj. PRA</th></tr></thead>
+          <tbody>{onFire.map(player => <tr key={player.id}>
+            <th scope="row">{player.name}<small>{player.team} {player.teamId === forecasts.find(row => row.eventId === player.eventId)?.homeTeamId ? 'vs' : '@'} {player.opponent}</small></th>
+            <td>{player.lastTenHits?.pra}/10</td><td>{value(player.stats.pra.mean)}</td>
+          </tr>)}</tbody>
+        </table>}
+      </>}
+    </section>
+  </details>
+  </div>;
 }
 export default function NBAGameSimulation({ game, forecast: savedForecast, error: savedError, onGuestRestricted }: { game: Game; forecast?: NBAGameSimulation; error?: string; onGuestRestricted?: (eventId: string) => void }) {
   const guest = typeof localStorage !== 'undefined' && localStorage.getItem('gamewire-guest-mode') === 'true';

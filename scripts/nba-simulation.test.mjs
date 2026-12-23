@@ -134,7 +134,7 @@ test('Daily PRA leaders start collapsed and retain all three players, matchup de
   vm.runInContext(compile('../src/NBAGameSimulation.tsx'), context);
   const render = (forecasts = [forecast]) => {
     stateIndex = 0;
-    return context.exports.NBADailyPerformers({ forecasts, games: [{ ...game, eventId: game.id, status: 'FINAL' }], date: '2026-11-17' });
+    return context.exports.NBADailyPerformers({ forecasts, games: [{ ...game, eventId: game.id, status: 'FINAL' }], date: '2026-11-17' }).props.children[0];
   };
   const tree = render();
   assert.equal(tree.type, 'details');
@@ -193,6 +193,20 @@ test('Tied NBA projections get a repeatable overtime winner without modifying sa
   assert.deepEqual(nbaModel.projectedNBAScore(forecast), { home: 112, away: 110, overtime: false });
 });
 
+test('On Fire lists the full Eastern slate by PRA without Daily Triple limits', () => {
+  const forecast = simulateNBAGame(game, observations(), roster, now);
+  const players = [...forecast.home.players.slice(0, 3), ...forecast.away.players.slice(0, 3)];
+  players.forEach((player, index) => {
+    player.stats.pra.mean = 10 + index;
+    player.lastTenHits = { pra: [8, 9, 10, 8, 7, 10][index], points: 10 };
+  });
+  players[0].stats.minutes.mean = 6;
+  players[5].excluded = true;
+  assert.deepEqual(nbaDailyPerformers([forecast, forecast], '2026-11-17', 'fire').map(row => row.id),
+    players.slice(0, 4).reverse().map(row => row.id));
+  assert.equal(nbaDailyPerformers([forecast], '2026-11-18', 'fire').length, 0);
+  assert.equal(nbaDailyPerformers([forecast], '2026-11-17').length, 3);
+});
 test('NBA player tables display whole-number projections without rounding the stored model', () => {
   const forecast = simulateNBAGame(game, observations(), roster, now);
   const player = forecast.home.players[0];
