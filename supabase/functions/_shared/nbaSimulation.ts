@@ -273,7 +273,7 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
         const recentMinutes = recent.reduce((sum, row) => sum + row.players[player.id].minutes, 0);
         const baseline = exposureRate(samples, stat);
         if (recent.length < 3 || baseline <= 0) return 1;
-        return clamp(1 + (exposureRate(recent, stat) / baseline - 1) * recentMinutes / (recentMinutes + 240), .85, 1.2);
+        return clamp(1 + (exposureRate(recent, stat) / baseline - 1) * recentMinutes / (recentMinutes + 180), .85, 1.2);
       };
       const threes = samples.filter(row => row.players[player.id].threePointers !== undefined);
       const threeMinutes = threes.reduce((sum, row) => sum + row.players[player.id].minutes, 0);
@@ -285,7 +285,16 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
         foundation: { points: rate('points'), rebounds: rate('rebounds'), assists: rate('assists') } }];
     });
     const totalMinutes = candidates.reduce((sum, player) => sum + player.minutes, 0);
-    if (totalMinutes > 240) for (const player of candidates) player.minutes *= 240 / totalMinutes;
+    if (totalMinutes > 240) {
+      const protectedMinutes = candidates.map(({ minutes, samples }) =>
+        minutes * Math.min(1, minutes / 36) ** 2 * Math.min(1, samples.length / 5));
+      const protectedTotal = protectedMinutes.reduce((sum, minutes) => sum + minutes, 0);
+      const remainingShare = protectedTotal < 240 ? (240 - protectedTotal) / (totalMinutes - protectedTotal) : 0;
+      candidates.forEach((player, index) => {
+        const base = protectedMinutes[index];
+        player.minutes = protectedTotal >= 240 ? base * 240 / protectedTotal : base + (player.minutes - base) * remainingShare;
+      });
+    }
     if (totalMinutes < 240 && roster.some(player => player.teamId === team.id && player.excluded)) {
       const missingMinutes = roster.filter(player => player.teamId === team.id && player.excluded).reduce((sum, player) => {
         const recent = rows.filter(row => row.players[player.id]?.minutes > 0).slice(0, 5);

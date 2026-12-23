@@ -273,6 +273,46 @@ test('NBA three-pointers retain real zeroes, reject invalid made/attempted pairs
   thin.filter(row => row.teamId === '1').slice(0, 2).forEach(row => row.players['110'].threePointers = 3);
   assert.ok(simulateNBAGame(game, thin, roster, now).home.players.find(p => p.id === '110').stats.threePointers.mean > 0);
 });
+test('NBA crowded rotations preserve established minutes before bench minutes within the team budget', () => {
+  const rows = observations();
+  const home = rows.filter(row => row.teamId === game.home.id);
+  const project = () => simulateNBAGame(game, rows, roster, now).home.players;
+  for (const row of home) {
+    row.players['110'].minutes = 36;
+    row.players['119'].minutes = 12;
+  }
+  const players = project();
+  assert.equal(players.find(player => player.id === '110').stats.minutes.mean, 36);
+  assert.ok(players.find(player => player.id === '119').stats.minutes.mean < 12 * 240 / 268);
+  assert.ok(Math.abs(players.reduce((sum, player) => sum + player.stats.minutes.mean, 0) - 240) < .06);
+  for (const row of home) for (const line of Object.values(row.players)) line.minutes = 38;
+  assert.ok(project().every(player => player.stats.minutes.mean === 24));
+});
+test('NBA recent form uses five played games across an injury gap and counts scoreless appearances', () => {
+  const rows = observations();
+  const games = rows.filter(row => row.teamId === '1');
+  const project = () => simulateNBAGame(game, rows, roster, now).home.players.find(player => player.id === '110');
+  const scoreless = { points: 0, rebounds: 0, assists: 0, minutes: 0 };
+  for (const row of games) {
+    row.possessions = 98;
+    delete row.players['110'];
+  }
+  const lines = Array.from({ length: 8 }, (_, index) => ({ points: index < 5 ? 38 : 21, rebounds: 9, assists: 8, minutes: index < 5 ? 36 : 28 }));
+  lines.forEach((line, index) => { games[index].players['110'] = line; });
+  const uninterrupted = project();
+  for (const row of games.slice(1, 5)) delete row.players['110'];
+  games[2].players['110'] = scoreless;
+  games[4].players['110'] = scoreless;
+  lines.slice(1).forEach((line, index) => { games[index + 5].players['110'] = line; });
+  const returned = project();
+  assert.equal(returned.games, 8);
+  assert.deepEqual(returned.stats, uninterrupted.stats);
+  games[1].players['110'] = { ...scoreless, minutes: 12 };
+  const played = project();
+  assert.equal(played.games, 9);
+  assert.ok(played.stats.minutes.mean < returned.stats.minutes.mean);
+  assert.ok(played.stats.points.mean < returned.stats.points.mean);
+});
 test('NBA supported recent form and role increase main forecasts while a neutral history has no forced star boost', () => {
   const rows = observations();
   const player = input => simulateNBAGame(game, input, roster, now).home.players.find(p => p.id === '110');
