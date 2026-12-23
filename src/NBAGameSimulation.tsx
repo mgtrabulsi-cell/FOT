@@ -131,13 +131,13 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen, gues
     </summary>
     <section aria-label="On Fire PRA leaders">
       <header className="wire-box-group-title"><h3>On Fire</h3><small>{date}</small></header>
-      <p>Matched or beat projected PRA in at least 8 of the last 10 games played.</p>
+      <p>{date >= '2026-12-24' ? 'Reached this game’s projected PRA in at least 8 of the last 10 games played.' : 'Matched or beat projected PRA in at least 8 of the last 10 games played.'}</p>
       {guest ? <p role="status">Sign in to view On Fire players.</p> : <>
         {covered < games.length && <p role="status">Updating projections: {covered} of {games.length} games ready.</p>}
         {!onFire.length && covered === games.length && <p role="status">No qualifying players on this slate.</p>}
         {!!onFire.length && <ul aria-label="Player projections">{onFire.map(player => <li key={player.id}>
           <div><strong>{player.name}</strong><small>{player.team} {player.teamId === forecasts.find(row => row.eventId === player.eventId)?.homeTeamId ? 'vs' : '@'} {player.opponent}</small></div>
-          <div><small>Last 10</small><b>{player.lastTenHits?.pra}/10</b></div>
+          <div><small>Last 10</small><b>{player.lastTenHits?.pra}/10</b>{date >= '2026-12-24' && <small>{(player.lastTenHits?.pra ?? 0) * 10}%</small>}</div>
           <div><small>Proj. PRA</small><b>{value(player.stats.pra.mean)}</b></div>
           <div className="nba-fire-stats">
             <span><small>PTS</small>{value(player.stats.points.mean)}</span>

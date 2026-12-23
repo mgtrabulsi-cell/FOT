@@ -52,19 +52,31 @@ import type { WireTeamPicks } from './services/wireTeamPicks';
 
 export function NFLReceivingLeaders({ games, forecasts, guest }: { games: Parameters<typeof nflReceivingLeaders>[0]; forecasts: Parameters<typeof nflReceivingLeaders>[1]; guest: boolean }) {
   const [open, setOpen] = useState(false);
-  const [history, setHistory] = useState<Parameters<typeof nflReceivingLeaders>[2]>();
+  const [history, setHistory] = useState<{ hits?: Parameters<typeof nflReceivingLeaders>[2]; yards?: Parameters<typeof nflReceivingLeaders>[3] }>();
   const [failed, setFailed] = useState(false);
   const before = Math.min(...games.map(game => Date.parse(game.date)));
+  const start = Date.parse('2026-12-24T05:00:00Z');
+  const [launched, setLaunched] = useState(() => Date.now() >= start);
+  const fixed = launched && before >= start;
+  useEffect(() => {
+    if (launched || before < start) return;
+    const timer = window.setTimeout(() => { setHistory(undefined); setLaunched(true); }, Math.max(0, start - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [launched, before, start]);
   useEffect(() => {
     if (!open || guest || history || !Number.isFinite(before)) return;
     const controller = new AbortController();
     setFailed(false);
-    void import('./services/gamewireBot').then(service => service.loadNFLFireHits(new Date(before).toISOString(), controller.signal))
+    const cutoff = new Date(before).toISOString();
+    void import('./services/gamewireBot').then(async service => fixed
+      ? { yards: await service.loadNFLYardageHistory(cutoff, controller.signal) }
+      : { hits: await service.loadNFLFireHits(cutoff, controller.signal) })
       .then(result => { if (!controller.signal.aborted) setHistory(result); })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [open, guest, before, history]);
-  const { ready, leaders, onFire } = nflReceivingLeaders(games, forecasts, open && !guest ? history : undefined);
+  }, [open, guest, before, history, fixed]);
+  const visible = open && !guest ? history : undefined;
+  const { ready, leaders, onFire } = nflReceivingLeaders(games, forecasts, visible?.hits, visible?.yards);
   return <div className="nba-slate-tools">
   <details name="nfl-slate" className="nba-simulation-leaders">
     <summary className="nba-simulation-leaders-toggle">
@@ -80,12 +92,12 @@ export function NFLReceivingLeaders({ games, forecasts, guest }: { games: Parame
     </div>
   </details>
   <details name="nfl-slate" className="nba-fire-list" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary aria-label="On Fire players" title="On Fire: at least 80% over 5 to 10 graded games">
+    <summary aria-label="On Fire players" title={fixed ? 'On Fire: reached this week’s projected yards in at least 8 of 10 games' : 'On Fire: at least 80% over 5 to 10 graded games'}>
       <img src="/projection-flame.svg" width="32" height="38" alt="" />
     </summary>
     <section aria-label="NFL On Fire players">
       <header className="wire-box-group-title"><h3>On Fire</h3><small>NFL</small></header>
-      <p>Matched or beat the projected stat in at least 80% of the last 10 graded games, with a minimum of 5 games.</p>
+      <p>{fixed ? 'Reached this week’s projected passing, rushing or receiving yards in at least 8 of the last 10 games played.' : 'Matched or beat the projected stat in at least 80% of the last 10 graded games, with a minimum of 5 games.'}</p>
       {guest ? <p role="status">Sign in to view On Fire players.</p>
         : !games.length ? <p role="status">No games this week.</p>
         : failed ? <p role="alert">History unavailable. Close and reopen to retry.</p>
@@ -96,7 +108,7 @@ export function NFLReceivingLeaders({ games, forecasts, guest }: { games: Parame
             <div><strong>{player.name}</strong><small>{player.team} · {player.matchup}</small></div>
             <small>Hits/Games</small><small>Proj.</small>
             {player.stats.map(stat => <div className="nfl-fire-stat" key={stat.label}>
-              <span>{stat.label}</span><b>{stat.count}/{stat.games}</b><b>{stat.projected}</b>
+              <span>{stat.label}</span><b>{stat.count}/{stat.games}{fixed && <small>{stat.count * 10}%</small>}</b><b>{stat.projected}</b>
             </div>)}
           </li>)}</ul>}
         </>}

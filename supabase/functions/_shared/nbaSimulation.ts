@@ -2,6 +2,7 @@ import { array, numeric, object, text } from './gamewaire.ts';
 import type { LearningAdjustment } from './gamewireLearning.ts';
 
 export const nbaSimulationVersion = 'nba-joint-bootstrap-v1';
+export const nbaFixedTargetStart = Date.parse('2026-12-24T05:00:00Z');
 export const nbaSimulationRuns = 1000;
 export const nbaSimulationLockLead = 30 * 60000;
 export type NBAStatLine = { points: number; rebounds: number; assists: number; minutes: number; threePointers?: number };
@@ -22,6 +23,7 @@ export type NBATeamProjection = NBASimulationTeam & { score: NBARange; winProbab
   pace: number; offensiveRating: number; opponentDefensiveRating: number };
 export type NBASimulationLearning = { score: LearningAdjustment; pra: LearningAdjustment };
 export type NBAGameSimulation = { version: string; eventId: string; kickoff: string; season: number; seasonType: 2 | 3;
+  fixedTargetHits?: boolean;
   homeTeamId: string; awayTeamId: string; status: 'collecting' | 'ready' | 'unavailable'; checkedAt: string; forecastAt: string | null;
   lockedAt: string | null; availabilityKey: string; stage: string; runs: number; calibrated: false; refreshing: boolean;
   history: { home: number; away: number; target: number }; progress: { completed: number; total: number };
@@ -202,6 +204,18 @@ export function pendingNBASimulation(game: NBASimulationGame, now: number): NBAG
     refreshing: false, history: { home: 0, away: 0, target: 100 }, progress: { completed: 0, total: 200 },
     warnings: [], injuries: [], home: null, away: null };
 }
+export function currentNBAHits(samples: NBAObservation[], player: NBAPlayerProjection) {
+  const games = samples.slice(0, 10).map(row => row.players[player.id]);
+  const hits: NonNullable<NBAPlayerProjection['lastTenHits']> = {};
+  if (games.length !== 10) return hits;
+  for (const stat of ['pra', 'points', 'rebounds', 'assists', 'threePointers'] as const) {
+    const target = Math.round(player.stats[stat]?.mean ?? NaN);
+    const values = games.map(game => stat === 'pra' ? game.points + game.rebounds + game.assists : game[stat]);
+    if (Number.isFinite(target) && target > 0 && values.every(Number.isFinite)) hits[stat] = values.filter(value => value! >= target).length;
+  }
+  return hits;
+}
+
 export function simulateNBAGame(game: NBASimulationGame, observations: NBAObservation[], roster: NBASimulationPlayer[],
   now: number, learning?: NBASimulationLearning, personalHistory: NBAObservation[] = []): NBAGameSimulation {
   if (!Number.isFinite(now) || now >= Date.parse(game.date)) throw new Error('NBA forecasts cannot be generated at or after tipoff.');
@@ -356,7 +370,7 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
     players: prepared.candidates.map(({ player, samples, headToHead, opponentFactors, formFactors, threes }) => {
       const stats = playerRuns.get(`${player.teamId}:${player.id}`)!;
       const adjusted = (key: 'points' | 'rebounds' | 'assists' | 'pra') => range(stats[key].map(n => n * (learning?.pra.adjustment ?? 1)));
-      return { ...player, games: samples.length, limited: samples.length < 8, stats: {
+      const projected: NBAPlayerProjection = { ...player, games: samples.length, limited: samples.length < 8, stats: {
         points: adjusted('points'), rebounds: adjusted('rebounds'), assists: adjusted('assists'), minutes: range(stats.minutes), pra: adjusted('pra'),
         ...(stats.threePointers.length ? { threePointers: range(stats.threePointers.map(n => n * (learning?.pra.adjustment ?? 1))) } : {}) },
         matchup: `${prepared.pointsFactor >= 1.02 ? 'Scoring runway' : prepared.pointsFactor <= .98 ? 'Tough scoring test' : 'Balanced scoring matchup'} · ${samples.length} sampled appearances; recent-minute role, not a confirmed starter. `
@@ -366,12 +380,15 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
             ? `${headToHead.length} opponent appearances (${headToHead.filter(row => row.season === game.season).length} current season / ${headToHead.filter(row => row.season === game.season - 1).length} prior season); opponent-history adjustments PTS ${Math.round((opponentFactors.points - 1) * 100)}%, REB ${Math.round((opponentFactors.rebounds - 1) * 100)}%, AST ${Math.round((opponentFactors.assists - 1) * 100)}%, shrunk for sample size.`
             : `${headToHead.length}/3 required current/prior-season opponent appearances; no personal head-to-head adjustment.`),
       };
+      if (Date.parse(game.date) >= nbaFixedTargetStart) projected.lastTenHits = currentNBAHits(samples, projected);
+      return projected;
     }).sort((a, b) => b.stats.pra.mean - a.stats.pra.mean || a.id.localeCompare(b.id)),
   });
   warnings.push('Experimental, uncalibrated estimates, not betting recommendations. P10–P90 is sampled variation, not a calibrated confidence interval.',
     'Team scores and individual lines are modeled separately; unlisted rotation production is not invented. Historical finals include overtime.');
   if (base.injuries.length) warnings.push('Availability-sensitive forecast: out/inactive players are excluded; uncertain players are conditional on playing.');
   return { ...base, status: 'ready', stage: 'Simulation complete', forecastAt: new Date(now).toISOString(),
+    ...(Date.parse(game.date) >= nbaFixedTargetStart ? { fixedTargetHits: true } : {}),
     lockedAt: now >= Date.parse(game.date) - nbaSimulationLockLead ? new Date(now).toISOString() : null,
     runs: nbaSimulationRuns, warnings, home: projection(game.home, homePool, awayPool, 'home', hp),
     away: projection(game.away, awayPool, homePool, 'away', ap), ...(learning ? { learning } : {}),
@@ -423,7 +440,7 @@ export function nbaDailyPerformers(forecasts: NBAGameSimulation[], date: string,
   const players = forecasts.filter(row => row.status === 'ready' && day(row.kickoff) === date)
     .flatMap(forecast => [forecast.home, forecast.away].flatMap(team => team?.players.filter(player => {
       if (mode === 'triple') return player.stats.minutes.mean >= 10;
-      return !player.excluded && [8, 9, 10].includes(player.lastTenHits?.pra ?? 0);
+      return (Date.parse(forecast.kickoff) < nbaFixedTargetStart || forecast.fixedTargetHits) && !player.excluded && [8, 9, 10].includes(player.lastTenHits?.pra ?? 0);
     })
       .map(player => ({ ...player, eventId: forecast.eventId, kickoff: forecast.kickoff, team: team.abbr,
         opponent: team.id === forecast.homeTeamId ? forecast.away!.abbr : forecast.home!.abbr, forecastAt: forecast.forecastAt })) ?? []))

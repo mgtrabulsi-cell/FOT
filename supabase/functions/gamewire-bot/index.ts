@@ -12,7 +12,7 @@ import type { BotDirectory, BotFormat, BotProp, BotReport } from '../_shared/gam
 import { archivePlayerForecast, finalPlayerStats, loadPlayerHistory, settleForecasts } from '../_shared/gamewireForecasts.ts';
 import type { PlayerForecast } from '../_shared/gamewireForecasts.ts';
 import { loadNFLFireHits, loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../_shared/nflSimulationBackend.ts';
-import { readSimulationAccuracyScope } from '../_shared/nflSimulationAccuracy.ts';
+import { nflYardageHistory, readSimulationAccuracyScope } from '../_shared/nflSimulationAccuracy.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...cors, 'Cache-Control': 'no-store' } });
@@ -56,6 +56,14 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
     const guest = text(input.guestId);
     if (!account && (input.action !== 'simulation' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)))
       return json({ error: 'Sign in or open a guest simulation.' }, 401);
+    if (input.action === 'simulation-yardage-history') {
+      const before = Math.min(Date.now(), Date.parse(text(input.before)));
+      if (!Number.isFinite(before)) return json({ error: 'Choose a valid NFL slate.' }, 400);
+      const boxes = await admin.from('gamewire_bot_cache').select('payload').like('cache_key', 'nfl:simulation:box:v3:%')
+        .lt('payload->>date', new Date(before).toISOString()).order('payload->>date', { ascending: false }).limit(600);
+      if (boxes.error) throw new Error('Could not load NFL game logs.');
+      return json(nflYardageHistory(boxes.data.map(row => row.payload), before));
+    }
     if (input.action === 'simulation-fire') {
       const before = Date.parse(text(input.before));
       if (!Number.isFinite(before)) return json({ error: 'Choose a valid NFL slate.' }, 400);

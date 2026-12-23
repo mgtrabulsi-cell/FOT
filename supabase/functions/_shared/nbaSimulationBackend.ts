@@ -7,6 +7,7 @@ import type { NBAAccuracyReport, NBAActuals, NBAGameSimulation, NBASimulationGam
 import { advanceNBASimulation, nbaSimulationRosters, nbaSimulationSite, prepareNBASimulation } from './nbaSimulationSources.ts';
 import type { NBASimulationJob } from './nbaSimulationSources.ts';
 import type { SimulationCache } from './nflSimulationSources.ts';
+import { currentNBAHits, nbaFixedTargetStart, type NBAObservation } from './nbaSimulation.ts';
 
 type Get = (url: string) => Promise<unknown>;
 export type NBASimulationScope = { eventId: string; kickoff: string; homeTeamId: string; awayTeamId: string };
@@ -26,6 +27,16 @@ export async function loadNBAGameSimulation(admin: SupabaseClient, scope: NBASim
   if (saved.data && Date.parse(saved.data.event_start) !== Date.parse(scope.kickoff)
     && Date.parse(saved.data.event_start) <= now) throw new Error('The original NBA forecast is locked after tipoff; a rescheduled feed cannot rewrite it.');
   const forecast = saved.data && Date.parse(saved.data.event_start) === Date.parse(scope.kickoff) ? parse(saved.data.payload, scope) : null;
+  if (forecast && !forecast.fixedTargetHits && Date.parse(scope.kickoff) >= nbaFixedTargetStart) {
+    const boxes = await admin.from('gamewire_bot_cache').select('payload').like('cache_key', 'nba:simulation:box:v2:%')
+      .lt('payload->0->>date', new Date(Math.min(now, Date.parse(scope.kickoff))).toISOString())
+      .order('payload->0->>date', { ascending: false }).limit(500);
+    const rows = (boxes.data ?? []).flatMap(box => box.payload as NBAObservation[]);
+    for (const team of [forecast.home, forecast.away]) for (const player of team?.players ?? []) {
+      player.lastTenHits = currentNBAHits(rows.filter(row => row.players[player.id]?.minutes > 0), player);
+    }
+    forecast.fixedTargetHits = !boxes.error;
+  }
   if (Date.parse(scope.kickoff) <= now) {
     if (!forecast || forecast.status !== 'ready') throw new Error('No saved pregame NBA forecast is available. Simulations are never generated after tipoff.');
     return { ...forecast, refreshing: false };
@@ -152,7 +163,7 @@ export async function runNBAGameSimulation(admin: SupabaseClient, eventId: strin
       if (!job || Date.parse(job.createdAt) < now - 10 * 60000) job = await prepareNBASimulation(game, get, cache, now);
       const { learning, history } = await loadLearning(admin, now);
       result = (await advanceNBASimulation(game, job, get, cache, roster, now, learning)).result;
-      if (result.status === 'ready') {
+      if (result.status === 'ready' && Date.parse(result.kickoff) < nbaFixedTargetStart) {
         await addNBAProjectionHits(result, history, async offset => {
           const older = await settledHistory(admin, now, offset);
           return older.data ?? [];

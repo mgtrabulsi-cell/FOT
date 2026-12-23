@@ -46,6 +46,10 @@ export function loadNFLFireHits(before: string, signal: AbortSignal) {
   return request<import('../../supabase/functions/_shared/nflSimulationAccuracy').NFLFireHits>({ action: 'simulation-fire', before }, signal);
 }
 
+export function loadNFLYardageHistory(before: string, signal: AbortSignal) {
+  return request<import('../../supabase/functions/_shared/nflSimulationAccuracy').NFLYardageHistory>({ action: 'simulation-yardage-history', before }, signal);
+}
+
 export async function loadSimulationAccuracy(games: Game[], signal: AbortSignal) {
   const excluded = games.filter(game => originalNFLKickoff(game));
   const issues = excluded.map(game => `${game.away.abbr} at ${game.home.abbr}: the original forecast is not graded against the rescheduled kickoff.`);

@@ -1,6 +1,6 @@
 import { array, object, text } from './gamewaire.ts';
 import { projectedSimulationScore, readNFLGameSimulation, roundedSimulationBox, nflSimulationVersion } from './nflSimulation.ts';
-import type { NFLGameSimulation, SimulationStat } from './nflSimulation.ts';
+import type { NFLGameSimulation, SimulationBox, SimulationStat } from './nflSimulation.ts';
 
 export const simulationAccuracyStats = {
   passingAttempts: 'Passing attempts', completions: 'Completions', passingYards: 'Passing yards',
@@ -33,6 +33,26 @@ export const nflFireStats = { receptions: 'Receptions', receivingYards: 'Receivi
 export type NFLFireStat = keyof typeof nflFireStats;
 export type NFLFireRecord = { count: number; games: number };
 export type NFLFireHits = Record<string, Partial<Record<NFLFireStat, NFLFireRecord>>>;
+export type NFLYardageHistory = Record<string, Partial<Pick<SimulationStat, 'passingYards' | 'rushingYards' | 'receivingYards'>>[]>;
+
+export function nflYardageHistory(boxes: SimulationBox[], before: number): NFLYardageHistory {
+  const history: NFLYardageHistory = {};
+  const seen = new Set<string>();
+  for (const box of [...boxes].sort((left, right) => Date.parse(right.date) - Date.parse(left.date))) {
+    if (!(Date.parse(box.date) < before) || seen.has(box.id)) continue;
+    seen.add(box.id);
+    for (const team of box.teams) for (const [id, stats] of Object.entries(team.players)) {
+      const games = history[id] ??= [];
+      if (games.length < 10) games.push({ passingYards: stats.passingYards, rushingYards: stats.rushingYards, receivingYards: stats.receivingYards });
+    }
+  }
+  return history;
+}
+
+export function currentYardageHits(games: NFLYardageHistory[string], stat: NFLFireStat, target: number): NFLFireRecord | undefined {
+  if (stat === 'receptions' || games.length !== 10 || target <= 0 || !games.every(game => Number.isFinite(game[stat]))) return;
+  return { count: games.filter(game => game[stat]! >= target).length, games: 10 };
+}
 
 export function qualifiesForNFLFire({ count, games }: NFLFireRecord) {
   return Number.isInteger(games) && games >= 5 && games <= 10 && Number.isInteger(count) && count <= games && count * 5 >= games * 4;

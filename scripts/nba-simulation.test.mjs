@@ -311,6 +311,15 @@ test('NBA last ten compares displayed pregame projections by stat, skipping DNPs
   });
   assert.deepEqual(player.lastTenHits, { points: 8, rebounds: 7, pra: 8 });
 });
+test('NBA fixed targets compare the last ten actual PRA totals to one current rounded projection', async () => {
+  const { currentNBAHits } = await import('../supabase/functions/_shared/nbaSimulation.ts');
+  const player = { id: '1', stats: { pra: { mean: 37.8 } } };
+  const rows = Array.from({ length: 11 }, (_, index) => ({ players: { 1: { points: index < 8 || index === 10 ? 28 : 27, rebounds: 6, assists: 4 } } }));
+  assert.equal(currentNBAHits(rows, player).pra, 8);
+  assert.equal(currentNBAHits(rows.slice(0, 9), player).pra, undefined);
+  player.stats.pra.mean = 39;
+  assert.equal(currentNBAHits(rows, player).pra, 0);
+});
 test('NBA crowded rotations preserve established minutes before bench minutes within the team budget', () => {
   const rows = observations();
   const home = rows.filter(row => row.teamId === game.home.id);

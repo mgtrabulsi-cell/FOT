@@ -15,9 +15,24 @@ import { scoreboardPicks } from '../supabase/functions/_shared/gamewaireScoreboa
 import { advanceSimulation, prepareSimulation } from '../supabase/functions/_shared/nflSimulationSources.ts';
 import { withTeamPositionEstimates } from '../supabase/functions/_shared/nflSimulationEstimates.ts';
 import { loadNFLFireHits, loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../supabase/functions/_shared/nflSimulationBackend.ts';
-import { buildSimulationAccuracy, compareSimulationAccuracy, nflFireHits, readSimulationAccuracyScope, readSimulationAccuracyReport } from '../supabase/functions/_shared/nflSimulationAccuracy.ts';
+import { buildSimulationAccuracy, compareSimulationAccuracy, currentYardageHits, nflYardageHistory, nflFireHits, readSimulationAccuracyScope, readSimulationAccuracyReport } from '../supabase/functions/_shared/nflSimulationAccuracy.ts';
 
 import { nflReceivingLeaders } from '../src/services/nflReceivingLeaders.ts';
+
+test('NFL On Fire compares one yardage target against ten distinct prior actuals without historical forecasts', () => {
+  const before = Date.parse('2026-12-25T01:15Z');
+  const boxes = Array.from({ length: 12 }, (_, index) => ({ id: String(index), date: new Date(before - index * 86400000).toISOString(),
+    teams: [{ players: { 42: { receivingYards: index >= 1 && index <= 9 ? 85 : 0, rushingYards: 12, passingYards: 205 } } }] }));
+  const games = nflYardageHistory([...boxes.reverse(), boxes[2]], before)[42];
+  assert.deepEqual(currentYardageHits(games, 'receivingYards', 85), { count: 9, games: 10 });
+  assert.equal(currentYardageHits(games, 'receivingYards', 86).count, 0);
+  assert.equal(currentYardageHits(games, 'rushingYards', 12).count, 10);
+  assert.equal(currentYardageHits(games, 'passingYards', 205).count, 10);
+  assert.equal(currentYardageHits(games, 'receptions', 1), undefined);
+  assert.equal(currentYardageHits(games.slice(1), 'receivingYards', 85), undefined);
+  delete games[0].passingYards;
+  assert.equal(currentYardageHits(games, 'passingYards', 205), undefined);
+});
 
 test('NFL On Fire groups qualifying categories with the displayed weekly projections', () => {
   const { initial, kickoff } = backendFixture({ ready: true });
@@ -30,6 +45,10 @@ test('NFL On Fire groups qualifying categories with the displayed weekly project
   const result = nflReceivingLeaders(slate, forecasts, { [player.id]: { receptions: { count: 8, games: 10 }, receivingYards: { count: 6, games: 7 }, rushingYards: { count: 3, games: 4 } } });
   assert.deepEqual(result.leaders, nflReceivingLeaders(slate, forecasts).leaders);
   assert.equal(result.onFire.length, 1);
+  const target = box.players[player.id].receivingYards;
+  const actuals = Array.from({ length: 10 }, (_, index) => ({ receivingYards: index < 8 ? target : target - 1, receptions: 99 }));
+  const fixed = nflReceivingLeaders(slate, forecasts, undefined, { [player.id]: actuals });
+  assert.deepEqual(fixed.onFire[0].stats, [{ label: 'Receiving yards', count: 8, games: 10, projected: target }]);
   assert.deepEqual(result.onFire[0].stats, [
     { label: 'Receiving yards', count: 6, games: 7, projected: box.players[player.id].receivingYards },
     { label: 'Receptions', count: 8, games: 10, projected: box.players[player.id].receptions },
