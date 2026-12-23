@@ -80,12 +80,12 @@ export function NFLReceivingLeaders({ games, forecasts, guest }: { games: Parame
     </div>
   </details>
   <details name="nfl-slate" className="nba-fire-list" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary aria-label="On Fire players" title="On Fire: matched or beat an NFL projection in at least 8 of 10 games">
+    <summary aria-label="On Fire players" title="On Fire: at least 80% over 5 to 10 graded games">
       <img src="/projection-flame.svg" width="32" height="38" alt="" />
     </summary>
     <section aria-label="NFL On Fire players">
       <header className="wire-box-group-title"><h3>On Fire</h3><small>NFL</small></header>
-      <p>Matched or beat the same stat projection in at least 8 of the last 10 graded games.</p>
+      <p>Matched or beat the projected stat in at least 80% of the last 10 graded games, with a minimum of 5 games.</p>
       {guest ? <p role="status">Sign in to view On Fire players.</p>
         : !games.length ? <p role="status">No games this week.</p>
         : failed ? <p role="alert">History unavailable. Close and reopen to retry.</p>
@@ -94,9 +94,9 @@ export function NFLReceivingLeaders({ games, forecasts, guest }: { games: Parame
           {!onFire.length && ready === games.length && <p role="status">No qualifying players this week.</p>}
           {!!onFire.length && <ul aria-label="NFL player projections">{onFire.map(player => <li key={player.id}>
             <div><strong>{player.name}</strong><small>{player.team} · {player.matchup}</small></div>
-            <small>Last 10</small><small>Proj.</small>
+            <small>Hits/Games</small><small>Proj.</small>
             {player.stats.map(stat => <div className="nfl-fire-stat" key={stat.label}>
-              <span>{stat.label}</span><b>{stat.count}/10</b><b>{stat.projected}</b>
+              <span>{stat.label}</span><b>{stat.count}/{stat.games}</b><b>{stat.projected}</b>
             </div>)}
           </li>)}</ul>}
         </>}

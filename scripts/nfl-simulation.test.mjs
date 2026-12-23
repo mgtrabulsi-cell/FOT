@@ -27,12 +27,12 @@ test('NFL On Fire groups qualifying categories with the displayed weekly project
   const player = scenario.home.players.find(row => box.players[row.id].receptions > 0 && box.players[row.id].receivingYards > 0);
   const slate = [{ eventId: forecast.eventId, date: kickoff, home: scenario.home, away: scenario.away }];
   const forecasts = { [forecast.eventId]: forecast };
-  const result = nflReceivingLeaders(slate, forecasts, { [player.id]: { receptions: 8, receivingYards: 10, rushingYards: 7 } });
+  const result = nflReceivingLeaders(slate, forecasts, { [player.id]: { receptions: { count: 8, games: 10 }, receivingYards: { count: 6, games: 7 }, rushingYards: { count: 3, games: 4 } } });
   assert.deepEqual(result.leaders, nflReceivingLeaders(slate, forecasts).leaders);
   assert.equal(result.onFire.length, 1);
   assert.deepEqual(result.onFire[0].stats, [
-    { label: 'Receiving yards', count: 10, projected: box.players[player.id].receivingYards },
-    { label: 'Receptions', count: 8, projected: box.players[player.id].receptions },
+    { label: 'Receiving yards', count: 6, games: 7, projected: box.players[player.id].receivingYards },
+    { label: 'Receptions', count: 8, games: 10, projected: box.players[player.id].receptions },
   ]);
 });
 
@@ -44,10 +44,17 @@ test('NFL On Fire grades each displayed stat separately over ten distinct prior 
       settledAt: new Date(kickoff + 1000).toISOString(), players: Object.entries({ receptions: 8, receivingYards: 7, rushingYards: 9, passingYards: 10 })
         .map(([stat, threshold]) => ({ playerId: '42', stat, projected: 4.4, displayed: 4, actual: index > 0 && index <= threshold ? 4 : 3 })) };
   });
-  assert.deepEqual(nflFireHits([...games].reverse(), before), { 42: { receptions: 8, rushingYards: 9, passingYards: 10 } });
-  assert.deepEqual(nflFireHits([...games.slice(1, 10), games[1]], before), {});
+  const record = (count, games = 10) => ({ count, games });
+  assert.deepEqual(nflFireHits([...games].reverse(), before), { 42: { receptions: record(8), rushingYards: record(9), passingYards: record(10) } });
+  assert.deepEqual(nflFireHits([...games.slice(1, 5), games[1]], before), {});
+  for (const [size, minimum] of [[5, 4], [6, 5], [7, 6], [8, 7], [9, 8], [10, 8]]) {
+    const sample = games.slice(1, size + 1).map((game, index) => ({ ...game, players: [{ ...game.players[0], actual: index < minimum ? 4 : 3 }] }));
+    assert.deepEqual(nflFireHits(sample, before), { 42: { receptions: record(minimum, size) } });
+    sample[0].players[0].actual = 3;
+    assert.deepEqual(nflFireHits(sample, before), {});
+  }
   games[1].players.shift();
-  assert.deepEqual(nflFireHits(games, before), { 42: { rushingYards: 9, passingYards: 10 } });
+  assert.deepEqual(nflFireHits(games, before), { 42: { rushingYards: record(9), passingYards: record(10) } });
 });
 import { loadSimulationLearning, neutralSimulationLearning, simulationLearningBaselines } from '../supabase/functions/_shared/nflSimulationLearning.ts';
 import { readOvertimeDrives, simulateOvertime, validateOvertimeEvidence } from '../supabase/functions/_shared/nflSimulationOvertime.ts';

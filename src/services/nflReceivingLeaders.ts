@@ -1,6 +1,10 @@
 import { roundedSimulationBox, selectedSimulationScenario, type NFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation.ts';
-import { nflFireStats, type NFLFireStat, type NFLFireHits } from '../../supabase/functions/_shared/nflSimulationAccuracy.ts';
+import { nflFireStats, qualifiesForNFLFire, type NFLFireStat, type NFLFireHits, type NFLFireRecord } from '../../supabase/functions/_shared/nflSimulationAccuracy.ts';
 import type { Game } from './sportsData';
+
+function compareFireRecords(left: NFLFireRecord, right: NFLFireRecord) {
+  return right.count / right.games - left.count / left.games || right.games - left.games;
+}
 
 export function nflReceivingLeaders(games: Game[], forecasts: Record<string, NFLGameSimulation>, hits?: NFLFireHits) {
   const readyGames = games.flatMap(game => {
@@ -17,13 +21,13 @@ export function nflReceivingLeaders(games: Game[], forecasts: Record<string, NFL
     return team.players.flatMap(player => {
       if (player.issue || !hits[player.id]) return [];
       const stats = (Object.keys(nflFireStats) as NFLFireStat[]).flatMap(stat => {
-        const count = hits[player.id][stat], projected = box.players[player.id]?.[stat];
-        return count && [8, 9, 10].includes(count) && projected !== undefined && projected > 0
-          ? [{ label: nflFireStats[stat], count, projected }] : [];
-      }).sort((left, right) => right.count - left.count);
+        const record = hits[player.id][stat], projected = box.players[player.id]?.[stat];
+        return record && qualifiesForNFLFire(record) && projected !== undefined && projected > 0
+          ? [{ label: nflFireStats[stat], ...record, projected }] : [];
+      }).sort(compareFireRecords);
       return stats.length ? [{ id: player.id, name: player.name, team: team.abbr, matchup: `${game.away.abbr} at ${game.home.abbr}`, stats }] : [];
     });
-  })).sort((left, right) => right.stats[0].count - left.stats[0].count || left.name.localeCompare(right.name)) : [];
+  })).sort((left, right) => compareFireRecords(left.stats[0], right.stats[0]) || left.name.localeCompare(right.name)) : [];
   const candidates = readyGames.flatMap(({ game, teams }) => {
     return teams.flatMap(team => team.players.flatMap(player => {
       const { receptions, receivingYards, receivingTouchdowns } = player.stats;

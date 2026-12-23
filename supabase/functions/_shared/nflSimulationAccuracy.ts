@@ -31,30 +31,34 @@ export type SimulationAccuracyGame = {
 export type SimulationAccuracyReport = { games: SimulationAccuracyGame[]; issues: string[]; pending: number };
 export const nflFireStats = { receptions: 'Receptions', receivingYards: 'Receiving yards', rushingYards: 'Rushing yards', passingYards: 'Passing yards' } as const;
 export type NFLFireStat = keyof typeof nflFireStats;
-export type NFLFireHits = Record<string, Partial<Record<NFLFireStat, number>>>;
+export type NFLFireRecord = { count: number; games: number };
+export type NFLFireHits = Record<string, Partial<Record<NFLFireStat, NFLFireRecord>>>;
+
+export function qualifiesForNFLFire({ count, games }: NFLFireRecord) {
+  return Number.isInteger(games) && games >= 5 && games <= 10 && Number.isInteger(count) && count <= games && count * 5 >= games * 4;
+}
 
 export function nflFireHits(games: SimulationAccuracyGame[], before: number): NFLFireHits {
-  const history = new Map<string, Map<string, SimulationAccuracyPlayer[]>>();
+  const history = new Map<string, Map<NFLFireStat, Map<string, boolean>>>();
   for (const game of [...games].sort((left, right) => Date.parse(right.kickoff) - Date.parse(left.kickoff))) {
     const kickoff = Date.parse(game.kickoff);
     if (!(Date.parse(game.forecastAt) < kickoff && kickoff <= Date.parse(game.settledAt) && Date.parse(game.settledAt) < before)) continue;
     for (const row of game.players) {
-      const appearances = history.get(row.playerId) ?? new Map<string, SimulationAccuracyPlayer[]>();
-      if (appearances.size === 10 && !appearances.has(game.eventId)) continue;
-      const rows = appearances.get(game.eventId) ?? [];
-      if (!rows.some(entry => entry.stat === row.stat)) rows.push(row);
-      appearances.set(game.eventId, rows);
-      history.set(row.playerId, appearances);
+      if (!(row.stat in nflFireStats) || !Number.isFinite(row.actual) || row.displayed === undefined || !Number.isInteger(row.displayed)) continue;
+      const stat = row.stat as NFLFireStat;
+      const stats = history.get(row.playerId) ?? new Map<NFLFireStat, Map<string, boolean>>();
+      const results = stats.get(stat) ?? new Map<string, boolean>();
+      if (results.size >= 10 || results.has(game.eventId)) continue;
+      results.set(game.eventId, row.actual >= row.displayed);
+      stats.set(stat, results);
+      history.set(row.playerId, stats);
     }
   }
   const result: NFLFireHits = {};
-  for (const [id, appearances] of history) {
-    if (appearances.size !== 10) continue;
-    for (const stat of Object.keys(nflFireStats) as NFLFireStat[]) {
-      const comparisons = [...appearances.values()].map(rows => rows.find(row => row.stat === stat));
-      if (comparisons.some(row => !row || !Number.isFinite(row.actual) || !Number.isInteger(row.displayed))) continue;
-      const hits = comparisons.filter(row => row!.actual >= row!.displayed!).length;
-      if (hits >= 8) (result[id] ??= {})[stat] = hits;
+  for (const [id, stats] of history) {
+    for (const [stat, results] of stats) {
+      const record = { count: [...results.values()].filter(Boolean).length, games: results.size };
+      if (qualifiesForNFLFire(record)) (result[id] ??= {})[stat] = record;
     }
   }
   return result;
