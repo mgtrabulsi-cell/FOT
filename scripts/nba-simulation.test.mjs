@@ -228,11 +228,11 @@ test('NBA player tables display whole-number projections without rounding the st
   visit(tree);
   assert.equal(nodes.filter(node => node.props?.role === 'region').length, 1);
   assert.equal(nodes.find(node => node.props?.role === 'region').props['aria-label'], 'Away Team projected player statistics');
-  const homeButton = nodes.find(node => node.type === 'button' && node.props.children === 'HOM');
-  homeButton.props.onClick();
+  const homeButton = () => nodes.find(node => node.type === 'button' && node.props['aria-label'] === `${game.home.abbr} ${game.home.name}`);
+  homeButton().props.onClick();
   tree = render(); nodes.length = 0; visit(tree);
   assert.equal(nodes.find(node => node.props?.role === 'region').props['aria-label'], 'Home Team projected player statistics');
-  assert.equal(nodes.find(node => node.type === 'button' && node.props.children === 'HOM').props['aria-pressed'], true);
+  assert.equal(homeButton().props['aria-pressed'], true);
   const row = nodes.find(node => node.type === 'tr' && node.props.children[0]?.props.children[0] === player.name);
   const values = row.props.children.filter(node => node.type === 'td').map(node => node.props.children);
   assert.equal(values[1], '29'); assert.equal(values[2], '8'); assert.equal(values[3], '7');
