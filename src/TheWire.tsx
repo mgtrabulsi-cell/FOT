@@ -357,7 +357,7 @@ function LatestPlay({ play, game }: { play: NFLLastPlay; game: Game }) {
         {meta && <span className="wire-latest-play-type">{meta}</span>}
       </div>
       <div className="wire-latest-play-body" key={play.id ?? play.text}>
-        {team && <TeamAbbrMark className="wire-latest-play-team" abbr={team.abbr} color={team.color} name={team.name} />}
+        {team && <TeamAbbrMark league="nfl" logo={team.logo} className="wire-latest-play-team" abbr={team.abbr} color={team.color} name={team.name} />}
         <p>{text}</p>
       </div>
       {play.drive && <small className="wire-latest-play-drive">{team ? `${team.abbr} drive` : 'Drive'}: {play.drive}</small>}
@@ -1401,7 +1401,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 return <button key={side} type="button" className={`team-${side}${lost ? ' is-loser' : ''}`}
                   title={team.name} aria-label={`${team.abbr} ${team.name}`}
                   aria-pressed={selectedTeamSide === side} onClick={() => setSelectedTeamSide(side)}>
-                  <TeamAbbrMark league="nfl" logo={team.logo} abbr={team.abbr} />{team.abbr}
+                  <TeamAbbrMark league="nfl" logo={team.logo} abbr={team.abbr} />{team.name || team.abbr}
                 </button>;
               })}
             </div>

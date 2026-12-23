@@ -143,7 +143,7 @@ function playerLastName(name: string) {
 }
 
 function TeamMark({ team, large = false }: { team: Team; large?: boolean }) {
-  return <TeamAbbrMark abbr={team.abbr} color={team.color} name={team.name} large={large} />;
+  return <TeamAbbrMark logo={team.logo} abbr={team.abbr} color={team.color} name={team.name} large={large} />;
 }
 
 function FavoriteStarButton({ favorite, label, onClick }: { favorite: boolean; label: string; onClick: () => void }) {

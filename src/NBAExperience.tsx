@@ -169,7 +169,7 @@ function TableScroll({ children, label }: { children: ReactNode; label: string }
   return <div {...drag} className="nba-table-scroll" tabIndex={0} role="region" aria-label={label}>{children}</div>;
 }
 function TeamHeading({ team, favorites, toggle }: { team: Team; favorites: FavoriteTarget[]; toggle: Props['onToggleFavorite'] }) {
-  return <header className="nba-team-heading"><TeamAbbrMark abbr={team.abbr} color={team.color} name={team.name} /><div><h3>{team.name}</h3>{team.record && <small>{team.record}</small>}</div><FavoriteButton target={nbaTeamFavorite(team)} favorites={favorites} toggle={toggle} /></header>;
+  return <header className="nba-team-heading"><TeamAbbrMark league="nba" logo={team.logo} abbr={team.abbr} color={team.color} name={team.name} /><div><h3>{team.name}</h3>{team.record && <small>{team.record}</small>}</div><FavoriteButton target={nbaTeamFavorite(team)} favorites={favorites} toggle={toggle} /></header>;
 }
 function Comparison({ away, home, awayStats, homeStats }: { away: Team; home: Team; awayStats: NBATeamStat[]; homeStats: NBATeamStat[] }) {
   const keys = [...new Set([...awayStats, ...homeStats].map((stat) => stat.name))];
@@ -218,7 +218,7 @@ function LatestPlay({ play, game }: { play: NBAPlay; game: Game }) {
   const team = play.teamId === game.away.id ? game.away : play.teamId === game.home.id ? game.home : null;
   return <section className={`wire-latest-play${play.scoring ? ' is-scoring' : ''}`} aria-label="Latest play" aria-live="polite" aria-atomic="true">
     <div className="wire-latest-play-head"><span className="wire-latest-play-label"><i aria-hidden="true" />Latest play</span><span className="wire-latest-play-type">{play.periodLabel || (play.period > 4 ? `OT${play.period - 4}` : play.period > 0 ? `Q${play.period}` : 'Period unavailable')}{play.clock ? ` · ${play.clock}` : ''}</span></div>
-    <div className="wire-latest-play-body" key={play.id}>{team && <TeamAbbrMark className="wire-latest-play-team" abbr={team.abbr} color={team.color} name={team.name} />}<p>{play.text}</p></div>
+    <div className="wire-latest-play-body" key={play.id}>{team && <TeamAbbrMark league="nba" logo={team.logo} className="wire-latest-play-team" abbr={team.abbr} color={team.color} name={team.name} />}<p>{play.text}</p></div>
     <small className="wire-latest-play-drive">{game.away.abbr} {play.awayScore ?? '—'} – {play.homeScore ?? '—'} {game.home.abbr}</small>
   </section>;
 }
@@ -337,7 +337,7 @@ function NBADirectory({ teams, season, query, favorites, toggle, open, live, sav
     <ResourceMessage {...resource} data={displayed} /><ResourceMessage {...scoring} loading={false} />
     {scoring.loading && !scoring.data && resource.data && <p className="nfl-data-note" role="status">Updating scoring averages… Players are ready to open.</p>}
     {sort === 'ppg' && scoring.data && <p className="nfl-data-note">Season PPG · highest to lowest · unavailable averages last.{scoring.data.failed.length > 0 && <> Some scoring averages could not be refreshed. <button type="button" onClick={scoring.retry}>Retry averages</button></>}</p>}
-    <div className="nfl-directory-grid">{groups.map((group, index) => <section className="nfl-directory-team" key={group.team.id}><header><TeamAbbrMark abbr={group.team.abbr} color={group.team.color} name={group.team.name} /><span><b>{group.team.name}</b><small>{teams.length === 2 ? index === 0 ? 'AWAY TEAM' : 'HOME TEAM' : 'NBA TEAM'}{group.team.record ? ` · ${group.team.record}` : ''}</small></span><FavoriteButton target={nbaTeamFavorite(group.team)} favorites={favorites} toggle={toggle} /></header>
+    <div className="nfl-directory-grid">{groups.map((group, index) => <section className="nfl-directory-team" key={group.team.id}><header><TeamAbbrMark league="nba" logo={group.team.logo} abbr={group.team.abbr} color={group.team.color} name={group.team.name} /><span><b>{group.team.name}</b><small>{teams.length === 2 ? index === 0 ? 'AWAY TEAM' : 'HOME TEAM' : 'NBA TEAM'}{group.team.record ? ` · ${group.team.record}` : ''}</small></span><FavoriteButton target={nbaTeamFavorite(group.team)} favorites={favorites} toggle={toggle} /></header>
       <div className="nfl-directory-player-list">{group.players.map((player) => <div className="nfl-directory-player" key={player.id}><button type="button" className="nfl-directory-player-main" aria-label={`View ${player.name} stats`} onClick={() => open(player, group.team, displayedSeason)}><span><b>{player.name}</b><small>{player.position}{player.jersey ? ` · #${player.jersey}` : ''}{!usingLastList && scoring.data && ` · ${format(scoring.data.averages[player.id])} PPG`}</small></span></button><FavoriteButton target={nbaPlayerFavorite(player, group.team)} favorites={favorites} toggle={toggle} />      </div>)}</div>{!group.players.length && <p className="nfl-empty-note" role="status">{query.trim() || position !== 'All' ? 'No players match these filters.' : resource.loading ? 'Updating this team’s player list…' : resource.error ? 'This team’s player list could not be refreshed. Retry above.' : 'No roster players are available for this team yet.'}</p>}
     </section>)}</div></>;
 }
@@ -563,7 +563,7 @@ export default function NBAExperience({ mode, games, teamPicks = {}, previousGam
       {tab === 'players' && boxTeam && <><div className="sim-team-switch" role="group" aria-label="Box score team">
         {[game.away, game.home].map(side => <button type="button" key={side.id} title={side.name}
           aria-label={`${side.abbr} ${side.name}`} aria-pressed={boxTeam.id === side.id} onClick={() => setBoxTeamId(side.id)}>
-          <TeamAbbrMark league="nba" logo={side.logo} abbr={side.abbr} />{side.abbr}
+          <TeamAbbrMark league="nba" logo={side.logo} abbr={side.abbr} />{side.name || side.abbr}
         </button>)}
       </div>
         {upcoming ? <><p className="nba-note">Pregame rosters · open a player for actual season statistics. Starters are not confirmed.</p><Roster key={`${boxTeam.id}:${game.seasonYear}`} team={boxTeam} season={game.seasonYear} query={query} favorites={favorites} toggle={onToggleFavorite} open={openPlayer} /></> : <PlayerBox key={boxTeam.id} team={boxTeam} box={currentSummary?.teams.find((item) => item.id === boxTeam.id)} favorites={favorites} toggle={onToggleFavorite} open={openPlayer} live={game.status === 'LIVE'} />}

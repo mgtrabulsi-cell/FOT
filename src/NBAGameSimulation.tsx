@@ -178,7 +178,7 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
           title={game[side].name} aria-label={`${game[side].abbr} ${game[side].name}`}
           onClick={() => setSelection({ eventId: game.eventId, side })}>
           <TeamAbbrMark league="nba" logo={game[side].logo} abbr={game[side].abbr} />
-          {game[side].abbr}
+          {game[side].name || game[side].abbr}
         </button>)}
       </div>
       <DraggableTabs className="nfl-player-stat-tabs" ariaLabel="NBA projected player statistics" selected={stat} onSelect={setStat}

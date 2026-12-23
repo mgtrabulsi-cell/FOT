@@ -224,7 +224,7 @@ export default function NFLGameSimulationPanel({ game, initialSimulation, onFore
             title={team.name} aria-label={`${team.abbr} ${team.name}`}
             aria-pressed={selectedTeam.id === team.id} onClick={() => setSelectedTeamId(team.id)}>
             <TeamAbbrMark league="nfl" logo={team.id === game.home.id ? game.home.logo : game.away.logo} abbr={team.abbr} />
-            {team.abbr}
+            {team.name || team.abbr}
           </button>)}
         </div>}
       {scenario?.home && scenario.away && selectedTeam && displayed?.evidenceMode !== 'team-only' && <div className="nfl-simulation-teams wire-simulation-box">
