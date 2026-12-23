@@ -7,7 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { nbaAvailabilityKey, nbaDailyPerformers, nbaSimulationBox, nbaSimulationRoster, nbaSimulationSchedule,
   nbaSimulationVersion, readNBAGameSimulation, readNBASimulationGame, simulateNBAGame } from '../supabase/functions/_shared/nbaSimulation.ts';
 import { advanceNBASimulation } from '../supabase/functions/_shared/nbaSimulationSources.ts';
-import { loadNBAGameSimulation, readNBASimulationScope, settleNBAGameSimulations, warmNBAGameSimulations } from '../supabase/functions/_shared/nbaSimulationBackend.ts';
+import { addNBAProjectionHits, loadNBAGameSimulation, readNBASimulationScope, settleNBAGameSimulations, warmNBAGameSimulations } from '../supabase/functions/_shared/nbaSimulationBackend.ts';
 import { learnAdjustment } from '../supabase/functions/_shared/gamewireLearning.ts';
 import * as nbaModel from '../supabase/functions/_shared/nbaSimulation.ts';
 
@@ -200,6 +200,7 @@ test('NBA player tables display whole-number projections without rounding the st
   player.stats.rebounds.mean = 8.3;
   player.stats.assists.mean = 6.8;
   player.stats.pra.mean = 43.8;
+  player.lastTenHits = { pra: 8, points: 7 };
   player.stats.threePointers = { mean: 3.7, p10: 1.2, p90: 5.6 };
   const slots = [];
   let cursor = 0;
@@ -233,6 +234,12 @@ test('NBA player tables display whole-number projections without rounding the st
   tree = render(); nodes.length = 0; visit(tree);
   assert.equal(nodes.find(node => node.props?.role === 'region').props['aria-label'], 'Home Team projected player statistics');
   assert.equal(homeButton().props['aria-pressed'], true);
+  const flames = () => nodes.filter(node => node.props?.className === 'nba-projection-flame');
+  assert.equal(flames().length, 1);
+  assert.match(flames()[0].props.title, /PRA projection in 8 of the last 10/);
+  nodes.find(node => node.props?.ariaLabel === 'NBA projected player statistics').props.onSelect('points');
+  tree = render(); nodes.length = 0; visit(tree);
+  assert.equal(flames().length, 0);
   const row = nodes.find(node => node.type === 'tr' && node.props.children[0]?.props.children[0] === player.name);
   const values = row.props.children.filter(node => node.type === 'td').map(node => node.props.children);
   assert.equal(values[1], '29'); assert.equal(values[2], '8'); assert.equal(values[3], '7');
@@ -272,6 +279,23 @@ test('NBA three-pointers retain real zeroes, reject invalid made/attempted pairs
   const thin = observations();
   thin.filter(row => row.teamId === '1').slice(0, 2).forEach(row => row.players['110'].threePointers = 3);
   assert.ok(simulateNBAGame(game, thin, roster, now).home.players.find(p => p.id === '110').stats.threePointers.mean > 0);
+});
+test('NBA last ten compares displayed pregame projections by stat, skipping DNPs and duplicates', async () => {
+  const forecast = simulateNBAGame(game, observations(), roster, now);
+  const player = forecast.home.players[0];
+  const history = Array.from({ length: 12 }, (_, index) => ({
+    event_id: String(index), event_start: new Date(now - (index + 1) * 86400000).toISOString(),
+    forecast_at: new Date(now - (index + 2) * 86400000).toISOString(), settled_at: new Date(now - 1000).toISOString(),
+    payload: { home: { id: '1', players: [{ id: player.id, stats: { points: { mean: 25.4 }, rebounds: { mean: 7 }, pra: { mean: 35 } } }] } },
+    actuals: { home: { id: '1', players: { [player.id]: { minutes: index === 0 ? 0 : 32, points: index <= 8 || index === 11 ? 25 : 0, rebounds: index <= 7 ? 7 : 6, assists: 5 } } }, away: { players: {} } },
+  }));
+  await addNBAProjectionHits(forecast, history.slice(0, 10));
+  assert.equal(player.lastTenHits, undefined);
+  await addNBAProjectionHits(forecast, [...Array(150).fill(history[1]), ...history.slice(0, 10)], async offset => {
+    assert.equal(offset, 160);
+    return history.slice(10);
+  });
+  assert.deepEqual(player.lastTenHits, { points: 8, rebounds: 7, pra: 8 });
 });
 test('NBA crowded rotations preserve established minutes before bench minutes within the team budget', () => {
   const rows = observations();

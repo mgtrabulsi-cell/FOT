@@ -17,6 +17,15 @@ import { renderNBAMatchupGraphic, renderNBASimRecap } from './services/nbaMatchu
 import type { Game } from './services/sportsData';
 
 const value = (n: number) => Math.round(n).toString();
+function projectionFlame(player: NBAPlayerProjection, stat: keyof NonNullable<NBAPlayerProjection['lastTenHits']>) {
+  const hits = player.lastTenHits?.[stat];
+  if (!player.stats[stat] || hits === undefined || !Number.isInteger(hits) || hits < 8 || hits > 10) return null;
+  const label = stat === 'threePointers' ? '3PM' : stat === 'pra' ? 'PRA' : stat;
+  const description = `Matched or exceeded GameWire's ${label} projection in ${hits} of the last 10 games played`;
+  return <span className="nba-projection-flame" role="img" aria-label={description} title={description}>
+    <img src="/projection-flame.svg" width="16" height="19" alt="" />{hits}/10
+  </span>;
+}
 const stamp = (time: string) => new Date(time).toLocaleString();
 const line = (player: NBAPlayerProjection) => `${value(player.stats.points.mean)} PTS / ${value(player.stats.rebounds.mean)} REB / ${value(player.stats.assists.mean)} AST`;
 function NBAGraphicDownload({ generate, ...props }: Omit<ComponentProps<typeof ResultsGraphicDownload>, 'generate'> & {
@@ -189,7 +198,7 @@ export default function NBAGameSimulation({ game, forecast: savedForecast, error
         <div className="nba-table-scroll wire-box-scroll" role="region" aria-label={`${team.name} projected player statistics`} tabIndex={0}>
           <table className="nba-table wire-projected-table"><thead><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th><th>PRA</th>{stat !== 'pra' && <th>{stat === 'threePointers' ? '3PM' : stat.toUpperCase()} P10–P90</th>}</tr></thead>
             <tbody>{[...team.players].sort((a, b) => (b.stats[stat]?.mean ?? -1) - (a.stats[stat]?.mean ?? -1) || a.id.localeCompare(b.id)).map(player =>
-              <tr key={player.id}><th scope="row">{player.name}<small>{player.position} · {player.status}</small></th>
+              <tr key={player.id}><th scope="row">{player.name}{projectionFlame(player, stat)}<small>{player.position} · {player.status}</small></th>
                 <td>{value(player.stats.minutes.mean)}</td><td>{value(player.stats.points.mean)}</td><td>{value(player.stats.rebounds.mean)}</td><td>{value(player.stats.assists.mean)}</td>
                 <td>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>}</td>
                 <td><b>{value(player.stats.pra.mean)}</b></td>{stat !== 'pra' && <td>{player.stats[stat] ? `${value(player.stats[stat]!.p10)}–${value(player.stats[stat]!.p90)}` : <span aria-label="No verified 3PM data">—</span>}</td>}</tr>)}</tbody></table>

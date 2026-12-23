@@ -43,10 +43,56 @@ export async function loadNBAGameSimulation(admin: SupabaseClient, scope: NBASim
     seasonType: 2, home: { id: scope.homeTeamId, name: '', abbr: '' }, away: { id: scope.awayTeamId, name: '', abbr: '' } }, now),
     stage: 'Queued · waiting for verified NBA matchup and historical stats' };
 }
-async function loadLearning(admin: SupabaseClient, now: number): Promise<NBASimulationLearning> {
-  const rows = await admin.from('gamewire_nba_forecasts').select('event_id,event_start,forecast_at,settled_at,payload,actuals')
+type SettledGame = { event_id: string; event_start: string; forecast_at: string; settled_at: string; payload: NBAGameSimulation; actuals: NBAActuals | null };
+
+export async function addNBAProjectionHits(result: NBAGameSimulation, history: SettledGame[], older?: (offset: number) => Promise<SettledGame[]>) {
+  const players = new Map([...(result.home?.players ?? []), ...(result.away?.players ?? [])].map(player => [player.id, player]));
+  for (const player of players.values()) delete player.lastTenHits;
+  const appearances = new Map<string, Set<string>>();
+  const stats = ['pra', 'points', 'rebounds', 'assists', 'threePointers'] as const;
+  const visit = (row: SettledGame) => {
+    const start = Date.parse(row.event_start);
+    if (!row.actuals || row.event_id === result.eventId || !(start < Date.parse(result.kickoff)) ||
+      !(Date.parse(row.settled_at) <= Date.parse(result.forecastAt ?? ''))) return;
+    for (const side of ['home', 'away'] as const) {
+      const team = row.payload[side];
+      for (const [id, actual] of Object.entries(row.actuals[side].players)) {
+        const player = players.get(id);
+        if (!player || !(actual.minutes > 0)) continue;
+        const games = appearances.get(id) ?? new Set<string>();
+        if (games.size >= 10 || games.has(row.event_id)) continue;
+        games.add(row.event_id);
+        appearances.set(id, games);
+        const previous = team?.id === row.actuals[side].id && Date.parse(row.forecast_at) < start
+          ? team.players.find(candidate => candidate.id === id) : undefined;
+        const hits = player.lastTenHits ??= {};
+        for (const stat of stats) {
+          const mean = previous?.stats[stat]?.mean;
+          const value = stat === 'pra' ? actual.points + actual.rebounds + actual.assists : actual[stat];
+          if (mean === undefined || value === undefined || !Number.isFinite(mean) || !Number.isFinite(value)) delete hits[stat];
+          else if (games.size === 1 || hits[stat] !== undefined) hits[stat] = (hits[stat] ?? 0) + Number(value >= Math.round(mean));
+        }
+      }
+    }
+  };
+  history.forEach(visit);
+  let offset = history.length;
+  while (older && history.length === historySize && [...players.keys()].some(id => appearances.get(id)?.size !== 10)) {
+    history = await older(offset);
+    history.forEach(visit);
+    offset += history.length;
+  }
+  for (const player of players.values()) if (appearances.get(player.id)?.size !== 10) delete player.lastTenHits;
+}
+
+const historySize = 160;
+function settledHistory(admin: SupabaseClient, now: number, offset: number) {
+  return admin.from('gamewire_nba_forecasts').select('event_id,event_start,forecast_at,settled_at,payload,actuals')
     .eq('model_version', nbaSimulationVersion).not('settled_at', 'is', null).lt('settled_at', new Date(now).toISOString())
-    .order('event_start', { ascending: false }).limit(160);
+    .order('event_start', { ascending: false }).order('event_id').range(offset, offset + historySize - 1);
+}
+async function loadLearning(admin: SupabaseClient, now: number): Promise<{ learning: NBASimulationLearning; history: SettledGame[] }> {
+  const rows = await settledHistory(admin, now, 0);
   if (rows.error) throw new Error('Could not load verified NBA simulation learning history.');
   const score: LearningSample[] = [], pra: LearningSample[] = [];
   for (const row of rows.data ?? []) {
@@ -62,7 +108,7 @@ async function loadLearning(admin: SupabaseClient, now: number): Promise<NBASimu
     });
     if (pairs.length) pra.push({ ...sample, prediction: pairs[0].prediction, actual: pairs[0].actual, observations: pairs });
   }
-  return { score: learnAdjustment(score, 'stat', now), pra: learnAdjustment(pra, 'stat', now) };
+  return { learning: { score: learnAdjustment(score, 'stat', now), pra: learnAdjustment(pra, 'stat', now) }, history: rows.data ?? [] };
 }
 export async function runNBAGameSimulation(admin: SupabaseClient, eventId: string, get: Get, now = Date.now()) {
   const token = crypto.randomUUID();
@@ -104,8 +150,14 @@ export async function runNBAGameSimulation(admin: SupabaseClient, eventId: strin
         },
       };
       if (!job || Date.parse(job.createdAt) < now - 10 * 60000) job = await prepareNBASimulation(game, get, cache, now);
-      const learning = await loadLearning(admin, now);
+      const { learning, history } = await loadLearning(admin, now);
       result = (await advanceNBASimulation(game, job, get, cache, roster, now, learning)).result;
+      if (result.status === 'ready') {
+        await addNBAProjectionHits(result, history, async offset => {
+          const older = await settledHistory(admin, now, offset);
+          return older.data ?? [];
+        });
+      }
     }
     if (result.status === 'ready') {
       const verified = readNBASimulationGame(await get(`${nbaSimulationSite}/summary?event=${eventId}`), eventId);

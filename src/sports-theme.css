@@ -897,6 +897,10 @@ body:has(.gamewire-shell) {
 .gamewire-shell .wire-projected-table :is(th, td) { padding: 7px 8px; }
 .gamewire-shell .wire-projected-table tbody th { text-align: left; min-width: 132px; white-space: normal; overflow-wrap: anywhere; }
 .gamewire-shell .wire-projected-table tbody th small { display: block; color: #b7c8e8; font-size: 10px; }
+.nba-projection-flame {
+  display: inline-flex; align-items: center; vertical-align: middle; gap: 2px; margin-left: 4px;
+  color: #ffce72; font: 800 11px/1 'DM Sans', 'Segoe UI', sans-serif; white-space: nowrap;
+}
 .gamewire-shell .wire-projected-table th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 #344d72; }
 .gamewire-shell .wire-nba-box .nba-box-group th { padding-block: 8px; }
 

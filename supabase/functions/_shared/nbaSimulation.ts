@@ -15,6 +15,7 @@ export type NBAObservation = { id: string; date: string; season: number; home: b
 export type NBASimulationPlayer = { id: string; name: string; teamId: string; position: string; status: string; excluded: boolean };
 export type NBARange = { mean: number; p10: number; p90: number };
 export type NBAPlayerProjection = NBASimulationPlayer & { games: number; limited: boolean;
+  lastTenHits?: Partial<Record<'points' | 'rebounds' | 'assists' | 'pra' | 'threePointers', number>>;
   stats: Record<'points' | 'rebounds' | 'assists' | 'minutes' | 'pra', NBARange> & { threePointers?: NBARange };
   matchup: string };
 export type NBATeamProjection = NBASimulationTeam & { score: NBARange; winProbability: number; players: NBAPlayerProjection[];
