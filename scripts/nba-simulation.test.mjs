@@ -330,6 +330,28 @@ test('NBA supported recent form and role increase main forecasts while a neutral
   assert.ok(raised.stats.minutes.mean > baseline.stats.minutes.mean);
   assert.match(raised.matchup, /Recent-form adjustments PTS [1-9]/);
 });
+test('NBA teammate absences never filter recent appearances for either roster', () => {
+  const rows = observations(), players = structuredClone(roster);
+  for (const team of [game.home, game.away]) {
+    const absent = players.find(player => player.teamId === team.id);
+    absent.excluded = true;
+    absent.status = 'Out';
+    rows.filter(row => row.teamId === team.id).forEach((row, index) => {
+      row.completePlayers = true;
+      if (index >= 4) delete row.players[absent.id];
+      for (const line of Object.values(row.players)) line.minutes = index < 4 ? 30 : 12;
+    });
+  }
+  const result = simulateNBAGame(game, rows, players, now);
+  for (const team of [result.home, result.away]) {
+    assert.deepEqual(team.players.map(player => player.id).sort(), players.filter(player => !player.excluded && player.teamId === team.id).map(player => player.id).sort());
+    for (const player of team.players) {
+      assert.equal(player.games, 12);
+      assert.ok(player.stats.minutes.mean > 25);
+      assert.match(player.matchup, /Opponent defense uses 8 verified complete games/);
+    }
+  }
+});
 test('NBA opposing rotation absences change personal PRA only with enough verified complete without-player games', () => {
   const rows = observations(), players = structuredClone(roster);
   rows.filter(row => row.teamId === '2').forEach((row, i) => {

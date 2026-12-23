@@ -229,7 +229,7 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
     if (!out.length) return rows;
     const matched = rows.filter(row => row.completePlayers && out.every(player => !row.players[player.id]));
     if (matched.length >= 8) {
-      warnings.push(`${team.abbr}: scoring and role samples use ${matched.length} fully accounted games without the currently out rotation players.`);
+      warnings.push(`${team.abbr}: team scoring and defense use ${matched.length} fully accounted games without the currently out rotation players.`);
       return matched;
     }
     warnings.push(`${team.abbr}: insufficient verified games without the currently out rotation players. Team scoring has no injury-specific adjustment; named player projections still exclude them.`);
@@ -316,7 +316,7 @@ export function simulateNBAGame(game: NBASimulationGame, observations: NBAObserv
       ? ` Opponent defense uses ${opponent.length} verified complete games matching reported rotation absences.` : '';
     return { candidates, pointsFactor, reboundsFactor, assistsFactor, threesFactor, injuryContext };
   };
-  const hp = preparePlayers(homePool, awayPool, game.home), ap = preparePlayers(awayPool, homePool, game.away);
+  const hp = preparePlayers(home, awayPool, game.home), ap = preparePlayers(away, homePool, game.away);
   let homeWins = 0;
   for (let run = 0; run < nbaSimulationRuns; run++) {
     const h = pickHome(), a = pickAway(), pace = (h.possessions + a.possessions) / 2;
