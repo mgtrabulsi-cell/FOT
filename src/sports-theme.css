@@ -740,7 +740,17 @@ body:has(.gamewire-shell) {
 .nba-fire-list li > div:not(:first-child) { text-align: right; }
 .nba-fire-list li b { color: #ffcb79; font-size: 17px; }
 .nba-fire-list li > div:nth-child(3) b { color: #57d2ff; }
-.nba-fire-stats { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; max-width: 340px; color: #c5d5f3; font-weight: 700; }
+.nba-fire-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 8px; border-top: 1px solid #344d72; color: #fff; font-size: 16px; font-weight: 700; }
+.nba-fire-stats > span { text-align: center; }
+.nba-fire-stats > span + span { border-left: 1px solid #344d72; }
+.nba-fire-list .nba-fire-stats small { color: #e4ecfc; font-weight: 700; }
+.nba-fire-list li > small { text-align: right; }
+.nba-fire-list li > .nfl-fire-stat:not(:first-child) {
+  grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center;
+  padding-top: 6px; border-top: 1px solid #344d72; color: #fff; font-size: 14px;
+}
+.nfl-fire-stat span { text-align: left; }
+.nba-fire-list .nfl-fire-stat b:last-child { color: #fff; }
 .gamewire-shell .wire-pregame-mode button {
   min-height: 36px; min-width: 101px; padding: 6px 16px; border: 1px solid #15243b; border-radius: 12px;
   background: #101a2d; color: #d3ddf2; font: 500 12px/1.2 'DM Sans', 'Segoe UI', sans-serif; box-shadow: none;

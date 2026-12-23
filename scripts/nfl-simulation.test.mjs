@@ -14,8 +14,41 @@ import { archivePlayerForecast } from '../supabase/functions/_shared/gamewireFor
 import { scoreboardPicks } from '../supabase/functions/_shared/gamewaireScoreboard.ts';
 import { advanceSimulation, prepareSimulation } from '../supabase/functions/_shared/nflSimulationSources.ts';
 import { withTeamPositionEstimates } from '../supabase/functions/_shared/nflSimulationEstimates.ts';
-import { loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../supabase/functions/_shared/nflSimulationBackend.ts';
-import { buildSimulationAccuracy, compareSimulationAccuracy, readSimulationAccuracyScope, readSimulationAccuracyReport } from '../supabase/functions/_shared/nflSimulationAccuracy.ts';
+import { loadNFLFireHits, loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../supabase/functions/_shared/nflSimulationBackend.ts';
+import { buildSimulationAccuracy, compareSimulationAccuracy, nflFireHits, readSimulationAccuracyScope, readSimulationAccuracyReport } from '../supabase/functions/_shared/nflSimulationAccuracy.ts';
+
+import { nflReceivingLeaders } from '../src/services/nflReceivingLeaders.ts';
+
+test('NFL On Fire groups qualifying categories with the displayed weekly projections', () => {
+  const { initial, kickoff } = backendFixture({ ready: true });
+  const scenario = initial.scenarios.find(row => row.home && row.away);
+  const forecast = simulationWithQBSelection(initial, scenario.id);
+  const box = roundedSimulationBox(scenario.home);
+  const player = scenario.home.players.find(row => box.players[row.id].receptions > 0 && box.players[row.id].receivingYards > 0);
+  const slate = [{ eventId: forecast.eventId, date: kickoff, home: scenario.home, away: scenario.away }];
+  const forecasts = { [forecast.eventId]: forecast };
+  const result = nflReceivingLeaders(slate, forecasts, { [player.id]: { receptions: 8, receivingYards: 10, rushingYards: 7 } });
+  assert.deepEqual(result.leaders, nflReceivingLeaders(slate, forecasts).leaders);
+  assert.equal(result.onFire.length, 1);
+  assert.deepEqual(result.onFire[0].stats, [
+    { label: 'Receiving yards', count: 10, projected: box.players[player.id].receivingYards },
+    { label: 'Receptions', count: 8, projected: box.players[player.id].receptions },
+  ]);
+});
+
+test('NFL On Fire grades each displayed stat separately over ten distinct prior appearances', () => {
+  const before = Date.parse('2026-12-20T12:00:00Z');
+  const games = Array.from({ length: 12 }, (_, index) => {
+    const kickoff = before - index * 86400000;
+    return { eventId: String(index), kickoff: new Date(kickoff).toISOString(), forecastAt: new Date(kickoff - 1000).toISOString(),
+      settledAt: new Date(kickoff + 1000).toISOString(), players: Object.entries({ receptions: 8, receivingYards: 7, rushingYards: 9, passingYards: 10 })
+        .map(([stat, threshold]) => ({ playerId: '42', stat, projected: 4.4, displayed: 4, actual: index > 0 && index <= threshold ? 4 : 3 })) };
+  });
+  assert.deepEqual(nflFireHits([...games].reverse(), before), { 42: { receptions: 8, rushingYards: 9, passingYards: 10 } });
+  assert.deepEqual(nflFireHits([...games.slice(1, 10), games[1]], before), {});
+  games[1].players.shift();
+  assert.deepEqual(nflFireHits(games, before), { 42: { rushingYards: 9, passingYards: 10 } });
+});
 import { loadSimulationLearning, neutralSimulationLearning, simulationLearningBaselines } from '../supabase/functions/_shared/nflSimulationLearning.ts';
 import { readOvertimeDrives, simulateOvertime, validateOvertimeEvidence } from '../supabase/functions/_shared/nflSimulationOvertime.ts';
 import { PGlite } from '@electric-sql/pglite';
@@ -714,10 +747,12 @@ test('Accuracy archive API is read-only, keeps the current model, reports pendin
   const admin = { from(table) {
     assert.equal(table, 'gamewire_game_forecasts');
     const query = { select() { return this; }, in() { return this; }, order() { return this; },
+      lt() { return this; }, async range() { return { data: [row], error: null }; },
       async limit(n) { assert.equal(n, 160); return { data: [row], error: null }; } };
     return query;
   }, rpc() { throw new Error('Accuracy must never mutate or generate forecasts'); } };
   const report = await loadNFLSimulationAccuracy(admin, scope, cutoff);
+  assert.deepEqual(await loadNFLFireHits(admin, cutoff, cutoff), {});
   assert.equal(report.games.length, 1);
   assert.equal(readSimulationAccuracyReport(report, scope), report);
   assert.equal(buildSimulationAccuracy(scope, [{ ...row, settled_at: null }], cutoff).pending, 1);

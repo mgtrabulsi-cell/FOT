@@ -29,6 +29,36 @@ export type SimulationAccuracyGame = {
   error: number; players: SimulationAccuracyPlayer[]; issues: string[]; overtime?: boolean; regulationOnly?: boolean;
 };
 export type SimulationAccuracyReport = { games: SimulationAccuracyGame[]; issues: string[]; pending: number };
+export const nflFireStats = { receptions: 'Receptions', receivingYards: 'Receiving yards', rushingYards: 'Rushing yards', passingYards: 'Passing yards' } as const;
+export type NFLFireStat = keyof typeof nflFireStats;
+export type NFLFireHits = Record<string, Partial<Record<NFLFireStat, number>>>;
+
+export function nflFireHits(games: SimulationAccuracyGame[], before: number): NFLFireHits {
+  const history = new Map<string, Map<string, SimulationAccuracyPlayer[]>>();
+  for (const game of [...games].sort((left, right) => Date.parse(right.kickoff) - Date.parse(left.kickoff))) {
+    const kickoff = Date.parse(game.kickoff);
+    if (!(Date.parse(game.forecastAt) < kickoff && kickoff <= Date.parse(game.settledAt) && Date.parse(game.settledAt) < before)) continue;
+    for (const row of game.players) {
+      const appearances = history.get(row.playerId) ?? new Map<string, SimulationAccuracyPlayer[]>();
+      if (appearances.size === 10 && !appearances.has(game.eventId)) continue;
+      const rows = appearances.get(game.eventId) ?? [];
+      if (!rows.some(entry => entry.stat === row.stat)) rows.push(row);
+      appearances.set(game.eventId, rows);
+      history.set(row.playerId, appearances);
+    }
+  }
+  const result: NFLFireHits = {};
+  for (const [id, appearances] of history) {
+    if (appearances.size !== 10) continue;
+    for (const stat of Object.keys(nflFireStats) as NFLFireStat[]) {
+      const comparisons = [...appearances.values()].map(rows => rows.find(row => row.stat === stat));
+      if (comparisons.some(row => !row || !Number.isFinite(row.actual) || !Number.isInteger(row.displayed))) continue;
+      const hits = comparisons.filter(row => row!.actual >= row!.displayed!).length;
+      if (hits >= 8) (result[id] ??= {})[stat] = hits;
+    }
+  }
+  return result;
+}
 export function strongSimulationPerformances(report: SimulationAccuracyReport) {
   const categories = [
     { label: 'Receiving', yards: 'receivingYards', touchdowns: 'receivingTouchdowns', minimumYards: 50, minimumTouchdowns: 1 },

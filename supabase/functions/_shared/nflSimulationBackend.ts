@@ -6,7 +6,7 @@ import { advanceSimulation, prepareSimulation } from './nflSimulationSources.ts'
 import type { SimulationCache, SimulationJob } from './nflSimulationSources.ts';
 import { currentBotWeek, readBotWeek } from './gamewireBot.ts';
 import { loadSimulationLearning } from './nflSimulationLearning.ts';
-import { buildSimulationAccuracy } from './nflSimulationAccuracy.ts';
+import { buildSimulationAccuracy, nflFireHits, type SimulationAccuracyGame } from './nflSimulationAccuracy.ts';
 import type { SimulationAccuracyScope } from './nflSimulationAccuracy.ts';
 import { applySimulationQBMatchup, confirmedSimulationMatchupChanged, confirmedSimulationQBs, simulationLockLead, simulationQBChoices } from './nflSimulationMatchup.ts';
 
@@ -52,6 +52,31 @@ async function savedOvertimeFinal(admin: SupabaseClient, saved: NFLGameSimulatio
     return { ...saved, warnings: [...saved.warnings, `Modeled OT final unavailable: ${cause instanceof Error ? cause.message : 'Original pregame evidence could not be verified.'} No tied final or invented winner is substituted.`] };
   }
 }
+export async function loadNFLFireHits(admin: SupabaseClient, before: number, now = Date.now()) {
+  const games: SimulationAccuracyGame[] = [];
+  const seen = new Set<string>();
+  const cutoff = new Date(Math.min(before, now)).toISOString();
+  const batchSize = 24;
+  for (let offset = 0; ; offset += batchSize) {
+    const saved = await admin.from('gamewire_game_forecasts').select('event_id,event_start,payload,actuals,settled_at,model_version')
+      .in('model_version', readableNFLSimulationVersions).lt('event_start', cutoff).lt('settled_at', cutoff)
+      .order('event_start', { ascending: false }).order('event_id').order('model_version', { ascending: false })
+      .range(offset, offset + batchSize - 1);
+    if (saved.error) throw new Error('Could not load NFL projection history.');
+    for (const row of saved.data ?? []) {
+      if (seen.has(row.event_id)) continue;
+      seen.add(row.event_id);
+      const forecast = row.payload as NFLGameSimulation;
+      const scenario = forecast.scenarios.find(entry => entry.home && entry.away);
+      if (!scenario?.home || !scenario.away) continue;
+      const scope = { eventId: row.event_id, kickoff: row.event_start, homeTeamId: scenario.home.id, awayTeamId: scenario.away.id };
+      games.push(...buildSimulationAccuracy([scope], [row], now).games);
+    }
+    if (!saved.data || saved.data.length < batchSize) break;
+  }
+  return nflFireHits(games, before);
+}
+
 export async function loadNFLSimulationAccuracy(admin: SupabaseClient, scopes: SimulationAccuracyScope[], now = Date.now()) {
   const saved = await admin.from('gamewire_game_forecasts').select('event_id,event_start,payload,actuals,settled_at,model_version')
     .in('event_id', scopes.map(row => row.eventId)).in('model_version', readableNFLSimulationVersions)

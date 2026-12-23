@@ -50,9 +50,23 @@ import type { TeamComparisonRank, TeamComparisonRanks } from './services/teamCom
 
 import type { WireTeamPicks } from './services/wireTeamPicks';
 
-function NFLReceivingLeaders({ games, forecasts }: { games: Parameters<typeof nflReceivingLeaders>[0]; forecasts: Parameters<typeof nflReceivingLeaders>[1] }) {
-  const { ready, leaders } = nflReceivingLeaders(games, forecasts);
-  return <details className="nba-simulation-leaders">
+export function NFLReceivingLeaders({ games, forecasts, guest }: { games: Parameters<typeof nflReceivingLeaders>[0]; forecasts: Parameters<typeof nflReceivingLeaders>[1]; guest: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState<Parameters<typeof nflReceivingLeaders>[2]>();
+  const [failed, setFailed] = useState(false);
+  const before = Math.min(...games.map(game => Date.parse(game.date)));
+  useEffect(() => {
+    if (!open || guest || history || !Number.isFinite(before)) return;
+    const controller = new AbortController();
+    setFailed(false);
+    void import('./services/gamewireBot').then(service => service.loadNFLFireHits(new Date(before).toISOString(), controller.signal))
+      .then(result => { if (!controller.signal.aborted) setHistory(result); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [open, guest, before, history]);
+  const { ready, leaders, onFire } = nflReceivingLeaders(games, forecasts, open && !guest ? history : undefined);
+  return <div className="nba-slate-tools">
+  <details name="nfl-slate" className="nba-simulation-leaders">
     <summary className="nba-simulation-leaders-toggle">
       <span><span className="eyebrow">THE WEEKLY TRIPLE</span><strong>Top 3 projected NFL receiving performances</strong></span>
       <i className="nba-simulation-leaders-chevron" aria-hidden="true" />
@@ -64,7 +78,31 @@ function NFLReceivingLeaders({ games, forecasts }: { games: Parameters<typeof nf
         <p>{Math.round(player.receptions)} REC · {Math.round(player.yards)} REC YDS · {Math.round(player.touchdowns)} REC TD</p>
       </li>)}</ol> : <p>No complete receiving projections available yet.</p>}
     </div>
-  </details>;
+  </details>
+  <details name="nfl-slate" className="nba-fire-list" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary aria-label="On Fire players" title="On Fire: matched or beat an NFL projection in at least 8 of 10 games">
+      <img src="/projection-flame.svg" width="32" height="38" alt="" />
+    </summary>
+    <section aria-label="NFL On Fire players">
+      <header className="wire-box-group-title"><h3>On Fire</h3><small>NFL</small></header>
+      <p>Matched or beat the same stat projection in at least 8 of the last 10 graded games.</p>
+      {guest ? <p role="status">Sign in to view On Fire players.</p>
+        : !games.length ? <p role="status">No games this week.</p>
+        : failed ? <p role="alert">History unavailable. Close and reopen to retry.</p>
+        : !history ? <p role="status">Loading projection history...</p> : <>
+          {ready < games.length && <p role="status">Updating projections: {ready} of {games.length} games ready.</p>}
+          {!onFire.length && ready === games.length && <p role="status">No qualifying players this week.</p>}
+          {!!onFire.length && <ul aria-label="NFL player projections">{onFire.map(player => <li key={player.id}>
+            <div><strong>{player.name}</strong><small>{player.team} · {player.matchup}</small></div>
+            <small>Last 10</small><small>Proj.</small>
+            {player.stats.map(stat => <div className="nfl-fire-stat" key={stat.label}>
+              <span>{stat.label}</span><b>{stat.count}/10</b><b>{stat.projected}</b>
+            </div>)}
+          </li>)}</ul>}
+        </>}
+    </section>
+  </details>
+  </div>;
 }
 type TheWireProps = {
   resultsWeek?: SimulationResultsWeek;
@@ -1097,7 +1135,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           <p role="status">Sign in to view GamewAIre simulation scores.</p>
         </div>}
         {pregameView === 'simulation' && Object.values(simulationErrors).some(issue => !/sign in/i.test(issue)) && <p className="nfl-simulation-caption" role="status">Some simulation updates could not connect. Saved scores remain visible; automatic retries continue.</p>}
-        {pregameView === 'simulation' && <NFLReceivingLeaders games={nflGames} forecasts={boardSimulations} />}
+        {pregameView === 'simulation' && <NFLReceivingLeaders key={nflGames.map(game => game.date).sort().join(',')} games={nflGames} forecasts={boardSimulations} guest={guest} />}
         {pregameView === 'simulation' && Object.values(boardSimulations).some(result => result.warnings?.some(warning => warning.startsWith('Device storage could not save'))) && <p className="nfl-simulation-caption" role="alert">Some simulations could not be saved on this device. Check available storage and keep the app open while it retries.</p>}
         <div className="wire-board nfl-wire-board" ref={boardRef}>
           <header className="wire-board-header">

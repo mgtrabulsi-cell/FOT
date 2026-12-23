@@ -140,10 +140,10 @@ export function NBADailyPerformers({ forecasts, games, date, initiallyOpen, gues
           <div><small>Last 10</small><b>{player.lastTenHits?.pra}/10</b></div>
           <div><small>Proj. PRA</small><b>{value(player.stats.pra.mean)}</b></div>
           <div className="nba-fire-stats">
-            <span>{value(player.stats.points.mean)} PTS</span>
-            <span>{value(player.stats.rebounds.mean)} REB</span>
-            <span>{value(player.stats.assists.mean)} AST</span>
-            <span>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>} 3PM</span>
+            <span><small>PTS</small>{value(player.stats.points.mean)}</span>
+            <span><small>REB</small>{value(player.stats.rebounds.mean)}</span>
+            <span><small>AST</small>{value(player.stats.assists.mean)}</span>
+            <span><small>3PM</small>{player.stats.threePointers ? value(player.stats.threePointers.mean) : <span aria-label="No verified 3PM data">—</span>}</span>
           </div>
         </li>)}</ul>}
       </>}

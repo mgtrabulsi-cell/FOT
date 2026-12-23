@@ -1,16 +1,31 @@
-import { selectedSimulationScenario, type NFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation.ts';
+import { roundedSimulationBox, selectedSimulationScenario, type NFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation.ts';
+import { nflFireStats, type NFLFireStat, type NFLFireHits } from '../../supabase/functions/_shared/nflSimulationAccuracy.ts';
 import type { Game } from './sportsData';
 
-export function nflReceivingLeaders(games: Game[], forecasts: Record<string, NFLGameSimulation>) {
-  let ready = 0;
-  const candidates = games.flatMap(game => {
+export function nflReceivingLeaders(games: Game[], forecasts: Record<string, NFLGameSimulation>, hits?: NFLFireHits) {
+  const readyGames = games.flatMap(game => {
     const forecast = forecasts[game.eventId];
     if (forecast?.status !== 'ready' || forecast.eventId !== game.eventId
       || !(Date.parse(forecast.forecastAt ?? '') < Math.min(Date.parse(game.date), Date.parse(forecast.kickoff)))) return [];
     const scenario = selectedSimulationScenario(forecast);
     if (scenario?.home?.id !== game.home.id || scenario?.away?.id !== game.away.id) return [];
-    ready++;
-    return [scenario.home, scenario.away].flatMap(team => team.players.flatMap(player => {
+    return [{ game, teams: [scenario.home, scenario.away] }];
+  });
+  const onFire = hits ? readyGames.flatMap(({ game, teams }) => teams.flatMap(team => {
+    if (!team.totals || !team.players.some(player => hits[player.id])) return [];
+    const box = roundedSimulationBox({ ...team, totals: team.totals });
+    return team.players.flatMap(player => {
+      if (player.issue || !hits[player.id]) return [];
+      const stats = (Object.keys(nflFireStats) as NFLFireStat[]).flatMap(stat => {
+        const count = hits[player.id][stat], projected = box.players[player.id]?.[stat];
+        return count && [8, 9, 10].includes(count) && projected !== undefined && projected > 0
+          ? [{ label: nflFireStats[stat], count, projected }] : [];
+      }).sort((left, right) => right.count - left.count);
+      return stats.length ? [{ id: player.id, name: player.name, team: team.abbr, matchup: `${game.away.abbr} at ${game.home.abbr}`, stats }] : [];
+    });
+  })).sort((left, right) => right.stats[0].count - left.stats[0].count || left.name.localeCompare(right.name)) : [];
+  const candidates = readyGames.flatMap(({ game, teams }) => {
+    return teams.flatMap(team => team.players.flatMap(player => {
       const { receptions, receivingYards, receivingTouchdowns } = player.stats;
       if (player.issue || !receptions || !receivingYards || !receivingTouchdowns || receptions.mean <= 0) return [];
       const production = (point: 'mean' | 'p10') =>
@@ -26,5 +41,5 @@ export function nflReceivingLeaders(games: Game[], forecasts: Record<string, NFL
     seen.add(row.id);
     return true;
   }).slice(0, 3);
-  return { ready, leaders };
+  return { ready: readyGames.length, leaders, onFire };
 }

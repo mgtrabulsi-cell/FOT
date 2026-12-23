@@ -11,7 +11,7 @@ import { rankingPlayers, rankingScope } from '../_shared/gamewireRankings.ts';
 import type { BotDirectory, BotFormat, BotProp, BotReport } from '../_shared/gamewireBot.ts';
 import { archivePlayerForecast, finalPlayerStats, loadPlayerHistory, settleForecasts } from '../_shared/gamewireForecasts.ts';
 import type { PlayerForecast } from '../_shared/gamewireForecasts.ts';
-import { loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../_shared/nflSimulationBackend.ts';
+import { loadNFLFireHits, loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../_shared/nflSimulationBackend.ts';
 import { readSimulationAccuracyScope } from '../_shared/nflSimulationAccuracy.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -56,6 +56,11 @@ export async function handleGamewireBot(request: Request, env: Environment, fetc
     const guest = text(input.guestId);
     if (!account && (input.action !== 'simulation' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(guest)))
       return json({ error: 'Sign in or open a guest simulation.' }, 401);
+    if (input.action === 'simulation-fire') {
+      const before = Date.parse(text(input.before));
+      if (!Number.isFinite(before)) return json({ error: 'Choose a valid NFL slate.' }, 400);
+      return json(await loadNFLFireHits(admin, before));
+    }
     if (!['directory', 'breakdown', 'history', 'rankings', 'save-rankings', 'simulation', 'simulation-accuracy'].includes(text(input.action))) return json({ error: 'Choose player search, a player breakdown or an NFL simulation.' }, 400);
     if (input.action === 'simulation-accuracy') {
       let scopes;
