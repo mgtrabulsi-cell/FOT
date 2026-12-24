@@ -2,6 +2,7 @@ import type { NBAActuals, NBAGameSimulation } from '../../supabase/functions/_sh
 import { loadGamewireGraphicAssets } from './gamewaireResultsGraphic';
 import { teamMarkAbbr } from '../TeamAbbrMark';
 import type { Game } from './sportsData';
+import { simulationPreview } from './simulationPreview';
 
 export async function renderNBASimRecap(game: Game, forecast: NBAGameSimulation, actuals: NBAActuals,
   projected: { away: number; home: number } | null | undefined): Promise<Blob> {
@@ -114,11 +115,30 @@ export async function renderNBAMatchupGraphic(forecast: NBAGameSimulation, actua
     const timer = setTimeout(() => { image.src = ''; reject(new Error('NBA arena artwork timed out. Reconnect and retry the graphic.')); }, 15_000);
     image.onload = () => { clearTimeout(timer); resolve(image); };
     image.onerror = () => { clearTimeout(timer); reject(new Error('NBA arena artwork could not load. Reconnect and retry the graphic.')); };
-    image.src = `${import.meta.env.BASE_URL}simulation-recap-stadium.png`;
+    image.src = `${import.meta.env.BASE_URL}${actuals ? 'simulation-recap-stadium.png' : 'nba-preview.png'}`;
   })]);
   const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('NBA graphic canvas is unavailable.');
+  if (!actuals) {
+    const text = simulationPreview(canvas, ctx, arena, 'nba', forecast.kickoff,
+      teams.map(team => ({ name: team.name, abbr: team.abbr, score: Math.round(team.score.mean) })));
+    teams.forEach((team, index) => {
+      const offset = index * 530;
+      const accent = index ? '#83d9ff' : '#ff9ca7';
+      ctx.drawImage(arena, offset + 356, 525, 4, 50, offset + 361, 525, 144, 50);
+      text(team.abbr, offset + 365, 553, 44, 133, '#ffffff', 'left');
+      team.players.forEach((player, rank) => {
+        const center = [631, 714, 793, 872, 953][rank];
+        const stats = player.stats;
+        text(player.name, offset + 125, center - 15, 31, 307, '#ffffff', 'left');
+        const line = `${Math.round(stats.points.mean)} PTS   ${Math.round(stats.rebounds.mean)} REB   ${Math.round(stats.assists.mean)} AST   ${stats.threePointers ? Math.round(stats.threePointers.mean) : 'N/A'} 3PM`;
+        text(line, offset + 125, center + 18, 20, 305, '#ccd9ed', 'left', false);
+        text(String(Math.round(stats.pra.mean)), offset + 485, center - 2, 44, 83, accent);
+      });
+    });
+    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('NBA matchup graphic could not be created.')), 'image/png'));
+  }
   const white = '#f6f7fa', muted = '#b7c5d5', blue = '#008bff', red = '#ed002e';
   ctx.drawImage(arena, 0, 0, 1080, 1350);
   ctx.fillStyle = '#01040b45'; ctx.fillRect(0, 0, 1080, 1350);
@@ -166,15 +186,15 @@ export async function renderNBAMatchupGraphic(forecast: NBAGameSimulation, actua
   }
   ctx.fillStyle = red; ctx.fillRect(0, 111, Math.max(0, brandX - 18), 4); ctx.fillRect(brandCursor + 18, 111, Math.max(0, 1080 - brandCursor - 18), 4);
   text('N B A   S I M U L A T I O N', 290, 205, 36, 600, white, true);
-  text(actuals ? 'VERIFIED FINAL' : 'PROJECTED FINAL', 414, 318, 26, 260, muted, true);
+  text('VERIFIED FINAL', 414, 318, 26, 260, muted, true);
   plate(425, 410, 230, 88, '#acb9c9', 18);
-  text(actuals ? 'FINAL' : 'SIM', 471, 471, 50, 165, white, true);
+  text('FINAL', 471, 471, 50, 165, white, true);
   teams.forEach((team, index) => {
     const x = index ? 554 : 24, color = index ? red : blue, scoreX = index ? 655 : 25;
     text(`${teamMarkAbbr(team.abbr)} / ${team.name}`, scoreX + 25, 351, 28, 355, white, true);
     plate(scoreX, 372, 400, 204, color, 38);
     text(String(team.finalScore ?? Math.round(team.score.mean)), scoreX + 70, 546, 176, 310, white, true);
-    text(actuals ? `SIM ${Math.round(team.score.mean)}` : 'PROJECTED SCORE', scoreX + 65, 614, 27, 335, muted, true);
+    text(`SIM ${Math.round(team.score.mean)}`, scoreX + 65, 614, 27, 335, muted, true);
     ctx.fillStyle = '#010710ed'; ctx.fillRect(x, 700, 502, 560);
     ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x, 700, 502, 560);
     const heading = ctx.createLinearGradient(x, 700, x + 502, 752);
@@ -188,14 +208,10 @@ export async function renderNBAMatchupGraphic(forecast: NBAGameSimulation, actua
       text(player.name, x + 56, y, 29, 428, white, true);
       const stats = player.stats, n = (value: number | undefined) => value === undefined ? 'N/A' : String(Math.round(value));
       const simulated = `${n(stats.points.mean)} PTS / ${n(stats.rebounds.mean)} REB / ${n(stats.assists.mean)} AST / ${n(stats.threePointers?.mean)} 3PM`;
-      text(`${actuals ? 'SIM ' : ''}${simulated}`, x + 56, y + 27, 23, 428, muted, true);
-      if (actuals) {
-        const actual = player.actual;
-        text(actual ? `FINAL ${actual.points} PTS / ${actual.rebounds} REB / ${actual.assists} AST / ${n(actual.threePointers)} 3PM` : 'FINAL / Player line unavailable', x + 56, y + 51, 23, 428, white, true);
-        text(`PRA ${n(stats.pra.mean)} SIM / ${actual ? actual.points + actual.rebounds + actual.assists : 'N/A'} FINAL`, x + 56, y + 74, 21, 428, muted, true);
-      } else {
-        text(`${n(stats.pra.mean)} PRA`, x + 56, y + 56, 23, 428, white, true);
-      }
+      text(`SIM ${simulated}`, x + 56, y + 27, 23, 428, muted, true);
+      const actual = player.actual;
+      text(actual ? `FINAL ${actual.points} PTS / ${actual.rebounds} REB / ${actual.assists} AST / ${n(actual.threePointers)} 3PM` : 'FINAL / Player line unavailable', x + 56, y + 51, 23, 428, white, true);
+      text(`PRA ${n(stats.pra.mean)} SIM / ${actual ? actual.points + actual.rebounds + actual.assists : 'N/A'} FINAL`, x + 56, y + 74, 21, 428, muted, true);
     });
     if (!team.players.length) text('No supported player projections', x + 20, 797, 26, 460, muted);
   });

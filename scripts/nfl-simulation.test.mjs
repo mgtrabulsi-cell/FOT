@@ -1801,6 +1801,7 @@ test('Projected receiver names open game logs and rows sort by displayed catches
 });
 
 test('Simulation graphic uses reconciled box values, usage-ranked players and both teams without modifying the forecast', async () => {
+  const { simulationPreview } = await import('../src/services/simulationPreview.ts');
   const f = fixture(), evidence = {
     home: f.history.home.flatMap(box => box.overtimeDrives).filter(row => row.teamId === game.home.id),
     away: f.history.away.flatMap(box => box.overtimeDrives).filter(row => row.teamId === game.away.id),
@@ -1813,13 +1814,14 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
   const gradient = { addColorStop: (_, color) => stops.push(color) };
   const ctx = { createLinearGradient: () => gradient, createRadialGradient: () => gradient,
     roundRect: (...args) => roundedCards.push(args), scale() {}, translate: (...args) => translations.push(args), ellipse: (...args) => turfCircles.push(args), save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {}, clip() {},
-    fillRect() {}, strokeRect() {}, drawImage() {}, transform: (...args) => fieldTransforms.push(args),
+    fillRect() {}, strokeRect() {}, drawImage(image) { if (canvas.height === 1350) assert.equal(image.url, '/nfl-preview.png'); }, transform: (...args) => fieldTransforms.push(args),
     measureText: value => ({ width: String(value).length * 9 }),
     fillText: (value, x, y) => { assert.ok(x >= 0 && x < 1600 && y > 0 && y < (canvas.height === 1350 ? 2000 : 1000)); drawn.push(value); positions.push({ value, x, y }); } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: callback => callback(new Blob(['png'])) };
   Object.defineProperty(ctx, 'shadowBlur', { set: value => shadows.push(value) });
   class Image { set src(value) { this.url = value; if (value) queueMicrotask(() => this.onload()); } }
   const context = vm.createContext({ exports: {}, Intl, Date, Error, Image, setTimeout, clearTimeout, document: { createElement: () => canvas }, require(name) {
+    if (name === './simulationPreview') return { simulationPreview };
     if (name.includes('nflSimulation')) return { projectedSimulationScore, roundedSimulationBox };
     if (name.includes('TeamAbbrMark')) return {
       teamMarkAbbr: abbr => (abbr ?? '').trim().toUpperCase().slice(0, 4) || '\u2014',
@@ -1892,24 +1894,19 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
   const landscapeText = [...drawn]; drawn.length = 0; positions.length = 0; roundedCards.length = 0; shadows.length = 0; stops.length = 0;
   await renderSimulationGraphic(scenario, game.date, { away: '#fb4f14', home: '#241773' }, 'instagram');
   assert.equal(canvas.width, 1080); assert.equal(canvas.height, 1350);
-  assert.equal(roundedCards.length, 9, 'Instagram uses rounded score/player panels and team badges');
-  const badges = roundedCards.filter(([, , width, height]) => width === 78 && height === 78);
-  assert.deepEqual(badges.map(([x, y]) => [x, y]), [[465, 215], [1045, 215]]);
-  const awayName = positions.find(row => row.value === scenario.away.name);
-  const homeName = positions.find(row => row.value === scenario.home.name);
-  assert.ok(awayName.x < badges[0][0] && badges[0][0] + 78 < 575);
-  assert.ok(900 + 140 < badges[1][0] && badges[1][0] + 78 < homeName.x);
-  assert.equal(awayName.y, homeName.y);
-  assert.ok(stops.includes('#142c47')); assert.ok(stops.includes('#081526'));
-  assert.ok(!shadows.some(value => value > 0), 'Instagram has no neon beam glow');
-  assertRunningBackRow();
+  assert.equal(roundedCards.length, 0, 'The supplied template already contains all panels');
+  const scores = projectedSimulationScore(scenario);
+  for (const [index, team] of [scenario.away, scenario.home].entries()) {
+    const score = index ? scores.home : scores.away;
+    assert.ok(positions.some(row => row.x === (index ? 692 : 430) && row.value === String(score)));
+    const model = simulationGraphicTeam(team, score);
+    for (const player of [model.quarterback, ...model.runningBacks, ...model.receivers]) {
+      assert.ok(positions.some(row => row.value.startsWith(player.name) && (row.x > 561) === Boolean(index)));
+    }
+  }
   assert.equal(landscapeText[0], scenario.home.abbr, 'Landscape stadium adds an abbreviation-only midfield mark');
-  assert.deepEqual(drawn, landscapeText.slice(19).filter(value => ![scenario.away, scenario.home]
-    .some(team => value === `${team.abbr}   ${team.name}`)));
   assert.ok(drawn.includes(scenario.away.name)); assert.ok(drawn.includes(scenario.home.name));
-  assert.ok(drawn.includes(`QB scenario: ${scenario.label}`));
-  assert.ok(positions.filter(row => row.value === `QB scenario: ${scenario.label}` || row.value === 'gamewire.us')
-    .every(row => row.y >= 1918), 'Footer separates text into readable lines');
+  assert.ok(positions.some(row => row.value.endsWith(' ET') && row.y === 1243));
   assert.equal(JSON.stringify(scenario), before);
   assert.equal(simulationGraphicTeam({ ...scenario.away, players: [], totals: null }).quarterback, undefined);
   for (const format of ['landscape', 'instagram']) {
@@ -1926,7 +1923,8 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
     drawn.length = 0;
     await renderSimulationGraphic(copy, game.date, {}, format);
     assert.ok(!drawn.includes('Projection unavailable'), 'Missing players never produce placeholder rows');
-    assert.equal(drawn.filter(value => value === 'QUARTERBACK').length, 1, 'Unsupported quarterback card is omitted');
+    const qbLabel = format === 'instagram' ? 'RUSH YDS' : 'QUARTERBACK';
+    assert.equal(drawn.filter(value => value === qbLabel).length, 1, 'Only the supported QB is drawn');
   }
   for (const format of ['landscape', 'instagram']) for (const missing of [false, true]) {
     const copy = structuredClone(scenario), qb = simulationGraphicTeam(copy.away).quarterback;
@@ -1939,7 +1937,7 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
     positions.length = 0;
     await renderSimulationGraphic(copy, game.date, {}, format);
     const label = positions.find(row => row.value === 'RUSH YDS');
-    assert.ok(positions.some(row => row.x === label.x && row.y === label.y + (format === 'instagram' ? 54 : 36)
+    assert.ok(positions.some(row => row.x === label.x && row.y === label.y + (format === 'instagram' ? 26 : 36)
       && row.value === (missing ? '\u2014' : '0')), 'Missing QB rush yards stay unavailable; a supported zero stays zero');
   }
   const tied = overtimeProjectionFixture();

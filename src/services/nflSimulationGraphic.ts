@@ -2,6 +2,7 @@ import { projectedSimulationScore, roundedSimulationBox } from '../../supabase/f
 import type { SimulationScenario, SimulationTeamResult, SimulationStat } from '../../supabase/functions/_shared/nflSimulation';
 import { loadGamewireGraphicAssets } from './gamewaireResultsGraphic';
 import { teamMarkAbbr, teamMarkColor } from '../TeamAbbrMark';
+import { simulationPreview } from './simulationPreview';
 
 export function simulationGraphicTeam(team: SimulationTeamResult, finalScore?: number) {
   const box = team.totals ? roundedSimulationBox({ ...team, totals: team.totals }, finalScore) : null;
@@ -27,19 +28,57 @@ export async function renderSimulationGraphic(scenario: SimulationScenario, kick
   const score = projectedSimulationScore(scenario);
   if (!score) throw new Error('The modeled overtime final is not available yet. No tied final or invented winner is exported.');
   const logo = await loadGamewireGraphicAssets();
-  const stadium = format === 'landscape' ? await new Promise<HTMLImageElement>((resolve, reject) => {
+  const stadium = await new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     const timer = setTimeout(() => { image.src = ''; reject(new Error('Stadium artwork timed out. Reconnect and retry the graphic.')); }, 15_000);
     image.onload = () => { clearTimeout(timer); resolve(image); };
     image.onerror = () => { clearTimeout(timer); reject(new Error('Stadium artwork could not load. Reconnect and retry the graphic.')); };
-    image.src = `${import.meta.env.BASE_URL}simulation-stadium.png`;
-  }) : null;
+    image.src = `${import.meta.env.BASE_URL}${format === 'instagram' ? 'nfl-preview.png' : 'simulation-stadium.png'}`;
+  });
   const canvas = document.createElement('canvas');
   const portrait = format === 'instagram', height = portrait ? 2000 : 1000;
   canvas.width = portrait ? 1080 : 1600; canvas.height = portrait ? 1350 : 1000;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Your browser could not create the simulation graphic.');
-  if (portrait) ctx.scale(.675, .675);
+  const exportPNG = () => new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
+    : reject(new Error('Your browser could not export the PNG. Retry.')), 'image/png'));
+  if (portrait) {
+    const teams = [scenario.away, scenario.home];
+    const scores = [score.away, score.home];
+    const write = simulationPreview(canvas, ctx, stadium, 'nfl', kickoff,
+      teams.map((team, index) => ({ name: team.name, abbr: team.abbr, score: scores[index] })));
+    if (score.overtime) write('OT', 561, 358, 20, 55);
+    teams.forEach((team, index) => {
+      const model = simulationGraphicTeam(team, scores[index]);
+      const offset = index * 537;
+      const playerName = (player: typeof team.players[number]) => player.name + (player.estimate ? ' [team avg]' : '');
+      const stat = (id: string, key: keyof SimulationStat) => String(model.box?.players[id][key] ?? '\u2014');
+      const metric = (label: string, value: string, x: number, y: number, width: number) => {
+        write(label, x + offset, y - 16, 18, width, '#bfd7f7', 'center', false);
+        write(value, x + offset, y + 10, 30, width);
+      };
+      const qb = model.quarterback;
+      if (qb) {
+        write(playerName(qb), 293 + offset, 573, 37, 465);
+        metric('CMP / ATT', `${stat(qb.id, 'completions')} / ${stat(qb.id, 'passingAttempts')}`, 132, 652, 152);
+        metric('PASS YDS', stat(qb.id, 'passingYards'), 293, 652, 114);
+        metric('PASS TD', stat(qb.id, 'passingTouchdowns'), 407, 652, 82);
+        metric('RUSH YDS', stat(qb.id, 'rushingYards'), 499, 652, 80);
+      }
+      for (const receiving of [false, true]) {
+        const players = receiving ? model.receivers : model.runningBacks;
+        players.forEach((player, rank) => {
+          const center = (receiving ? 1060 : 816) + rank * 69;
+          write(playerName(player), 190 + offset, center - 12, 28, 267);
+          const usage = receiving ? `${stat(player.id, 'receptions')} REC` : `${stat(player.id, 'rushingAttempts')} ATT`;
+          write(usage, 190 + offset, center + 17, 18, 260, '#bfd7f7', 'center', false);
+          metric('YDS', stat(player.id, receiving ? 'receivingYards' : 'rushingYards'), 390, center, 83);
+          metric('TD', stat(player.id, receiving ? 'receivingTouchdowns' : 'rushingTouchdowns'), 491, center, 86);
+        });
+      }
+    });
+    return exportPNG();
+  }
   const white = '#f2f6fc', muted = '#b7c8db', red = '#ff354c';
   const awayColor = teamMarkColor(colors.away), homeColor = teamMarkColor(colors.home);
   let playerPanel = false;
@@ -310,6 +349,5 @@ export async function renderSimulationGraphic(scenario: SimulationScenario, kick
     : scenario.overtime ? 'Empirical OT score-only; player stats regulation. Uncalibrated.'
     : 'Simulated outcomes, not guarantees. Usage-ranked; participation assumed.', 40, height - 17, 22, 1520, white);
   text('gamewire.us', 1360, height - 49, 24, 200, white);
-  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob)
-    : reject(new Error('Your browser could not export the PNG. Retry.')), 'image/png'));
+  return exportPNG();
 }

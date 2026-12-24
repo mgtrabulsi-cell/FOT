@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { nbaStatValue } from '../src/services/nbaStats.ts';
+import { simulationPreview } from '../src/services/simulationPreview.ts';
 import { parseNBAStatRow } from '../src/services/nbaData.ts';
 
 const range = mean => ({ mean, p10: Math.max(0, mean - 3), p90: mean + 3 });
@@ -135,6 +136,7 @@ test('NBA stat questions exclude post-matchup appearances, preserve missing thre
   assert.throws(() => api.nbaPlayerLabAnswer(report, 'minutes', 30), /supported statistic/);
 });
 const graphics = () => moduleFor('../src/services/nbaMatchupGraphic.ts', {
+  './simulationPreview': { simulationPreview },
   './gamewaireResultsGraphic': {}, '../TeamAbbrMark': {},
 });
 test('NBA matchup graphics select exactly five per team by archived projected PRA, not actual performance', () => {
@@ -154,18 +156,20 @@ test('NBA matchup graphics select exactly five per team by archived projected PR
 test('Arena graphics render true scores, ten ranked names and bounded readable text; previews are not labeled final results', async () => {
   const text = [], assets = [], canvas = { width: 0, height: 0 };
   const ctx = new Proxy({ font: '', measureText(value) { return { width: value.length * Number(this.font.match(/(\d+)px/)?.[1] ?? 22) * .5 }; },
-    fillText(value, x, y) { text.push({ value, x, y, font: this.font, width: this.measureText(value).width }); },
+    fillText(value, x, y, maxWidth) { const width = Math.min(maxWidth ?? Infinity, this.measureText(value).width); text.push({ value, x: this.textAlign === 'center' ? x - width / 2 : x, y, font: this.font, width }); },
     createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; },
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
   canvas.getContext = () => ctx; canvas.toBlob = callback => callback(new Blob(['png']));
   const api = moduleFor('../src/services/nbaMatchupGraphic.ts', { './gamewaireResultsGraphic': { loadGamewireGraphicAssets: async () => ({}) },
+    './simulationPreview': { simulationPreview },
     '../TeamAbbrMark': { teamMarkAbbr: value => value } }, { document: { createElement: () => canvas },
     Image: class { set src(value) { assets.push(value); queueMicrotask(() => this.onload()); } } });
   const model = { ...forecast, home: { ...forecast.home, players: forecast.away.players.map(row => ({ ...row, id: `${row.id}0`, teamId: home.id })) } };
   await api.renderNBAMatchupGraphic(model);
   assert.equal(canvas.width, 1080); assert.equal(canvas.height, 1350);
-  assert.ok(assets.includes('/simulation-recap-stadium.png'));
-  assert.ok(text.some(row => row.value === 'PROJECTED FINAL'));
+  assert.ok(assets.includes('/nba-preview.png'));
+  assert.ok(text.some(row => row.value === 'AWY') && text.some(row => row.value === 'HME'));
+  assert.equal(text.filter(row => row.value === '62').length, 2);
   assert.ok(!text.some(row => row.value === 'FINAL'));
   assert.ok(text.some(row => row.value === '115') && text.some(row => row.value === '109'));
   assert.equal(text.filter(row => row.value.startsWith('Player ')).length, 10);
