@@ -160,8 +160,9 @@ test('Simulation refreshes have a bounded deadline and release aborted requests'
   assert.equal(timers.size, 0);
 });
 
-test('Simulation graphic access fails closed and only owner/admin roles can display downloads', async () => {
-  for (const role of ['owner', 'admin', 'member', null, 'query-error']) {
+test('Simulation graphic access stays owner-only while rankings allow all admins and owners', async () => {
+  for (const scope of [undefined, 'rankings']) for (const role of ['owner', 'admin', 'member', null, 'query-error']) {
+    const allowed = role === 'owner' || (scope === 'rankings' && role === 'admin');
     const h = hooks(), timers = [], listeners = new Map(), errors = [];
     let session = { user: { id: 'signed-in' } }, changed, resolveRole;
     const client = {
@@ -178,16 +179,16 @@ test('Simulation graphic access fails closed and only owner/admin roles can disp
       window: { setTimeout: fn => timers.push(fn), addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key) },
       require(name) { if (name === 'react') return h.react; return { supabase: client }; } });
     vm.runInContext(compile('../src/useSimulationGraphicAccess.ts'), context);
-    assert.equal(context.exports.useSimulationGraphicAccess().allowed, false);
+    assert.equal(context.exports.useSimulationGraphicAccess(scope).allowed, false);
     const stop = h.effects[0]();
     await new Promise(resolve => setImmediate(resolve));
     resolveRole({ data: role ? { role } : null, error: role === 'query-error' ? new Error('Unavailable') : null });
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(h.state[0], role === 'owner');
+    assert.equal(h.state[0], allowed);
     assert.equal(!!h.state[1], role === 'query-error');
     assert.equal(errors.length, role === 'query-error' ? 1 : 0);
     listeners.get('focus')();
-    assert.equal(h.state[0], role === 'owner', 'Focus rechecks must not tear down an existing owner graphic preview');
+    assert.equal(h.state[0], allowed, 'Focus rechecks preserve verified access');
     await new Promise(resolve => setImmediate(resolve));
     session = null; changed();
     assert.equal(h.state[0], false, 'Sign-out hides controls immediately');

@@ -833,7 +833,10 @@ test('Ranking quick-add filters position and existing ranks, supports keyboard/r
   const context = vm.createContext({ exports: {}, AbortController, Error, Event, setTimeout, clearTimeout, window: { setTimeout, clearTimeout,
     confirm() { confirms++; return confirmDiscard; }, dispatchEvent() { return true; } }, require(name) {
     if (name === 'react/jsx-runtime') return jsxRuntime;
-    if (name.includes('useSimulationGraphicAccess')) return { useSimulationGraphicAccess: () => ({ allowed: canEdit, error: accessError }) };
+    if (name.includes('useSimulationGraphicAccess')) return { useSimulationGraphicAccess: scope => {
+      assert.equal(scope, 'rankings');
+      return { allowed: canEdit, error: accessError };
+    } };
     if (name === 'react') return { useEffect() {}, useRef(initial) { return refs[refIndex++] ??= { current: initial }; },
       useState(initial) { const i = stateIndex++; if (!(i in state)) state[i] = initial; return [state[i], (next) => { state[i] = next; }]; } };
     if (name.includes('_shared/gamewireRankings')) return rankingTools;

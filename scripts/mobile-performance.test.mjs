@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { isNBASlateComplete, nbaCalendarDate } from '../src/services/sportsData.ts';
+import { isNBASlateComplete, nbaCalendarDate, nextNBACalendarDate, shiftNBACalendarDate } from '../src/services/sportsData.ts';
 
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const app = ts.createSourceFile('App.tsx', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -39,6 +39,31 @@ test('NBA auto-rollover waits for the last final even after a refresh, while man
     tick();
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(switched, nbaDateOverride ? [] : ['2026-12-22']);
+    stop();
+  }
+});
+
+test('NBA off days open the next available games and simulation date unless manually selected', async () => {
+  const selectedNBADate = '2026-12-24', noop = () => {};
+  const calendar = nextNBACalendarDate({ leagues: [{ calendar: ['2026-12-23T05:00Z', '2026-12-25T05:00Z'] }] }, selectedNBADate);
+  assert.equal(calendar, '2026-12-25');
+  for (const [nbaDateOverride, hint, expected] of [[false, calendar, '2026-12-25'], [false, undefined, '2026-12-27'], [true, calendar, null]]) {
+    const dates = [], switched = [], games = [{ id: 'NBA:25', status: 'UPCOMING' }];
+    const context = vm.createContext({ AbortController, console, nbaDateOverride, selectedNBADate, nbaRetry: 0,
+      loadedNBASchedule: { current: { date: selectedNBADate, games: [] } }, window: { setInterval: noop, clearInterval: noop },
+      readRenderSnapshot: () => null, fetchStoredNBAScoreboard: async () => null, shiftNBACalendarDate,
+      fetchNBAScoreboard: async (date, signal, onSchedule, onNextDate) => {
+        dates.push(date);
+        if (date === selectedNBADate && hint) onNextDate(hint);
+        return date === expected ? games : [];
+      }, isNBASlateComplete, nbaCalendarDate: () => selectedNBADate,
+      setSelectedNBADate: date => switched.push(date), setNBAGames: noop, setNBAGamesDate: noop,
+      setNBAStatus: noop, setNBAError: noop, setNBAWarmReadyKey: noop,
+    });
+    const stop = compile(effects.find(effect => effect.includes('fetchNBAScoreboard(') && effect.includes('setNBAWarmReadyKey')), context)();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(switched, expected ? [expected] : []);
+    assert.equal(dates.at(-1), expected ?? selectedNBADate);
     stop();
   }
 });

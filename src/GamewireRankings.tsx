@@ -9,7 +9,7 @@ type Scope = Omit<RankingList, 'playerIds' | 'publishedAt'>;
 type Entry = { playerId: string; input: string; error: string };
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : 'Weekly rankings could not be updated. Retry.';
 export default function GamewireRankings() {
-  const access = useSimulationGraphicAccess();
+  const access = useSimulationGraphicAccess('rankings');
   const [open, setOpen] = useState(false), [directory, setDirectory] = useState<BotDirectory | null>(null);
   const [scope, setScope] = useState<Scope | null>(null), [entries, setEntries] = useState<Entry[]>([]);
   const [paste, setPaste] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);

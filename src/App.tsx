@@ -599,6 +599,7 @@ function App() {
     let active = true;
     let refreshing = false;
     let receivedFreshSchedule = false;
+    let nextLookupAt = 0;
     const snapshot = readRenderSnapshot('scoreboard', `NBA:${selectedNBADate}`);
     const displayed = loadedNBASchedule.current;
     const saved = displayed.date === selectedNBADate && displayed.games.length ? displayed.games : snapshot?.games ?? [];
@@ -619,13 +620,14 @@ function App() {
       if (refreshing) return;
       refreshing = true;
       try {
+        let nextDate: string | undefined;
         const next = await fetchNBAScoreboard(selectedNBADate, controller.signal, schedule => {
           if (!active || latestSchedule.length) return;
           receivedFreshSchedule = true;
           latestSchedule = schedule;
           setNBAGames(schedule); setNBAStatus('ready'); setNBAError('');
           setNBAWarmReadyKey(`${selectedNBADate}:${nbaRetry}`);
-        });
+        }, date => { nextDate = date; });
         if (active) {
           if (!next.length && latestSchedule.length) throw new Error('NBA feed unexpectedly returned no games for the selected date.');
           receivedFreshSchedule = true;
@@ -634,6 +636,19 @@ function App() {
           if (!nbaDateOverride && isNBASlateComplete(next)) {
             const today = nbaCalendarDate();
             if (selectedNBADate < today) setSelectedNBADate(today);
+            else if (!next.length && selectedNBADate === today && Date.now() >= nextLookupAt) {
+              nextLookupAt = Date.now() + 15 * 60_000;
+              let candidate = nextDate ?? shiftNBACalendarDate(today, 1);
+              for (let attempt = 0; active && attempt < 14; attempt++) {
+                const date = candidate;
+                candidate = shiftNBACalendarDate(date, 1);
+                const games = await fetchNBAScoreboard(date, controller.signal, undefined, day => { candidate = day; });
+                if (!active) return;
+                if (!games.length) continue;
+                setNBAGames(games); setNBAGamesDate(date); setSelectedNBADate(date);
+                break;
+              }
+            }
           }
         }
       } catch (cause) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './services/supabaseClient';
 
-export function useSimulationGraphicAccess() {
+export function useSimulationGraphicAccess(scope: 'graphics' | 'rankings' = 'graphics') {
   const [allowed, setAllowed] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useSimulationGraphicAccess() {
         if (!session.data.session?.user) { setAllowed(false); return; }
         const result = await client.from('livewire_roles').select('role').eq('user_id', session.data.session.user.id).maybeSingle();
         if (result.error) throw result.error;
-        if (active && current === revision) setAllowed(result.data?.role === 'owner');
+        if (active && current === revision) setAllowed(result.data?.role === 'owner' || (scope === 'rankings' && result.data?.role === 'admin'));
       } catch (cause) {
         if (!active || current !== revision) return;
         setAllowed(false);
@@ -40,6 +40,6 @@ export function useSimulationGraphicAccess() {
       window.removeEventListener('focus', refresh);
       window.removeEventListener('online', refresh);
     };
-  }, []);
+  }, [scope]);
   return { allowed, error };
 }
