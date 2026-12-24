@@ -3,6 +3,7 @@ import { loadGamewireGraphicAssets } from './gamewaireResultsGraphic';
 import { teamMarkAbbr } from '../TeamAbbrMark';
 import type { Game } from './sportsData';
 import { simulationPreview } from './simulationPreview';
+import { loadGraphicImage } from './parlayGraphicImage';
 
 export async function renderNBASimRecap(game: Game, forecast: NBAGameSimulation, actuals: NBAActuals,
   projected: { away: number; home: number } | null | undefined): Promise<Blob> {
@@ -121,13 +122,14 @@ export async function renderNBAMatchupGraphic(forecast: NBAGameSimulation, actua
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('NBA graphic canvas is unavailable.');
   if (!actuals) {
-    const text = simulationPreview(canvas, ctx, arena, 'nba', forecast.kickoff,
-      teams.map(team => ({ name: team.name, abbr: team.abbr, score: Math.round(team.score.mean) })));
+    const text = await simulationPreview(canvas, ctx, arena, 'nba', forecast.kickoff,
+      teams.map(team => ({ name: team.name, abbr: team.abbr, score: Math.round(team.score.mean) })), loadGraphicImage);
     teams.forEach((team, index) => {
       const offset = index * 530;
       const accent = index ? '#83d9ff' : '#ff9ca7';
       ctx.drawImage(arena, offset + 356, 525, 4, 50, offset + 361, 525, 144, 50);
-      text(team.abbr, offset + 365, 553, 44, 133, '#ffffff', 'left');
+      const nickname = team.name.split(' ').slice(team.name.endsWith('Trail Blazers') ? -2 : -1).join(' ');
+      text(nickname.toUpperCase(), offset + 365, 553, 44, 133, '#ffffff', 'left');
       team.players.forEach((player, rank) => {
         const center = [631, 714, 793, 872, 953][rank];
         const stats = player.stats;

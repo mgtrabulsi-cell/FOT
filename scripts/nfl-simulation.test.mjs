@@ -1814,7 +1814,7 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
   const gradient = { addColorStop: (_, color) => stops.push(color) };
   const ctx = { createLinearGradient: () => gradient, createRadialGradient: () => gradient,
     roundRect: (...args) => roundedCards.push(args), scale() {}, translate: (...args) => translations.push(args), ellipse: (...args) => turfCircles.push(args), save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {}, clip() {},
-    fillRect() {}, strokeRect() {}, drawImage(image) { if (canvas.height === 1350) assert.equal(image.url, '/nfl-preview.png'); }, transform: (...args) => fieldTransforms.push(args),
+    fillRect() {}, strokeRect() {}, drawImage(image) { if (canvas.height === 1350) previewImages.push(image.url); }, transform: (...args) => fieldTransforms.push(args),
     measureText: value => ({ width: String(value).length * 9 }),
     fillText: (value, x, y) => { assert.ok(x >= 0 && x < 1600 && y > 0 && y < (canvas.height === 1350 ? 2000 : 1000)); drawn.push(value); positions.push({ value, x, y }); } };
   const canvas = { width: 0, height: 0, getContext: () => ctx, toBlob: callback => callback(new Blob(['png'])) };
@@ -1822,6 +1822,7 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
   class Image { set src(value) { this.url = value; if (value) queueMicrotask(() => this.onload()); } }
   const context = vm.createContext({ exports: {}, Intl, Date, Error, Image, setTimeout, clearTimeout, document: { createElement: () => canvas }, require(name) {
     if (name === './simulationPreview') return { simulationPreview };
+    if (name === './parlayGraphicImage') return { loadGraphicImage: async url => ({ url }) };
     if (name.includes('nflSimulation')) return { projectedSimulationScore, roundedSimulationBox };
     if (name.includes('TeamAbbrMark')) return {
       teamMarkAbbr: abbr => (abbr ?? '').trim().toUpperCase().slice(0, 4) || '\u2014',
@@ -1892,7 +1893,11 @@ test('Simulation graphic uses reconciled box values, usage-ranked players and bo
     assert.ok(Math.abs(b * x + d * y + f - y) < 1e-8, 'Perspective preserves each yard-number anchor');
   }
   const landscapeText = [...drawn]; drawn.length = 0; positions.length = 0; roundedCards.length = 0; shadows.length = 0; stops.length = 0;
+  const previewImages = [];
   await renderSimulationGraphic(scenario, game.date, { away: '#fb4f14', home: '#241773' }, 'instagram');
+  assert.deepEqual(previewImages, ['/nfl-preview.png', ...[scenario.away, scenario.home].map(team =>
+    `https://a.espncdn.com/i/teamlogos/nfl/500/${team.abbr.toLowerCase()}.png`)]);
+  assert.ok(!drawn.includes(scenario.away.abbr) && !drawn.includes(scenario.home.abbr));
   assert.equal(canvas.width, 1080); assert.equal(canvas.height, 1350);
   assert.equal(roundedCards.length, 0, 'The supplied template already contains all panels');
   const scores = projectedSimulationScore(scenario);

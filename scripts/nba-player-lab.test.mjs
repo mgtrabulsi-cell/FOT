@@ -136,6 +136,7 @@ test('NBA stat questions exclude post-matchup appearances, preserve missing thre
   assert.throws(() => api.nbaPlayerLabAnswer(report, 'minutes', 30), /supported statistic/);
 });
 const graphics = () => moduleFor('../src/services/nbaMatchupGraphic.ts', {
+  './parlayGraphicImage': {},
   './simulationPreview': { simulationPreview },
   './gamewaireResultsGraphic': {}, '../TeamAbbrMark': {},
 });
@@ -161,14 +162,17 @@ test('Arena graphics render true scores, ten ranked names and bounded readable t
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
   canvas.getContext = () => ctx; canvas.toBlob = callback => callback(new Blob(['png']));
   const api = moduleFor('../src/services/nbaMatchupGraphic.ts', { './gamewaireResultsGraphic': { loadGamewireGraphicAssets: async () => ({}) },
+    './parlayGraphicImage': { loadGraphicImage: async url => ({ url }) },
     './simulationPreview': { simulationPreview },
     '../TeamAbbrMark': { teamMarkAbbr: value => value } }, { document: { createElement: () => canvas },
     Image: class { set src(value) { assets.push(value); queueMicrotask(() => this.onload()); } } });
   const model = { ...forecast, home: { ...forecast.home, players: forecast.away.players.map(row => ({ ...row, id: `${row.id}0`, teamId: home.id })) } };
+  ctx.drawImage = image => { if (image.url) assets.push(image.url); };
   await api.renderNBAMatchupGraphic(model);
   assert.equal(canvas.width, 1080); assert.equal(canvas.height, 1350);
   assert.ok(assets.includes('/nba-preview.png'));
-  assert.ok(text.some(row => row.value === 'AWY') && text.some(row => row.value === 'HME'));
+  assert.ok(!text.some(row => row.value === 'AWY' || row.value === 'HME'));
+  for (const code of ['awy', 'hme']) assert.ok(assets.includes(`https://a.espncdn.com/i/teamlogos/nba/500/${code}.png`));
   assert.equal(text.filter(row => row.value === '62').length, 2);
   assert.ok(!text.some(row => row.value === 'FINAL'));
   assert.ok(text.some(row => row.value === '115') && text.some(row => row.value === '109'));

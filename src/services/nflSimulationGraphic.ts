@@ -3,6 +3,7 @@ import type { SimulationScenario, SimulationTeamResult, SimulationStat } from '.
 import { loadGamewireGraphicAssets } from './gamewaireResultsGraphic';
 import { teamMarkAbbr, teamMarkColor } from '../TeamAbbrMark';
 import { simulationPreview } from './simulationPreview';
+import { loadGraphicImage } from './parlayGraphicImage';
 
 export function simulationGraphicTeam(team: SimulationTeamResult, finalScore?: number) {
   const box = team.totals ? roundedSimulationBox({ ...team, totals: team.totals }, finalScore) : null;
@@ -45,8 +46,8 @@ export async function renderSimulationGraphic(scenario: SimulationScenario, kick
   if (portrait) {
     const teams = [scenario.away, scenario.home];
     const scores = [score.away, score.home];
-    const write = simulationPreview(canvas, ctx, stadium, 'nfl', kickoff,
-      teams.map((team, index) => ({ name: team.name, abbr: team.abbr, score: scores[index] })));
+    const write = await simulationPreview(canvas, ctx, stadium, 'nfl', kickoff,
+      teams.map((team, index) => ({ name: team.name, abbr: team.abbr, score: scores[index] })), loadGraphicImage);
     if (score.overtime) write('OT', 561, 358, 20, 55);
     teams.forEach((team, index) => {
       const model = simulationGraphicTeam(team, scores[index]);
