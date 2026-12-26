@@ -61,12 +61,18 @@ export default function NFLTouchdownLeaders({ games, forecasts, errors, guest, w
     {!!leaders.length && <div className="nfl-td-board">
       <h3><Trophy aria-hidden="true" /> Projected TD Leaders <span>GameWire Confidence</span></h3>
       <ol>{leaders.map((player, index) => {
-        const scored = hasScoredTouchdown(player, boxes[player.eventId]);
+        const box = boxes[player.eventId];
+        const scored = hasScoredTouchdown(player, box);
+        const categories = box?.teams.find(team => team.abbreviation === player.team)?.categories;
+        const scoreless = !scored && box?.isFinal && ['rushing', 'receiving'].every(name =>
+          categories?.some(category => category.name === name && category.athletes.length > 0
+            && category.labels.some(label => /^(?:(?:rush|rec) )?tds?$/i.test(label.trim()))));
+        const value = scored ? 1 : scoreless ? 0 : player.probability;
         return <li key={player.id} className={scored ? 'is-scored' : undefined}>
         <i aria-hidden="true">{index + 1}</i><strong>{player.name}</strong>
         <span>{player.position} · {player.team}</span><span>{player.opponent}</span>
-        <b aria-label={scored ? 'Touchdown scored, 100%' : undefined}>{scored ? '100%' : `${(100 * player.probability).toFixed(1)}%`}</b>
-        <progress aria-hidden="true" value={scored ? 1 : player.probability} max={1} />
+        <b aria-label={scored ? 'Touchdown scored, 100%' : scoreless ? 'Final: no touchdown, 0%' : undefined}>{scored ? '100%' : scoreless ? '0%' : `${(100 * value).toFixed(1)}%`}</b>
+        <progress aria-hidden="true" value={value} max={1} />
       </li>;
       })}</ol>
     </div>}
