@@ -109,9 +109,8 @@ export async function renderSimulationTouchdownGraphics(snapshot: SimulationResu
   return slides;
 }
 
-export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, games: Game[],
-  now = Date.now(), odds: NFLTouchdownOdds[] = []): SimulationResultsGraphicSnapshot {
-  const rows = report.games.flatMap(game => {
+export function verifiedTouchdownScorers(game: SimulationAccuracyReport['games'][number], selectedGame: Game | undefined,
+  odds: NFLTouchdownOdds[]) {
     const players = new Map<string, SimulationAccuracyPlayer[]>();
     for (const player of game.players) {
       if (player.stat !== 'rushingTouchdowns' && player.stat !== 'receivingTouchdowns') continue;
@@ -129,7 +128,6 @@ export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, ga
       const projected = hits.reduce((sum, row) => sum + (row.displayed ?? 0), 0);
       const actual = hits.reduce((sum, row) => sum + row.actual, 0);
       const partial = stats.length < 2;
-      const selectedGame = games.find(row => row.eventId === game.eventId);
       const ambiguous = game.players.some(row => row.name === stats[0].name && row.playerId !== stats[0].playerId);
       const touchdownOdds = selectedGame && !ambiguous
         ? savedNFLTouchdownOdds(odds, game.eventId, selectedGame.date, stats[0].name) : undefined;
@@ -141,7 +139,11 @@ export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, ga
           ? `Projected scorer | Verified ${stats[0].stat === 'rushingTouchdowns' ? 'rushing' : 'receiving'} TDs; other category unavailable`
           : 'Published calls | Verified TDs in matching categories' }];
     });
-  });
+}
+
+export function simulationTouchdownSnapshot(report: SimulationAccuracyReport, games: Game[],
+  now = Date.now(), odds: NFLTouchdownOdds[] = []): SimulationResultsGraphicSnapshot {
+  const rows = report.games.flatMap(game => verifiedTouchdownScorers(game, games.find(row => row.eventId === game.eventId), odds));
   if (!rows.length) throw new Error('No verified projected touchdown scorers have scored in this slate yet.');
   const base = simulationResultsGraphicSnapshot(report, games, 'games', 'passingYards', now);
   return { ...base, kind: 'touchdowns', statistic: 'Touchdown scorers', rows,

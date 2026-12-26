@@ -4,6 +4,8 @@ import type { SimulationStat } from '../../supabase/functions/_shared/nflSimulat
 import type { Angle } from './theAngle';
 import { anglePicks, pickCategory } from './anglePicks';
 import type { Game } from './sportsData';
+import type { NFLTouchdownOdds } from '../../supabase/functions/_shared/nflTouchdownOdds';
+import { verifiedTouchdownScorers } from './nflSimulationResultsGraphic';
 
 export type RecapGrade = 'hit' | 'miss' | 'push' | 'review';
 export type SimulationRecapRow = { title: string; detail: string; grade: RecapGrade; source: 'verified' | 'admin' | 'simulation' | 'review' };
@@ -14,7 +16,6 @@ export type SimulationRecapSnapshot = {
   eventId: string; capturedAt: string; kickoff: string; venue: string; home: RecapTeam; away: RecapTeam;
   simulatedScore: { home: number; away: number }; rows: SimulationRecapRow[]; issues: string[];
 };
-export type RecapSpread = { teamId: string; line: number; recordedAt: string };
 const key = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ').trim();
 const validNumber = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value);
@@ -172,61 +173,22 @@ export function recapAdminRows(stories: Angle[], game: Game, final: RecapFinal):
   return rows;
 }
 
-function simulationHighlights(saved: SimulationAccuracyGame, final: RecapFinal, spreads: RecapSpread[]): SimulationRecapRow[] {
+export function simulationRecapSnapshot(game: Game, summary: unknown, saved?: SimulationAccuracyGame,
+  odds: NFLTouchdownOdds[] = [], now = Date.now()): SimulationRecapSnapshot {
+  const final = readRecapFinal(summary, game);
+  if (!Number.isFinite(now) || now < Date.parse(game.date)) throw new Error('A valid postgame capture time is required.');
+  if (!saved) throw new Error('No verified saved pregame simulation is available for this game yet.');
   if (saved.eventId !== final.eventId || Date.parse(saved.kickoff) !== Date.parse(final.kickoff)
     || !(Date.parse(saved.forecastAt) < Date.parse(final.kickoff))
     || saved.home.id !== final.home.id || saved.away.id !== final.away.id
     || saved.home.actual !== final.home.score || saved.away.actual !== final.away.score
     || ![saved.home.projected, saved.away.projected].every(Number.isFinite))
     throw new Error('The saved pregame simulation comparison does not match this verified final.');
-  const rows: SimulationRecapRow[] = [], groups = new Map<string, typeof saved.players>();
-  const add = (title: string, detail: string) => rows.push({ title, detail, grade: 'hit', source: 'simulation' });
-  for (const player of saved.players) {
-    if (![player.actual, player.projected].every(Number.isFinite)) continue;
-    const id = `${player.team}:${player.playerId}`, group = groups.get(id) ?? [];
-    group.push(player); groups.set(id, group);
-  }
-  for (const spread of spreads) {
-    if (!Number.isFinite(spread.line) || !(Date.parse(spread.recordedAt) < Date.parse(final.kickoff))) continue;
-    const team = spread.teamId === final.home.id ? saved.home : spread.teamId === final.away.id ? saved.away : undefined;
-    const opponent = team?.id === saved.home.id ? saved.away : saved.home;
-    if (team && team.projected - opponent.projected + spread.line > 0 && team.actual - opponent.actual + spread.line > 0) {
-      add('Winning spread', `${team.abbr} ${signed(spread.line)}; saved pregame line; sim and final both cover ${signed(spread.line)}.`);
-      break;
-    }
-  }
-  const touchdowns = [...groups.values()].flatMap(group => {
-    const touchdowns = group.filter(row => row.stat === 'rushingTouchdowns' || row.stat === 'receivingTouchdowns');
-    const projected = touchdowns.reduce((total, row) => total + Math.round(row.projected), 0);
-    const actual = touchdowns.reduce((total, row) => total + row.actual, 0);
-    return projected >= 1 && actual >= 1 ? [{ name: group[0].name, projected, actual }] : [];
-  }).sort((first, second) => second.projected - first.projected || first.name.localeCompare(second.name));
-  for (const scorer of touchdowns.slice(0, 3)) {
-    if (rows.length >= 4) break;
-    add(`${scorer.name} TD`, `Projected ${scorer.projected} TD; final ${scorer.actual}.`);
-  }
-  const minimums: Partial<Record<keyof SimulationStat, number>> = { passingYards: 200, rushingYards: 30, receivingYards: 30, receptions: 3 };
-  const labels: Partial<Record<keyof SimulationStat, string>> = { passingYards: 'passing yards', rushingYards: 'rushing yards', receivingYards: 'receiving yards', receptions: 'receptions' };
-  const close = saved.players.filter(row => minimums[row.stat] !== undefined && Number.isFinite(row.projected) && Number.isFinite(row.actual)
-    && row.projected >= minimums[row.stat]! && row.actual >= minimums[row.stat]!
-    && Math.abs(row.actual - row.projected) / row.actual <= .1)
-    .sort((a, b) => Math.abs(a.actual - a.projected) / a.actual - Math.abs(b.actual - b.projected) / b.actual
-      || a.playerId.localeCompare(b.playerId));
-  for (const player of close) {
-    if (rows.length >= 4) break;
-    const projected = Math.round(player.projected);
-    add(`${player.name} ${labels[player.stat]}`, `Projected ${projected}; final ${player.actual}. ${projected === player.actual ? 'Matched at whole-stat precision.' : 'Within 10%.'}`);
-  }
-  if (!rows.length) rows.push(review('No qualifying simulation highlights', 'No verified TD, covered saved line or supported stat within 10% qualified.'));
-  return rows.slice(0, 4);
-}
-
-export function simulationRecapSnapshot(game: Game, summary: unknown, saved?: SimulationAccuracyGame,
-  spreads: RecapSpread[] = [], now = Date.now()): SimulationRecapSnapshot {
-  const final = readRecapFinal(summary, game);
-  if (!Number.isFinite(now) || now < Date.parse(game.date)) throw new Error('A valid postgame capture time is required.');
-  if (!saved) throw new Error('No verified saved pregame simulation is available for this game yet.');
-  const rows = simulationHighlights(saved, final, spreads);
+  const rows: SimulationRecapRow[] = verifiedTouchdownScorers(saved, game, odds).map(({ title, touchdownOdds }) => ({
+    title: `${title} TD`, detail: touchdownOdds ? signed(touchdownOdds.american) : 'Odds unavailable',
+    grade: 'hit', source: 'simulation',
+  }));
+  if (!rows.length) rows.push(review('No verified TD calls', ''));
   return { eventId: game.eventId, capturedAt: new Date(now).toISOString(), kickoff: game.date, venue: final.venue,
     home: { ...final.home }, away: { ...final.away },
     simulatedScore: { away: Math.round(saved.away.projected), home: Math.round(saved.home.projected) }, rows, issues: [...saved.issues] };

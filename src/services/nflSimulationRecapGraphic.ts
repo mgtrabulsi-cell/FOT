@@ -35,8 +35,8 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
     return lines;
   };
   const rows = snapshot.rows.map(row => {
-    const title = wrap(row.title, 214, 20, 700), detail = wrap(row.detail, 384, 18);
-    return { ...row, title, detail, height: Math.max(42, Math.max(title.length * 24, detail.length * 22) + 16) };
+    const title = wrap(row.title, 405, 26, 700);
+    return { ...row, title, height: Math.max(60, title.length * 32 + 16) };
   });
   const tableHeight = Math.max(212, rows.reduce((sum, row) => sum + row.height, 0));
   const tableStart = 435, tableBottom = tableStart + tableHeight, analysisTop = tableBottom + 32;
@@ -130,11 +130,14 @@ export async function renderSimulationRecapGraphic(snapshot: SimulationRecapSnap
   const padding = (tableHeight - rows.reduce((sum, row) => sum + row.height, 0)) / rows.length;
   for (const row of rows) {
     const rowHeight = row.height + padding;
-    marker(row.grade, 61, y + rowHeight / 2);
-    row.title.forEach((value, index) => label(value, 100, y + (rowHeight - row.title.length * 24) / 2 + 20 + index * 24, 20, 214));
-    ctx.font = '400 18px "DM Sans"'; ctx.fillStyle = white;
-    row.detail.forEach((value, index) => ctx.fillText(value, 348, y + (rowHeight - row.detail.length * 22) / 2 + 18 + index * 22));
-    ctx.beginPath(); ctx.moveTo(326, y + 9); ctx.lineTo(326, y + rowHeight - 9); ctx.strokeStyle = cyan; ctx.lineWidth = 3; ctx.stroke();
+    const middle = y + rowHeight / 2;
+    if (row.grade === 'hit') {
+      marker(row.grade, 61, middle);
+      row.title.forEach((value, index) => label(value, 99, middle - row.title.length * 16 + 25 + index * 32, 26, 405));
+      ctx.save(); ctx.textAlign = 'right';
+      label(row.detail, 711, middle + 10, 32, 186, cyan, true);
+      ctx.restore();
+    } else center('No verified TD calls', middle + 8, 24, muted);
     y += rowHeight;
     if (y < tableBottom - 1) line(36, y, 732, '#32617d', 1);
   }

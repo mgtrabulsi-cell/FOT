@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as engine from '../supabase/functions/_shared/gamewaire.ts';
+import * as touchdownOdds from '../supabase/functions/_shared/nflTouchdownOdds.ts';
 import * as picks from '../src/services/anglePicks.ts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -37,7 +38,7 @@ const comparison = () => ({ eventId: game.eventId, kickoff, forecastAt: '2026-11
   away: { ...game.away, projected: 25, actual: 24 }, home: { ...game.home, projected: 21, actual: 21 },
   players: [
     { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'rushingTouchdowns', projected: .1, actual: 0, error: .1 },
-    { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'receivingTouchdowns', projected: .7, actual: 1, error: .3 },
+    { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'receivingTouchdowns', projected: .7, displayed: 1, actual: 1, error: .3 },
     { playerId: '2', name: 'Terry McLaurin', team: 'WSH', stat: 'receivingYards', projected: 79.9, actual: 84, error: 4.1 },
     { playerId: '3', name: 'Malik Nabers', team: 'NYG', stat: 'receivingYards', projected: 30, actual: 70, error: 40 },
   ] });
@@ -49,14 +50,17 @@ function moduleFrom(path, require, globals = {}) {
   return context.exports;
 }
 const recap = moduleFrom('../src/services/nflSimulationRecap.ts', name => {
+  if (name.includes('nflSimulationResultsGraphic')) return moduleFrom('../src/services/nflSimulationResultsGraphic.ts',
+    dependency => dependency.includes('nflTouchdownOdds') ? touchdownOdds : {});
   if (name.includes('anglePicks')) return picks;
   if (name.includes('gamewaire')) return engine;
   throw new Error(name);
 });
 const pickRows = (stories = [story(['McLaurin TD', 'Commanders +3.5', 'J. Daniels over 40.5 rushing yards', 'Over 45'])]) =>
   recap.recapAdminRows(stories, game, recap.readRecapFinal(summary(), game));
-const spread = { teamId: '28', line: 3.5, recordedAt: '2026-11-12T12:00:00Z' };
-const snapshot = () => recap.simulationRecapSnapshot(game, summary(), comparison(), [spread], now);
+const price = { eventId: game.eventId, kickoff, player: 'Terry McLaurin', provider: 'FanDuel', american: 240,
+  updatedAt: '2026-11-12T12:00:00Z', capturedAt: '2026-11-12T13:00:00Z' };
+const snapshot = () => recap.simulationRecapSnapshot(game, summary(), comparison(), [price], now);
 
 test('A per-game recap verifies the final identity, normal completion, teams and scores', () => {
   for (const change of [
@@ -115,14 +119,12 @@ test('Ambiguous identities, parlays and admin grading remain explicit, with no s
   assert.match(rows[2].detail, /Admin-graded/);
   assert.equal(pickRows([story(Array.from({ length: 12 }, () => 'Commanders +3.5'))]).length, 12);
 });
-test('Simulation results show covered spread, correct TD scorer, then close stats with whole-number projections', () => {
+test('Simulation highlights show only verified displayed touchdown calls with saved odds', () => {
   const saved = comparison(), before = JSON.stringify(saved);
-  const result = recap.simulationRecapSnapshot(game, summary(), saved, [spread], now);
+  const result = recap.simulationRecapSnapshot(game, summary(), saved, [price], now);
   assert.deepEqual({ ...result.simulatedScore }, { away: 25, home: 21 });
-  assert.deepEqual(Array.from(result.rows, row => row.title), ['Winning spread', 'Terry McLaurin TD', 'Terry McLaurin receiving yards']);
-  assert.match(result.rows[0].detail, /WSH \+3\.5/);
-  assert.equal(result.rows[1].detail, 'Projected 1 TD; final 1.');
-  assert.equal(result.rows[2].detail, 'Projected 80; final 84. Within 10%.');
+  assert.deepEqual(Array.from(result.rows, row => row.title), ['Terry McLaurin TD']);
+  assert.equal(result.rows[0].detail, '+240');
   assert.ok(!result.rows.some(row => /Nabers/.test(row.title)));
   assert.equal(JSON.stringify(saved), before);
   assert.throws(() => recap.simulationRecapSnapshot(game, summary(), undefined, [], now), /No verified saved pregame simulation/);
@@ -130,65 +132,41 @@ test('Simulation results show covered spread, correct TD scorer, then close stat
     { ...saved, home: { ...saved.home, actual: 99 } }])
     assert.throws(() => recap.simulationRecapSnapshot(game, summary(), invalid, [], now), /does not match/);
 });
-test('Rushing and receiving touchdown lines add their displayed whole-number projections', () => {
+test('Two verified types produce one price and uncalled touchdowns are excluded', () => {
   const saved = comparison();
-  saved.players = [
-    { playerId: '4', name: 'Kenneth Walker III', team: 'SEA', stat: 'rushingTouchdowns', projected: .7, actual: 1, error: .3 },
-    { playerId: '4', name: 'Kenneth Walker III', team: 'SEA', stat: 'receivingTouchdowns', projected: .6, actual: 1, error: .4 },
-  ];
-  const result = recap.simulationRecapSnapshot(game, summary(), saved, [spread], now);
-  const scorer = result.rows.find(row => row.title === 'Kenneth Walker III TD');
-  assert.equal(scorer?.detail, 'Projected 2 TD; final 2.');
+  Object.assign(saved.players[0], { displayed: 1, actual: 1 });
+  saved.players.push({ ...saved.players[1], name: 'Other', playerId: '3', displayed: 0 });
+  const result = recap.simulationRecapSnapshot(game, summary(), saved, [{ ...price, american: -120 }], now);
+  assert.deepEqual(Array.from(result.rows, row => row.detail), ['-120']);
 });
 test('Fallback does not manufacture highlights, postgame lines or a perfect record', () => {
   const saved = comparison(); saved.players = [];
-  const result = recap.simulationRecapSnapshot(game, summary(), saved,
-    [{ teamId: '28', line: 3.5, recordedAt: kickoff }], now);
+  const result = recap.simulationRecapSnapshot(game, summary(), saved, [], now);
   assert.equal(result.rows.length, 1); assert.equal(result.rows[0].grade, 'review');
-  assert.match(result.rows[0].title, /No qualifying/);
+  assert.equal(result.rows[0].title, 'No verified TD calls');
 });
-test('Saved spread lines must be pregame, event-matched and selected before knowing which line covered', () => {
-  const loader = moduleFrom('../src/services/loadNFLSimulationRecap.ts', name => name.includes('gamewaire') ? engine : {});
-  const run = (line, created_at = '2026-11-12T12:00:00Z') => ({
-    sport: 'NFL', event_start: kickoff, created_at, payload: { teamLean: { pick: {
-      sport: 'NFL', market: 'spreads', side: game.away.name, home: game.home.name, away: game.away.name,
-      start: kickoff, line, identifiers: { espnEventId: game.eventId },
-      updatedAt: created_at, dataAt: created_at,
-    } } },
-  });
-  const lines = loader.readRecapSpreads([run(3.5), run(-10, '2026-11-12T23:00:00Z')], game);
-  assert.equal(lines.length, 1); assert.equal(lines[0].line, -10, 'Latest saved line is chosen without consulting the result');
-  const result = recap.simulationRecapSnapshot(game, summary(), comparison(), lines, now);
-  assert.ok(!result.rows.some(row => /WSH/.test(row.title)), 'An earlier favorable line is not cherry-picked');
-  assert.equal(loader.readRecapSpreads([run(3.5, kickoff)], game).length, 0);
-  const otherGame = run(3.5); otherGame.payload.teamLean.pick.identifiers.espnEventId = 'other';
-  assert.equal(loader.readRecapSpreads([otherGame], game).length, 0);
+test('Wrong game, other player and postgame odds never appear', () => {
+  const invalid = [{ ...price, eventId: 'other' }, { ...price, player: 'Other' }, { ...price, capturedAt: kickoff }];
+  assert.equal(recap.simulationRecapSnapshot(game, summary(), comparison(), invalid, now).rows[0].detail, 'Odds unavailable');
 });
-test('Loading simulation recaps reads the saved spread and comparison, never Analyst Desk picks', async () => {
+test('Loading simulation recaps reads saved TD odds for this game and the verified comparison', async () => {
   for (const fail of [false, true]) {
     let archives = 0, fetches = 0;
-    const calls = [], client = { from(table) {
-      const builder = {
-        select() { calls.push(table); return this; }, eq() { return this; }, lt() { return this; },
-        order() { return this; }, range() { return this; },
-        abortSignal(signal) { assert.ok(signal instanceof AbortSignal); return Promise.resolve({
-          data: fail ? null : [], error: fail ? { message: 'offline' } : null,
-        }); },
-      };
-      return builder;
-    } };
     const loader = moduleFrom('../src/services/loadNFLSimulationRecap.ts', name => {
-      if (name.includes('supabaseClient')) return { supabase: client };
+      if (name.includes('nflTouchdownOdds')) return { loadSavedNFLTouchdownOdds: async (games, request) => {
+        assert.equal(games.length, 1); assert.equal(games[0], game); assert.equal(request, signal);
+        if (fail) throw new Error('offline');
+        return [price];
+      } };
       if (name.includes('gamewireBot')) return { loadSimulationAccuracy: async () => { archives++; return { games: [comparison()] }; } };
       if (name.includes('nflSimulationRecap')) return recap;
       if (name.includes('gamewaire')) return engine;
       throw new Error(name);
     }, { fetch: async () => { fetches++; return Response.json(summary()); } });
     const signal = new AbortController().signal;
-    if (fail) await assert.rejects(loader.loadNFLSimulationRecap(game, signal), /Could not verify saved pregame spread lines: offline/);
-    else assert.equal((await loader.loadNFLSimulationRecap(game, signal)).rows[0].title, 'Terry McLaurin TD');
+    if (fail) await assert.rejects(loader.loadNFLSimulationRecap(game, signal), /offline/);
+    else assert.equal((await loader.loadNFLSimulationRecap(game, signal)).rows[0].detail, '+240');
     assert.equal(archives, 1); assert.equal(fetches, 1);
-    assert.deepEqual(calls, ['gamewaire_runs']);
   }
 });
 
@@ -205,7 +183,7 @@ function graphicHarness({ failImage = false, failBlob = false } = {}) {
       const left = this.textAlign === 'center' ? x - width / 2 : this.textAlign === 'right' ? x - width : x;
       assert.ok(left >= 0 && left + width <= 768, `${value}: horizontal bounds`);
       assert.ok(y > 0 && y < canvas.height * 768 / 1080, `${value}: vertical bounds`);
-      labels.push({ value, y, font: this.font });
+      labels.push({ value, x, y, align: this.textAlign, font: this.font });
     },
     roundRect: (x, y, width, height) => panels.push({ x, y, width, height }),
     drawImage: (...args) => draws.push(args),
@@ -226,6 +204,7 @@ test('Portrait export matches the reference hierarchy and wraps every row, inclu
   for (const label of ['NFL SIM RESULTS', 'SIMULATION HIGHLIGHTS', 'GAMEWIRE ANALYSIS', 'FINAL', 'Washington Commanders', 'New York Giants'])
     assert.ok(h.labels.some(row => row.value === label), label);
   assert.ok(h.labels.some(row => row.value === 'SIMULATED SCORE'));
+  assert.ok(h.labels.some(row => row.value === '+240' && row.align === 'right' && row.x > 650));
   assert.ok(h.labels.some(row => row.value === 'WSH 25  -  NYG 21'));
   assert.ok(h.labels.some(row => row.value === 'FINAL SCORE'));
   assert.ok(h.labels.some(row => row.value === 'WSH 24  -  NYG 21'));
