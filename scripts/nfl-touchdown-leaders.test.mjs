@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { hasScoredTouchdown, nflTouchdownLeaders } from '../src/services/nflTouchdownLeaders.ts';
+
+test('Verified scoreless touchdown leaders use the red scoreless percentage style', () => {
+  const component = readFileSync(fileURLToPath(new URL('../src/NFLTouchdownLeaders.tsx', import.meta.url)), 'utf8');
+  const styles = readFileSync(fileURLToPath(new URL('../src/nflTouchdownLeaders.css', import.meta.url)), 'utf8');
+  assert.match(component, /className=\{scored \? 'is-scored' : scoreless \? 'is-scoreless' : undefined\}/);
+  assert.match(styles, /\.nfl-td-board li\.is-scoreless b \{ color: #ff6573; \}/);
+});
 
 test('Only rushing and receiving scores in the matching game count, including corrections', () => {
   const player = { eventId: '10', id: '92', team: 'TB', name: 'A.J. Smith' };

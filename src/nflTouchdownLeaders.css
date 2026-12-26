@@ -56,6 +56,7 @@
 .nfl-td-board li.is-scored { --td-cyan: #58e39d; color: var(--td-cyan); }
 .nfl-td-board li.is-scored span, .nfl-td-board li.is-scored strong { color: var(--td-cyan); }
 .nfl-td-board li.is-scored progress::-webkit-progress-value { background: var(--td-cyan); }
+.nfl-td-board li.is-scoreless b { color: #ff6573; }
 @media (max-width: 760px) {
   .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
   .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] button { min-width: 0; min-height: 44px; padding: 6px; white-space: normal; font-size: 12px; }

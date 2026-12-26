@@ -68,7 +68,7 @@ export default function NFLTouchdownLeaders({ games, forecasts, errors, guest, w
           categories?.some(category => category.name === name && category.athletes.length > 0
             && category.labels.some(label => /^(?:(?:rush|rec) )?tds?$/i.test(label.trim()))));
         const value = scored ? 1 : scoreless ? 0 : player.probability;
-        return <li key={player.id} className={scored ? 'is-scored' : undefined}>
+        return <li key={player.id} className={scored ? 'is-scored' : scoreless ? 'is-scoreless' : undefined}>
         <i aria-hidden="true">{index + 1}</i><strong>{player.name}</strong>
         <span>{player.position} · {player.team}</span><span>{player.opponent}</span>
         <b aria-label={scored ? 'Touchdown scored, 100%' : scoreless ? 'Final: no touchdown, 0%' : undefined}>{scored ? '100%' : scoreless ? '0%' : `${(100 * value).toFixed(1)}%`}</b>
