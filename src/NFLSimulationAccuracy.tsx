@@ -145,6 +145,26 @@ export default function NFLSimulationAccuracy({ games, weekly = false, exportSla
       </div>
       </section>
       </div>
+      <section className="nfl-top-td-results" aria-label="Top projected touchdown player results">
+        <h4>Top projected TD player <small>{report.games.filter(game => game.touchdownLeader).length} saved results</small></h4>
+        <p>One highest-probability supported scorer from each saved pregame simulation. A result is locked with verified final stats; players without verified offensive participation are not scored as misses.</p>
+        <p className="nfl-td-learning-note">Verified regulation-game hit/miss results feed the next simulation’s TD-probability learning. It activates only after 40 unique results (30 training, 10 validation) and only when later validation improves.</p>
+        {report.games.some(game => game.touchdownLeader) ? <div className="nfl-top-td-grid">{report.games.filter(game => game.touchdownLeader).map(game => {
+          const leader = game.touchdownLeader!;
+          return <article className="nfl-top-td-result" key={`${game.eventId}:${leader.status === 'locked' ? leader.playerId : 'unavailable'}`}>
+            <b>{game.away.abbr} – {game.home.abbr}</b>
+            {leader.status === 'locked' ? <>
+              <strong>{leader.name} · {leader.team}</strong>
+              <span className={leader.result === 100 ? 'nfl-td-hit' : 'nfl-td-miss'}>{leader.result}% · {leader.scored ? 'TD scored' : 'No TD'}</span>
+              <small>Pregame model chance {number(leader.probability * 100)}%{leader.estimated ? ' · team-position estimate' : ''}</small>
+              <small>Locked {new Date(leader.lockedAt).toLocaleString()}</small>
+            </> : <>
+              <strong>No verified result</strong><small>{leader.reason}</small>
+              <small>Locked {new Date(leader.lockedAt).toLocaleString()}</small>
+            </>}
+          </article>;
+        })}</div> : <p role="status">No finalized game has a saved top-player TD result yet.</p>}
+      </section>
       <section className="nfl-full-performances" aria-label="Exceeded strong projections">
         <h4>Exceeded strong projections <small>{exceeded.length} calls</small></h4>
         <p>Published calls of 50+ rushing/receiving yards and 1+ TD, or 200+ passing yards and 2+ TDs. Both components must be met and at least one exceeded. Uses the displayed pregame stat line, not a touchdown probability.</p>

@@ -6,7 +6,7 @@ import { advanceSimulation, prepareSimulation } from './nflSimulationSources.ts'
 import type { SimulationCache, SimulationJob } from './nflSimulationSources.ts';
 import { currentBotWeek, readBotWeek } from './gamewireBot.ts';
 import { loadSimulationLearning } from './nflSimulationLearning.ts';
-import { buildSimulationAccuracy, nflFireHits, type SimulationAccuracyGame } from './nflSimulationAccuracy.ts';
+import { buildSimulationAccuracy, nflFireHits, settleTopProjectedTouchdown, type SimulationAccuracyGame } from './nflSimulationAccuracy.ts';
 import type { SimulationAccuracyScope } from './nflSimulationAccuracy.ts';
 import { applySimulationQBMatchup, confirmedSimulationMatchupChanged, confirmedSimulationQBs, simulationLockLead, simulationQBChoices } from './nflSimulationMatchup.ts';
 
@@ -291,7 +291,7 @@ export async function warmNFLGameSimulations(admin: SupabaseClient, get: (url: s
 }
 export async function settleNFLGameSimulations(admin: SupabaseClient, get: (url: string) => Promise<unknown>, now = Date.now()) {
   const pending = await admin.from('gamewire_game_forecasts').select('event_id,event_start,payload,model_version,season,season_type,actuals,settled_at')
-    .or('settled_at.is.null,actuals->>regulationOnly.is.null')
+    .or('settled_at.is.null,actuals->>regulationOnly.is.null,actuals->topTouchdownLeader->>lockedAt.is.null')
     .lt('event_start', new Date(now).toISOString()).gt('event_start', new Date(now - 21 * 86400000).toISOString())
     .order('settled_at', { ascending: true, nullsFirst: true }).order('event_start').limit(40);
   if (pending.error) throw new Error(migration);
@@ -324,9 +324,20 @@ export async function settleNFLGameSimulations(admin: SupabaseClient, get: (url:
       return { scenarioId: scenario.id, homeScoreError: scenario.home!.score.mean - home.points, awayScoreError: scenario.away!.score.mean - away.points,
         meanAbsoluteScoreError: (Math.abs(scenario.home!.score.mean - home.points) + Math.abs(scenario.away!.score.mean - away.points)) / 2 };
     });
+    const previousActuals = object(row.actuals);
+    const savedLeader = object(previousActuals.topTouchdownLeader);
+    const hasLockedLeader = typeof savedLeader.lockedAt === 'string' && Number.isFinite(Date.parse(savedLeader.lockedAt));
+    const settledAt = row.settled_at ?? new Date(now).toISOString();
+    const actualTeams = row.settled_at ? array(previousActuals.teams) : box.teams;
+    const realizedScenarioIds = row.settled_at
+      ? array(previousActuals.realized).map(value => text(object(value).scenarioId))
+      : realized.map(item => item.scenarioId);
+    const touchdownLeader = hasLockedLeader ? previousActuals.topTouchdownLeader
+      : settleTopProjectedTouchdown(forecast, realizedScenarioIds.length === 1 ? realizedScenarioIds[0] : undefined,
+        actualTeams, settledAt);
     const update = row.settled_at
-      ? { actuals: { ...object(row.actuals), regulationOnly: box.regulationOnly === true } }
-      : { actuals: { teams: box.teams, realized, regulationOnly: box.regulationOnly === true }, settled_at: new Date(now).toISOString() };
+      ? { actuals: { ...previousActuals, regulationOnly: box.regulationOnly === true, topTouchdownLeader: touchdownLeader } }
+      : { actuals: { teams: box.teams, realized, regulationOnly: box.regulationOnly === true, topTouchdownLeader: touchdownLeader }, settled_at: settledAt };
     const target = admin.from('gamewire_game_forecasts').update(update).eq('event_id', row.event_id).eq('model_version', row.model_version);
     const saved = await (row.settled_at ? target.eq('settled_at', row.settled_at) : target.is('settled_at', null));
     if (saved.error) throw new Error('Could not save verified NFL simulation results.');

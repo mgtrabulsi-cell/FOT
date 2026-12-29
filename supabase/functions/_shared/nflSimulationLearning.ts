@@ -2,8 +2,9 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { array, numeric, object, text } from './gamewaire.ts';
 import { learnAdjustment } from './gamewireLearning.ts';
 import type { LearningSample } from './gamewireLearning.ts';
-import { nflSimulationVersion, simulationStatKeys } from './nflSimulation.ts';
+import { nflSimulationVersion, readNFLGameSimulation, simulationStatKeys } from './nflSimulation.ts';
 import type { SimulationScenario, SimulationLearning, SimulationLearningMetric, SimulationPlayerLearningKey } from './nflSimulation.ts';
+import { topProjectedTouchdownPlayer } from './nflSimulationAccuracy.ts';
 
 export const simulationLearningMetrics = ['score', 'passingYards', 'rushingYards'] as const;
 export type { SimulationLearning } from './nflSimulation.ts';
@@ -22,10 +23,11 @@ export function simulationLearningBaselines(scenarios: SimulationScenario[]): Si
   }));
 }
 
-export type SimulationLearningInput = Pick<SimulationLearning, 'adjustments' | 'playerAdjustments'>;
+export type SimulationLearningInput = Pick<SimulationLearning, 'adjustments' | 'playerAdjustments' | 'touchdownLeaderProbability'>;
 export async function loadSimulationLearning(admin: SupabaseClient, cutoff: number): Promise<SimulationLearningInput> {
   const groups: Record<SimulationLearningMetric, LearningSample[]> = { score: [], passingYards: [], rushingYards: [] };
   const playerGroups = new Map<SimulationPlayerLearningKey, LearningSample[]>();
+  const touchdownLeaderSamples: LearningSample[] = [];
   for (let offset = 0; ; offset += 500) {
     const saved = await admin.from('gamewire_game_forecasts').select('event_id,event_start,payload,actuals,settled_at')
       .eq('model_version', nflSimulationVersion).not('settled_at', 'is', null)
@@ -72,6 +74,31 @@ export async function loadSimulationLearning(admin: SupabaseClient, cutoff: numb
         prediction: observations.reduce((sum, value) => sum + value.prediction, 0) / observations.length,
         actual: observations.reduce((sum, value) => sum + value.actual, 0) / observations.length, observations,
       });
+      const leader = object(actuals.topTouchdownLeader);
+      if (actuals.regulationOnly === true && realizedScenarios.length === 1 && !scenario.issue
+        && !(text(object(payload.qbMatchup).scenarioId) && object(payload.qbMatchup).scenarioId !== scenario.id)
+        && leader.version === 'top-touchdown-v1' && leader.status === 'locked' && leader.estimated === false
+        && leader.scenarioId === scenario.id && leader.result === (leader.scored === true ? 100 : 0)
+        && typeof leader.scored === 'boolean' && Number.isFinite(Date.parse(text(leader.lockedAt)))
+        && Date.parse(text(leader.lockedAt)) === Date.parse(text(row.settled_at))
+        && typeof leader.playerId === 'string' && typeof leader.probability === 'number'
+        && Number.isFinite(leader.probability) && leader.probability > 0 && leader.probability < 1) {
+        try {
+          const forecast = readNFLGameSimulation(payload, text(row.event_id), text(row.event_start), {
+            home: text(object(scenario.home).id), away: text(object(scenario.away).id),
+          });
+          const projectedScenario = forecast.scenarios.find(row => row.id === scenario.id);
+          const expectedLeader = projectedScenario && topProjectedTouchdownPlayer(
+            projectedScenario, forecast.learning?.touchdownLeaderProbability);
+          if (forecast.status === 'ready' && expectedLeader?.playerId === leader.playerId
+            && expectedLeader.teamId === leader.teamId && expectedLeader.probability === leader.probability)
+            touchdownLeaderSamples.push({ id: `${row.event_id}:top-touchdown`, eventId: row.event_id,
+              start: row.event_start, recordedAt: text(payload.forecastAt), settledAt: text(row.settled_at),
+              prediction: leader.probability, actual: leader.scored ? 1 : 0 });
+        } catch (cause) {
+          console.warn('Skipped invalid saved top touchdown learning result', row.event_id, cause);
+        }
+      }
       for (const metric of simulationLearningMetrics) {
         if (hasEstimates) continue;
         if (metric !== 'score' && actuals.regulationOnly !== true) continue;
@@ -115,6 +142,7 @@ export async function loadSimulationLearning(admin: SupabaseClient, cutoff: numb
   return {
     adjustments: Object.fromEntries(simulationLearningMetrics.map(metric => [metric, learnAdjustment(groups[metric], 'stat', cutoff)])) as SimulationLearning['adjustments'],
     playerAdjustments: Object.fromEntries([...playerGroups].map(([key, samples]) => [key, learnAdjustment(samples, 'stat', cutoff)])),
+    touchdownLeaderProbability: learnAdjustment(touchdownLeaderSamples, 'probability', cutoff),
   };
 }
 

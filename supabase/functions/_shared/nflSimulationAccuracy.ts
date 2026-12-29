@@ -1,6 +1,8 @@
 import { array, object, text } from './gamewaire.ts';
 import { projectedSimulationScore, readNFLGameSimulation, roundedSimulationBox, nflSimulationVersion } from './nflSimulation.ts';
-import type { NFLGameSimulation, SimulationBox, SimulationStat } from './nflSimulation.ts';
+import type { NFLGameSimulation, SimulationBox, SimulationScenario, SimulationStat } from './nflSimulation.ts';
+import { adjustedPrediction } from './gamewireLearning.ts';
+import type { LearningAdjustment } from './gamewireLearning.ts';
 
 export const simulationAccuracyStats = {
   passingAttempts: 'Passing attempts', completions: 'Completions', passingYards: 'Passing yards',
@@ -13,6 +15,88 @@ export type SimulationAccuracyPlayer = {
   playerId: string; name: string; position: string; team: string; stat: keyof SimulationStat;
   projected: number; actual: number; error: number; displayed?: number; estimated?: boolean;
 };
+export type SavedTopTouchdownLeader =
+  | { version: 'top-touchdown-v1'; status: 'locked'; scenarioId: string; playerId: string; name: string;
+    position: string; teamId: string; team: string; probability: number; result: 0 | 100;
+    scored: boolean; estimated: boolean; lockedAt: string }
+  | { version: 'top-touchdown-v1'; status: 'unavailable'; scenarioId: string | null; reason: string; lockedAt: string };
+export type TopTouchdownProjection = {
+  playerId: string; name: string; position: string; teamId: string; team: string;
+  probability: number; estimated: boolean;
+};
+const validDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
+export function topProjectedTouchdownPlayer(scenario: SimulationScenario, correction?: LearningAdjustment): TopTouchdownProjection | undefined {
+  if (!scenario.home || !scenario.away) return undefined;
+  const candidates = [scenario.away, scenario.home].flatMap(team => (team.players ?? []).flatMap(player => {
+    if (player.issue || !player.stats.rushingTouchdowns && !player.stats.receivingTouchdowns) return [];
+    const expectedTDs = (player.stats.rushingTouchdowns?.mean ?? 0) + (player.stats.receivingTouchdowns?.mean ?? 0);
+    if (!finite(expectedTDs) || expectedTDs <= 0) return [];
+    return [{ playerId: player.id, name: player.name, position: player.position, teamId: team.id, team: team.abbr,
+      probability: -Math.expm1(-expectedTDs), estimated: player.estimate !== undefined }];
+  }));
+  const top = candidates.sort((a, b) => b.probability - a.probability || a.name.localeCompare(b.name) || a.playerId.localeCompare(b.playerId))[0];
+  if (!top) return undefined;
+  return { ...top, probability: correction?.active
+    ? adjustedPrediction(top.probability, 'probability', correction.adjustment) : top.probability };
+}
+function verifiedPlayerParticipation(player: Record<string, unknown>) {
+  return ['passingAttempts', 'rushingAttempts', 'receptions', 'passingYards', 'rushingYards', 'receivingYards',
+    'passingTouchdowns', 'rushingTouchdowns', 'receivingTouchdowns']
+    .some(stat => finite(player[stat]) && player[stat] !== 0);
+}
+export function settleTopProjectedTouchdown(forecast: NFLGameSimulation, scenarioId: string | undefined,
+  teams: unknown[], lockedAt: string): SavedTopTouchdownLeader {
+  if (!validDate(lockedAt)) throw new Error('Top touchdown result requires a verified final timestamp.');
+  const unavailable = (reason: string): SavedTopTouchdownLeader => ({
+    version: 'top-touchdown-v1', status: 'unavailable', scenarioId: scenarioId ?? null, reason, lockedAt,
+  });
+  if (!scenarioId) return unavailable('The realized quarterback scenario was not verified.');
+  const scenario = forecast.scenarios.find(row => row.id === scenarioId && !row.issue && row.home && row.away);
+  if (!scenario) return unavailable('No uniquely verified player projection matched the realized game scenario.');
+  const leader = topProjectedTouchdownPlayer(scenario, forecast.learning?.touchdownLeaderProbability);
+  if (!leader) return unavailable('No supported player touchdown projection was available before kickoff.');
+  const actualTeam = teams.map(object).find(team => team.id === leader.teamId);
+  const actual = object(object(actualTeam?.players)[leader.playerId]);
+  if (!verifiedPlayerParticipation(actual))
+    return unavailable(`${leader.name} has no verified offensive participation in the final box score; no zero is assumed.`);
+  const touchdowns = (finite(actual.rushingTouchdowns) ? actual.rushingTouchdowns : 0)
+    + (finite(actual.receivingTouchdowns) ? actual.receivingTouchdowns : 0);
+  const scored = touchdowns > 0;
+  return { version: 'top-touchdown-v1', status: 'locked', scenarioId, playerId: leader.playerId,
+    name: leader.name, position: leader.position, teamId: leader.teamId, team: leader.team,
+    probability: leader.probability, result: scored ? 100 : 0, scored, estimated: leader.estimated, lockedAt };
+}
+function readSavedTopTouchdown(forecast: NFLGameSimulation, scenario: SimulationScenario,
+  actuals: Record<string, unknown>, settledAt: string): SavedTopTouchdownLeader | undefined {
+  if (actuals.topTouchdownLeader === undefined) return undefined;
+  const saved = object(actuals.topTouchdownLeader);
+  if (saved.version !== 'top-touchdown-v1' || !validDate(saved.lockedAt)
+    || Date.parse(text(saved.lockedAt)) !== Date.parse(settledAt)) throw new Error('The saved top touchdown result has an invalid final lock.');
+  if (saved.status === 'unavailable') {
+    if (typeof saved.reason !== 'string' || !saved.reason.trim()
+      || saved.scenarioId !== null && typeof saved.scenarioId !== 'string') throw new Error('The saved top touchdown result is malformed.');
+    return { version: 'top-touchdown-v1', status: 'unavailable', scenarioId: saved.scenarioId as string | null,
+      reason: saved.reason, lockedAt: text(saved.lockedAt) };
+  }
+  if (saved.status !== 'locked' || saved.scenarioId !== scenario.id || typeof saved.playerId !== 'string'
+    || typeof saved.name !== 'string' || typeof saved.position !== 'string' || typeof saved.teamId !== 'string'
+    || typeof saved.team !== 'string' || typeof saved.scored !== 'boolean' || typeof saved.estimated !== 'boolean'
+    || !finite(saved.probability) || saved.probability < 0 || saved.probability > 1
+    || saved.result !== (saved.scored ? 100 : 0)) throw new Error('The saved top touchdown result is malformed.');
+  const top = topProjectedTouchdownPlayer(scenario, forecast.learning?.touchdownLeaderProbability);
+  const actual = object(object(array(actuals.teams).map(object).find(team => team.id === saved.teamId)?.players)[saved.playerId]);
+  if (!top || top.playerId !== saved.playerId || top.name !== saved.name || top.position !== saved.position
+    || top.teamId !== saved.teamId || top.team !== saved.team || top.estimated !== saved.estimated
+    || Math.abs(top.probability - saved.probability) > 1e-10 || !verifiedPlayerParticipation(actual))
+    throw new Error('The saved top touchdown result does not match the archived pregame pick and final box score.');
+  const touchdowns = (finite(actual.rushingTouchdowns) ? actual.rushingTouchdowns : 0)
+    + (finite(actual.receivingTouchdowns) ? actual.receivingTouchdowns : 0);
+  if ((touchdowns > 0) !== saved.scored) throw new Error('The saved top touchdown result does not match verified final stats.');
+  return { version: 'top-touchdown-v1', status: 'locked', scenarioId: text(saved.scenarioId), playerId: text(saved.playerId),
+    name: text(saved.name), position: text(saved.position), teamId: text(saved.teamId), team: text(saved.team),
+    probability: saved.probability, result: saved.scored ? 100 : 0,
+    scored: saved.scored, estimated: saved.estimated, lockedAt: text(saved.lockedAt) };
+}
 export const featuredSimulationMinimums: Partial<Record<keyof SimulationStat, number>> = {
   rushingYards: 30, receivingYards: 30, passingYards: 200, passingTouchdowns: 2,
   receptions: 3, receivingTouchdowns: 1, rushingTouchdowns: 1,
@@ -26,6 +110,7 @@ export type SimulationAccuracyGame = {
   eventId: string; kickoff: string; forecastAt: string; version: string; settledAt: string; scenario: string;
   home: { id: string; name: string; abbr: string; projected: number; actual: number };
   away: { id: string; name: string; abbr: string; projected: number; actual: number };
+  touchdownLeader?: SavedTopTouchdownLeader;
   error: number; players: SimulationAccuracyPlayer[]; issues: string[]; overtime?: boolean; regulationOnly?: boolean;
 };
 export type SimulationAccuracyReport = { games: SimulationAccuracyGame[]; issues: string[]; pending: number };
@@ -170,6 +255,7 @@ export function compareSimulationAccuracy(forecast: NFLGameSimulation, actualVal
   if (!home || !away) throw new Error('The realized scenario does not contain both teams.');
   const actualHome = teams.find(side => side.id === home.id), actualAway = teams.find(side => side.id === away.id);
   if (!actualHome || !actualAway || !finite(actualHome.points) || !finite(actualAway.points)) return `${forecast.eventId}: verified final team scores are unavailable.`;
+  const touchdownLeader = readSavedTopTouchdown(forecast, scenario, actuals, settledAt);
   const published = scenario.projectedOvertime?.source === 'pregame' ? projectedSimulationScore(scenario) : null;
   const homeScore = published?.home ?? Math.round(home.score.mean), awayScore = published?.away ?? Math.round(away.score.mean);
   const issues: string[] = [], players: SimulationAccuracyPlayer[] = [];
@@ -199,7 +285,7 @@ export function compareSimulationAccuracy(forecast: NFLGameSimulation, actualVal
     away: { id: away.id, name: away.name, abbr: away.abbr, projected: awayScore, actual: actualAway.points },
     ...(published?.overtime ? { overtime: true } : {}),
     error: (Math.abs(homeScore - actualHome.points) + Math.abs(awayScore - actualAway.points)) / 2,
-    players, issues, regulationOnly: actuals.regulationOnly === true };
+    players, issues, regulationOnly: actuals.regulationOnly === true, ...(touchdownLeader ? { touchdownLeader } : {}) };
 }
 
 export function buildSimulationAccuracy(scopes: SimulationAccuracyScope[], values: unknown[], now = Date.now()): SimulationAccuracyReport {
@@ -239,6 +325,20 @@ export function readSimulationAccuracyReport(value: unknown, scope: SimulationAc
         && [home, away].every(side => typeof side.name === 'string' && typeof side.abbr === 'string' && finite(side.projected) && finite(side.actual))
         && [game.forecastAt, game.settledAt].every(date => typeof date === 'string' && Number.isFinite(Date.parse(date)))
         && Date.parse(text(game.forecastAt)) < Date.parse(target.kickoff) && Date.parse(text(game.settledAt)) >= Date.parse(target.kickoff)
+        && (game.touchdownLeader === undefined || (() => {
+          const leader = object(game.touchdownLeader);
+          return leader.version === 'top-touchdown-v1' && validDate(leader.lockedAt)
+            && Date.parse(text(leader.lockedAt)) >= Date.parse(target.kickoff)
+            && Date.parse(text(leader.lockedAt)) === Date.parse(text(game.settledAt))
+            && (leader.status === 'unavailable'
+              ? typeof leader.reason === 'string' && !!leader.reason.trim()
+                && (leader.scenarioId === null || typeof leader.scenarioId === 'string')
+              : leader.status === 'locked' && typeof leader.scenarioId === 'string'
+                && ['playerId', 'name', 'position', 'teamId', 'team'].every(key => typeof leader[key] === 'string')
+                && typeof leader.scored === 'boolean' && typeof leader.estimated === 'boolean'
+                && finite(leader.probability) && leader.probability >= 0 && leader.probability <= 1
+                && leader.result === (leader.scored ? 100 : 0));
+        })())
         && finite(game.error) && game.error >= 0 && typeof game.version === 'string' && typeof game.scenario === 'string'
         && (game.overtime === undefined || typeof game.overtime === 'boolean')
         && (game.regulationOnly === undefined || typeof game.regulationOnly === 'boolean')

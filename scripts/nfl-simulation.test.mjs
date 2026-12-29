@@ -10,12 +10,13 @@ import { simulationPasserRushingAdjustment } from '../supabase/functions/_shared
 import * as qbMatchup from '../supabase/functions/_shared/nflSimulationMatchup.ts';
 import { alignSimulationEvidence, matchesSimulationAlignment, reconcileSimulationProjections, simulationAlignmentStamp, simulationAllowsMoneyline, simulationAllowsTeamPick } from '../supabase/functions/_shared/nflSimulationAlignment.ts';
 import { modelVersion } from '../supabase/functions/_shared/gamewaire.ts';
+import { learnAdjustment } from '../supabase/functions/_shared/gamewireLearning.ts';
 import { archivePlayerForecast } from '../supabase/functions/_shared/gamewireForecasts.ts';
 import { scoreboardPicks } from '../supabase/functions/_shared/gamewaireScoreboard.ts';
 import { advanceSimulation, prepareSimulation } from '../supabase/functions/_shared/nflSimulationSources.ts';
 import { withTeamPositionEstimates } from '../supabase/functions/_shared/nflSimulationEstimates.ts';
 import { loadNFLFireHits, loadNFLGameSimulation, loadNFLSimulationAccuracy, runNFLGameSimulation, savedNFLGameSimulation, settleNFLGameSimulations, warmNFLGameSimulations } from '../supabase/functions/_shared/nflSimulationBackend.ts';
-import { buildSimulationAccuracy, compareSimulationAccuracy, currentYardageHits, nflYardageHistory, nflFireHits, readSimulationAccuracyScope, readSimulationAccuracyReport } from '../supabase/functions/_shared/nflSimulationAccuracy.ts';
+import { buildSimulationAccuracy, compareSimulationAccuracy, currentYardageHits, nflYardageHistory, nflFireHits, readSimulationAccuracyScope, readSimulationAccuracyReport, settleTopProjectedTouchdown, topProjectedTouchdownPlayer } from '../supabase/functions/_shared/nflSimulationAccuracy.ts';
 
 import { nflReceivingLeaders } from '../src/services/nflReceivingLeaders.ts';
 
@@ -404,6 +405,26 @@ test('SQL archives current overtime metadata and retains older v4 model rows wit
       ['90008', kickoff, 'nfl-joint-bootstrap-v6']), /upcoming NFL/);
   } finally { await db.close(); }
 });
+test('SQL permits the initial top TD result save and freezes that result afterward', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('create role anon; create role authenticated; create role service_role;');
+    const sql = readFileSync(new URL('../supabase/nfl-game-simulations.sql', import.meta.url), 'utf8');
+    const triggerStart = sql.indexOf('create or replace function public.gamewire_lock_game_simulation');
+    const extensionsStart = sql.indexOf('create extension if not exists pg_cron', triggerStart);
+    await db.exec(sql.slice(0, triggerStart) + sql.slice(triggerStart, extensionsStart) + '\ncommit;');
+    await db.query(`insert into public.gamewire_game_forecasts
+      (event_id,model_version,event_start,season,season_type,forecast_at,payload,actuals,settled_at)
+      values ('90001','test-model','2020-01-01T18:00:00Z',2020,2,'2019-12-31T18:00:00Z','{}','{}','2020-01-01T22:00:00Z')`);
+    await db.query(`update public.gamewire_game_forecasts set actuals =
+      '{"topTouchdownLeader":{"lockedAt":"2020-01-01T22:00:00Z","result":0}}' where event_id='90001'`);
+    await db.query(`update public.gamewire_game_forecasts set actuals =
+      actuals || '{"regulationOnly":true}' where event_id='90001'`);
+    await assert.rejects(db.query(`update public.gamewire_game_forecasts set actuals =
+      jsonb_set(actuals,'{topTouchdownLeader,result}','100') where event_id='90001'`),
+    /Final top projected touchdown results are immutable/);
+  } finally { await db.close(); }
+});
 const partial = (passingAttempts, completions, passingYards, rushingAttempts, rushingYards, receptions, receivingYards) =>
   Object.fromEntries(Object.entries({ passingAttempts, completions, passingYards, passingTouchdowns: passingAttempts === undefined ? undefined : 2,
     rushingAttempts, rushingYards, rushingTouchdowns: rushingAttempts === undefined ? undefined : 1,
@@ -785,6 +806,86 @@ test('Accuracy uses the realized pregame scenario, exact team errors and reporte
   actuals.realized = forecast.scenarios.filter(row => row.home && row.away).slice(0, 2).map(row => ({ scenarioId: row.id }));
   assert.match(compareSimulationAccuracy(forecast, actuals, result.settledAt), /uniquely verified/);
 });
+test('Final top TD leader outcomes persist as locked 100% hits or 0% misses', () => {
+  const f = fixture(), scenario = simulateNFLGame(game, f.history, f.players, f.observations, 500)[0];
+  const forecast = response([scenario]), leader = topProjectedTouchdownPlayer(scenario);
+  assert.ok(leader);
+  const actualTeams = [scenario.home, scenario.away].map(team => ({
+    id: team.id, points: 24, players: {},
+  }));
+  const pickedSide = actualTeams.find(team => team.id === leader.teamId);
+  pickedSide.players[leader.playerId] = { passingAttempts: 1, rushingAttempts: 1, receptions: 1,
+    rushingTouchdowns: 0, receivingTouchdowns: 0 };
+  const lockedAt = new Date(Date.parse(game.date) + 60000).toISOString();
+  const miss = settleTopProjectedTouchdown(forecast, scenario.id, actualTeams, lockedAt);
+  assert.equal(miss.status, 'locked'); assert.equal(miss.result, 0); assert.equal(miss.scored, false);
+  const missedAccuracy = compareSimulationAccuracy(forecast, { regulationOnly: true,
+    realized: [{ scenarioId: scenario.id }], teams: actualTeams, topTouchdownLeader: miss }, lockedAt);
+  assert.equal(missedAccuracy.touchdownLeader.result, 0);
+  assert.equal(missedAccuracy.touchdownLeader.lockedAt, lockedAt);
+
+  pickedSide.players[leader.playerId].receivingTouchdowns = 1;
+  const hit = settleTopProjectedTouchdown(forecast, scenario.id, actualTeams, lockedAt);
+  assert.equal(hit.status, 'locked'); assert.equal(hit.result, 100); assert.equal(hit.scored, true);
+  const hitAccuracy = compareSimulationAccuracy(forecast, { regulationOnly: true,
+    realized: [{ scenarioId: scenario.id }], teams: actualTeams, topTouchdownLeader: hit }, lockedAt);
+  assert.equal(hitAccuracy.touchdownLeader.result, 100);
+  const saved = { event_id: game.id, event_start: game.date, model_version: forecast.version,
+    payload: forecast, settled_at: lockedAt, actuals: { regulationOnly: true,
+      realized: [{ scenarioId: scenario.id }], teams: actualTeams, topTouchdownLeader: hit } };
+  const scope = [{ eventId: game.id, kickoff: game.date, homeTeamId: scenario.home.id, awayTeamId: scenario.away.id }];
+  const report = buildSimulationAccuracy(scope, [saved], Date.parse(lockedAt) + 1000);
+  assert.equal(readSimulationAccuracyReport(report, scope).games[0].touchdownLeader.result, 100);
+  assert.throws(() => readSimulationAccuracyReport({ ...report, games: [{
+    ...report.games[0], touchdownLeader: { ...hit, result: 0 },
+  }] }, scope), /invalid or mismatched/);
+
+  const dnp = settleTopProjectedTouchdown(forecast, scenario.id,
+    actualTeams.map(team => ({ ...team, players: {} })), lockedAt);
+  assert.equal(dnp.status, 'unavailable');
+  assert.match(dnp.reason, /no verified offensive participation/);
+});
+test('Top TD result learning is walk-forward and excludes estimated or overtime outcomes', async () => {
+  const clock = Date.parse('2027-01-10T12:00:00Z');
+  const f = fixture(), scenario = simulateNFLGame(game, f.history, f.players, f.observations, 500)[0];
+  const leader = topProjectedTouchdownPlayer(scenario);
+  assert.ok(leader); assert.equal(leader.estimated, false);
+  const rows = Array.from({ length: 40 }, (_, i) => {
+    const start = clock - (50 - i) * 86400000, kickoff = new Date(start).toISOString();
+    const settledAt = new Date(start + 4 * 3600000).toISOString();
+    const forecast = response([scenario], { eventId: String(91000 + i), kickoff,
+      forecastAt: new Date(start - 3600000).toISOString(), checkedAt: new Date(start - 3600000).toISOString(),
+      learning: { version: 'simulation-walk-forward-v2', adjustments: neutralSimulationLearning(clock),
+        playerAdjustments: {}, touchdownLeaderProbability: learnAdjustment([], 'probability', clock),
+        baselines: simulationLearningBaselines([scenario]) } });
+    const teams = [scenario.home, scenario.away].map(team => ({ id: team.id, points: 21, players: {} }));
+    teams.find(team => team.id === leader.teamId).players[leader.playerId] = {
+      passingAttempts: 1, rushingAttempts: 1, receptions: 1, rushingTouchdowns: 0, receivingTouchdowns: 0,
+    };
+    const topTouchdownLeader = settleTopProjectedTouchdown(forecast, scenario.id, teams, settledAt);
+    return { event_id: forecast.eventId, event_start: kickoff, settled_at: settledAt,
+      payload: forecast, actuals: { regulationOnly: true, realized: [{ scenarioId: scenario.id }],
+        teams, topTouchdownLeader } };
+  });
+  const admin = { from() {
+    const query = { select: () => query, eq: () => query, not: () => query, lt: () => query, gt: () => query,
+      order: () => query, range: async () => ({ data: rows, error: null }) };
+    return query;
+  } };
+  let learned = await loadSimulationLearning(admin, clock);
+  assert.equal(learned.touchdownLeaderProbability.active, true);
+  assert.equal(learned.touchdownLeaderProbability.mode, 'probability');
+  assert.equal(learned.touchdownLeaderProbability.trainingGames, 30);
+  assert.equal(learned.touchdownLeaderProbability.validationGames, 10);
+  assert.equal(learned.touchdownLeaderProbability.adjustment, -.05);
+  rows[0].actuals.topTouchdownLeader.estimated = true;
+  learned = await loadSimulationLearning(admin, clock);
+  assert.equal(learned.touchdownLeaderProbability.active, false, 'Estimated top picks are excluded');
+  rows[0].actuals.topTouchdownLeader.estimated = false;
+  rows[0].actuals.regulationOnly = false;
+  learned = await loadSimulationLearning(admin, clock);
+  assert.equal(learned.touchdownLeaderProbability.active, false, 'Overtime or unverified regulation outcomes are excluded');
+});
 test('Accuracy archive API is read-only, keeps the current model, reports pending results and validates identity', async () => {
   const api = backendFixture({ ready: true }), scenario = api.initial.scenarios.find(row => row.home && row.away);
   const scope = [{ eventId: game.id, kickoff: api.kickoff, homeTeamId: scenario.home.id, awayTeamId: scenario.away.id }];
@@ -833,8 +934,15 @@ test('Settlement backfills regulation verification without changing saved foreca
   assert.equal(update.actuals.regulationOnly, true);
   assert.equal(update.actuals.teams, original.teams);
   assert.equal(update.actuals.realized, original.realized);
+  assert.equal(update.actuals.topTouchdownLeader.status, 'unavailable');
+  assert.equal(update.actuals.topTouchdownLeader.lockedAt, row.settled_at);
   assert.equal(update.settled_at, undefined);
   assert.equal(update.payload, undefined);
+  const lockedLeader = update.actuals.topTouchdownLeader;
+  row.actuals = update.actuals;
+  update = undefined;
+  await settleNFLGameSimulations(admin, async () => raw, Date.parse(row.settled_at) + 2000);
+  assert.deepEqual(update.actuals.topTouchdownLeader, lockedLeader, 'A later settlement/backfill pass preserves the saved result');
 });
 function simulationCache(values = new Map()) {
   return { readMany: async keys => new Map(keys.filter(key => values.has(key)).map(key => [key, values.get(key)])),

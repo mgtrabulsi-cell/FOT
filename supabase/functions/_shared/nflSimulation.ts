@@ -30,6 +30,7 @@ export type SimulationLearning = {
   version: 'simulation-walk-forward-v1' | 'simulation-walk-forward-v2';
   adjustments: Record<SimulationLearningMetric, import('./gamewireLearning.ts').LearningAdjustment>;
   playerAdjustments?: SimulationPlayerLearning;
+  touchdownLeaderProbability?: import('./gamewireLearning.ts').LearningAdjustment;
   baselines: Array<{ scenarioId: string; teams: Array<{ id: string; score: number; passingYards: number | null; rushingYards: number | null;
     players?: Array<{ id: string; position: SimulationPosition; stats: Partial<SimulationStat> }> }> }>;
 };
@@ -43,11 +44,12 @@ export function readNFLGameSimulation(value: unknown, eventId: string, kickoff: 
   const integer = (n: unknown) => finite(n) && Number.isInteger(n) && n >= 0;
   const strings = (values: unknown) => Array.isArray(values) && values.every(n => typeof n === 'string');
   const learning = object(row.learning);
-  const validAdjustment = (value: unknown) => {
+  const validAdjustment = (value: unknown, mode: 'stat' | 'probability' = 'stat') => {
       const adjustment = object(value);
-      return adjustment.version === 'walk-forward-v1' && adjustment.mode === 'stat' && typeof adjustment.active === 'boolean'
-        && finite(adjustment.adjustment) && adjustment.adjustment >= .9 && adjustment.adjustment <= 1.1
-        && (adjustment.active || adjustment.adjustment === 1)
+      const neutral = mode === 'stat' ? 1 : 0, min = mode === 'stat' ? .9 : -.05, max = mode === 'stat' ? 1.1 : .05;
+      return adjustment.version === 'walk-forward-v1' && adjustment.mode === mode && typeof adjustment.active === 'boolean'
+        && finite(adjustment.adjustment) && adjustment.adjustment >= min && adjustment.adjustment <= max
+        && (adjustment.active || adjustment.adjustment === neutral)
         && integer(adjustment.trainingGames) && integer(adjustment.validationGames)
         && ['baselineError', 'adjustedError'].every(key => adjustment[key] === null || finite(adjustment[key]) && Number(adjustment[key]) >= 0)
         && (adjustment.through === null || typeof adjustment.through === 'string' && finiteDate(adjustment.through)) && strings(adjustment.sampleIds);
@@ -59,7 +61,7 @@ export function readNFLGameSimulation(value: unknown, eventId: string, kickoff: 
         const [position, stat] = key.split(':');
         return key === `${position}:${stat}` && ['QB', 'RB', 'WR', 'TE'].includes(position)
           && simulationStatKeys.includes(stat as keyof SimulationStat) && validAdjustment(value);
-      }))
+      }) && (learning.touchdownLeaderProbability === undefined || validAdjustment(learning.touchdownLeaderProbability, 'probability')))
     && Array.isArray(learning.baselines) && learning.baselines.every(raw => {
       const baseline = object(raw);
       return typeof baseline.scenarioId === 'string' && array(row.scenarios).some(raw => object(raw).id === baseline.scenarioId)
@@ -707,8 +709,16 @@ export function simulateNFLGame(game: SimulationGame, history: { home: Simulatio
       const personalQB = cohorts.get(`${qb.id}:passing`)?.rows.filter(row => !row.basis) ?? [];
       const qbRushRows = cohorts.get(`${qb.id}:rushing`)?.rows ?? [];
       const qbRushAdjustment = !qb.uncertain && qbRushRows.length >= 8 && qbRushRows.every(row => !row.basis)
-        ? simulationPasserRushingAdjustment(reference.map(row => row.opponent), referenceWeight,
-          defenseRows.map(row => row.opponent), defenseWeights) : null;
+        ? (() => {
+          try {
+            return simulationPasserRushingAdjustment(reference.map(row => row.opponent), referenceWeight,
+              defenseRows.map(row => row.opponent), defenseWeights);
+          } catch (error) {
+            if (!(error instanceof Error) || error.message !== 'Passer rushing evidence contains invalid recorded production.') throw error;
+            console.warn(`NFL simulation ${game.id}: omitted optional QB rushing matchup adjustment: ${error.message}`);
+            return null;
+          }
+        })() : null;
       const recentDefense = defenseRows.filter(row => Date.parse(row.date) >= Date.UTC(game.season, 6, 1)).slice(0, 5);
       for (const p of usable) for (const market of ['receiving', 'rushing'] as const) {
         if (p.position === 'QB' && market === 'rushing' && qbRushAdjustment !== null) continue;

@@ -196,6 +196,9 @@ begin
   if old.event_start <= clock_timestamp() and
     (to_jsonb(new)-'actuals'-'settled_at') is distinct from (to_jsonb(old)-'actuals'-'settled_at')
     then raise exception 'NFL pregame simulations are immutable after kickoff'; end if;
+  if old.actuals->'topTouchdownLeader'->>'lockedAt' is not null
+    and new.actuals->'topTouchdownLeader' is distinct from old.actuals->'topTouchdownLeader'
+    then raise exception 'Final top projected touchdown results are immutable'; end if;
   return new;
 end $$;
 revoke all on function public.gamewire_lock_game_simulation() from public,anon,authenticated;

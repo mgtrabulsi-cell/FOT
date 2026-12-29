@@ -255,7 +255,8 @@ export async function advanceSimulation(game: SimulationGame, job: SimulationJob
   }
   if (learning) {
     result.learning = { version: 'simulation-walk-forward-v2', adjustments: learning.adjustments,
-      playerAdjustments: learning.playerAdjustments ?? {}, baselines: simulationLearningBaselines(result.scenarios) };
+      playerAdjustments: learning.playerAdjustments ?? {}, touchdownLeaderProbability: learning.touchdownLeaderProbability,
+      baselines: simulationLearningBaselines(result.scenarios) };
     if ([...Object.values(learning.adjustments), ...Object.values(learning.playerAdjustments ?? {})].some(adjustment => adjustment.active)) {
       result.scenarios = simulateNFLGame(game, history, scenarioPlayers, observations, result.runs,
         simulationLearningFactors(learning.adjustments), overtime, learning.playerAdjustments);
