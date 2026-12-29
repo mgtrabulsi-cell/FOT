@@ -183,11 +183,18 @@ export function parseNBATeamSeason(value: unknown): NBATeamStat[] {
     return wanted.has(name) ? [{ name, label: str(stat.displayName) || name, display: nbaNumber(stat.value) === undefined ? '—' : str(stat.displayValue) || String(stat.value) }] : [];
   });
 }
+function isNBAHistoryEmpty(data: Record<string, unknown>) {
+  // ESPN sends only the league filter when it has no published NBA history.
+  return Object.keys(data).length === 1 && list(data.filters).some((filter) => {
+    const item = obj(filter);
+    return item.name === 'league' && item.value === 'nba';
+  });
+}
 export function parseNBAPlayerSeason(value: unknown, season: number): Omit<NBAPlayerProfile, 'games'> {
   const data = obj(value);
-  if (!Array.isArray(data.categories)) throw new Error('NBA player season statistics are unavailable or malformed.');
+  if (!Array.isArray(data.categories) && !isNBAHistoryEmpty(data)) throw new Error('NBA player season statistics are unavailable or malformed.');
   let totals: NBAStats = {}, averages: NBAStats = {}, gamesPlayed: number | undefined;
-  for (const raw of data.categories) {
+  for (const raw of list(data.categories)) {
     const category = obj(raw);
     if (category.name !== 'averages' && category.name !== 'totals') continue;
     const rows = list(category.statistics).map(obj).filter((row) => nbaNumber(obj(row.season).year) === season);
@@ -232,6 +239,7 @@ export function parseNBAPlayerSeason(value: unknown, season: number): Omit<NBAPl
 }
 export function parseNBAPlayerGames(value: unknown): NBAPlayerGame[] {
   const data = obj(value);
+  if (isNBAHistoryEmpty(data)) return [];
   if (!Array.isArray(data.seasonTypes) || !isObject(data.events)) throw new Error('NBA player game logs are unavailable or malformed.');
   const events = data.events, result: NBAPlayerGame[] = [], seen = new Set<string>();
   for (const seasonType of data.seasonTypes) {
@@ -267,7 +275,7 @@ async function get(url: string, signal?: AbortSignal, direct = false): Promise<u
         const response = !direct && sportsResourceKey(url) && !url.includes('/scoreboard')
           ? await fetchStaticSports(url, controller.signal)
           : await fetch(url, { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw new Error(`NBA data feed returned HTTP ${response.status}.`);
+        if (!response.ok) throw Object.assign(new Error(`NBA data feed returned HTTP ${response.status}.`), { response });
         const data: unknown = await response.json();
         if (!isObject(data)) throw new Error('NBA data feed returned a malformed response.');
         return data;
@@ -347,13 +355,34 @@ export async function fetchNBATeamSeason(teamId: string, season: number, signal?
   saveRenderSnapshot('nbaTeamSeason', key, stats);
   return stats;
 }
+async function readNBAPlayerSeason(url: string, season: number, signal?: AbortSignal): Promise<Omit<NBAPlayerProfile, 'games'>> {
+  try {
+    return parseNBAPlayerSeason(await get(url, signal), season);
+  } catch (error) {
+    signal?.throwIfAborted();
+    const response = error instanceof Error && 'response' in error ? error.response : undefined;
+    if (!(response instanceof Response) || response.status !== 404 || !response.headers.get('content-type')?.includes('application/json')) throw error;
+    const body = obj(await response.clone().json());
+    if (body.code !== 404 || body.message !== 'Statistics not found') throw error;
+    return { season, totals: {}, averages: {} };
+  }
+}
+function hasNBASeasonStats(stats: Omit<NBAPlayerProfile, 'games'>) {
+  return stats.gamesPlayed !== undefined || Object.keys(stats.totals).length > 0 || Object.keys(stats.averages).length > 0;
+}
 export async function fetchNBAPlayerSeason(playerId: string, season: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const key = `player-season:${playerId}:${season}`;
   const saved = readRenderSnapshot('nbaPlayerSeason', key, 300_000);
   if (saved) return saved;
-  const stats = parseNBAPlayerSeason(await get(`${athleteBase}/${encodeURIComponent(playerId)}/stats?season=${season}&seasontype=2`, signal), season);
+  const stats = await readNBAPlayerSeason(`${athleteBase}/${encodeURIComponent(playerId)}/stats?season=${season}&seasontype=2`, season, signal);
   signal?.throwIfAborted();
+  if (!hasNBASeasonStats(stats) && [
+    readRenderSnapshot('nbaPlayerSeason', key),
+    readRenderSnapshot('nbaProfile', `profile:${playerId}:${season}`),
+  ].some(previous => previous && hasNBASeasonStats(previous))) {
+    throw new Error('NBA season refresh returned no statistics. Saved statistics were retained.');
+  }
   saveRenderSnapshot('nbaPlayerSeason', key, stats);
   return stats;
 }
@@ -385,9 +414,13 @@ export async function fetchNBAPlayerProfile(playerId: string, season: number, si
   const saved = readRenderSnapshot('nbaProfile', key, cacheAge);
   if (saved) return saved;
   const path = `${athleteBase}/${encodeURIComponent(playerId)}`;
-  const [stats, games] = await Promise.all([fetchNBAPlayerSeason(playerId, season, signal), get(`${path}/gamelog?season=${season}`, signal)]);
+  const [stats, data] = await Promise.all([fetchNBAPlayerSeason(playerId, season, signal), get(`${path}/gamelog?season=${season}`, signal)]);
   signal?.throwIfAborted();
-  const profile = { ...stats, games: parseNBAPlayerGames(games) };
+  const games = parseNBAPlayerGames(data);
+  if (!games.length && ((stats.gamesPlayed ?? 0) > 0 || readRenderSnapshot('nbaProfile', key)?.games.length)) {
+    throw new Error('NBA game log refresh returned no games despite recorded appearances.');
+  }
+  const profile = { ...stats, games };
   saveRenderSnapshot('nbaProfile', key, profile);
   return profile;
 }

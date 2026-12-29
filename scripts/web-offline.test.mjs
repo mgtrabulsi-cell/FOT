@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fetchNBAPlayerProfile } from '../src/services/nbaData.ts';
 import { createWebOfflineStore } from '../src/services/webOffline.ts';
 
 function fixture() {
@@ -174,6 +175,28 @@ test('Server errors and connectivity failures retain the last good stats; uncach
   f.breakNetwork();
   assert.deepEqual(await (await store.fetch(stats)).json(), { yards: 123 });
   await assert.rejects(store.fetch(stats + '&unseen=1'), /Airplane mode/);
+});
+
+test('NBA profiles retain preseason games when the offline fetch wrapper receives a confirmed missing season', async () => {
+  const f = fixture(), originalFetch = globalThis.fetch;
+  f.options.fetch = async (request) => new URL(request.url).pathname.endsWith('/stats')
+    ? Response.json({ code: 404, message: 'Statistics not found' }, { status: 404 })
+    : Response.json({
+      names: ['points'],
+      events: { '1': { gameDate: '2026-10-10T00:00:00Z' } },
+      seasonTypes: [{ displayName: '2026-27 Preseason', categories: [{ events: [{ eventId: '1', stats: ['9'] }] }] }],
+    });
+  const store = f.store();
+  globalThis.fetch = store.fetch;
+  try {
+    const profile = await fetchNBAPlayerProfile('preseason-only', 2027);
+    assert.equal(profile.gamesPlayed, undefined);
+    assert.deepEqual(profile.averages, {});
+    assert.deepEqual(profile.games.map(({ seasonType, stats }) => [seasonType, stats.points]), [['2026-27 Preseason', 9]]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await store.settle();
+  }
 });
 
 test('Feed thumbnails persist as readable images across cold offline launches', async () => {

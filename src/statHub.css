@@ -95,49 +95,57 @@
 .stat-hub-search-page > .player-mode-tabs,
 .stat-hub-search-page > .nba-empty-day { display: none !important; }
 .stat-hub-workspace { max-width: 1180px; gap: 14px; }
+.stat-hub-workspace > :is(.stat-hub-search, .stat-hub-filters, .stat-hub-library-status, .stat-hub-results, .stat-hub-empty, .feed-warning) {
+  width: min(820px, calc(100% - 16px));
+  margin-inline: auto;
+}
 .stat-hub-heading-hero {
   position: relative;
-  min-height: 220px;
+  min-height: 184px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   overflow: hidden;
-  padding: 28px 24px 48px;
-  border-color: #287ac2;
+  padding: 22px 24px;
+  border-color: #2b5276;
   border-radius: 14px;
-  background-position: center 58%;
-  background-size: cover;
+  background: radial-gradient(ellipse at top, #153655, #0b1c2f 65%, #081626);
   text-align: center;
-  box-shadow: inset 0 1px #c8eaff25, 0 12px 34px #0079d51c;
+  box-shadow: inset 0 1px #c8eaff16;
+}
+.stat-hub-field {
+  position: absolute;
+  inset: 0;
+  width: min(100%, 720px);
+  height: 100%;
+  margin-inline: auto;
+  color: #6bb5f0;
+  opacity: .2;
+  pointer-events: none;
 }
 .stat-hub-heading-hero .stat-hub-heading-copy { position: relative; z-index: 1; max-width: 760px; }
 .stat-hub-heading-hero .eyebrow { color: #8bd2ff; font-size: 10px; letter-spacing: 2px; }
 .stat-hub-heading-hero h2 { margin: 6px 0; color: #f7fbff; font-size: clamp(38px, 5.5vw, 56px); letter-spacing: -.8px; text-shadow: 0 3px 18px #00101e; }
 .stat-hub-heading-hero p { max-width: 620px; margin: 0 auto; color: #e0efff; font-size: 13px; line-height: 1.5; text-shadow: 0 2px 8px #00101e; }
 .stat-hub-heading-hero .stat-hub-device {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  right: 12px;
-  bottom: 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 5px 9px;
-  max-width: 60%;
   padding: 5px 9px;
-  border-color: #6095c466;
-  background: #061426b8;
-  text-align: left;
+  border-color: #406485;
+  background: #091829;
 }
 .stat-hub-heading-hero .stat-hub-device b,
 .stat-hub-heading-hero .stat-hub-device span { font-size: 9px; }
 .stat-hub-search {
   position: relative;
-  z-index: 2;
-  width: min(820px, calc(100% - 36px));
-  margin: -28px auto 0;
+  margin-block-start: 6px;
   gap: 0;
 }
 .stat-hub-search > label {
@@ -253,7 +261,7 @@
 .stat-hub-quick-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; color: #8298b1; font-size: 10px; }
 .stat-hub-quick-links button { display: inline-flex; align-items: center; gap: 2px; padding: 4px 2px; border: 0; background: transparent; color: #b9d7f4; font: inherit; font-size: 11px; cursor: pointer; }
 .stat-hub-quick-links button:hover { color: #54baff; }
-.stat-hub-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.stat-hub-results { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
 .stat-hub-result-group { min-width: 0; padding: 12px 14px; border: 1px solid #28496b; border-radius: 12px; background: linear-gradient(145deg,#101f31,#0b1725); }
 .stat-hub-result-heading { display: flex; align-items: center; gap: 10px; min-width: 0; padding-bottom: 9px; border-bottom: 1px solid #263c55; }
 .stat-hub-result-heading > span:not(.team-mark) { display: grid; flex: 1; min-width: 0; gap: 3px; }
@@ -343,11 +351,10 @@
 .stat-hub-profile-page :is(button,select):focus-visible { outline: 2px solid #65c9ff; outline-offset: 2px; }
 @media (max-width:760px) {
   .stat-hub-search-page { padding-top: 10px; }
-  .stat-hub-heading-hero { min-height: 188px; padding: 22px 14px 45px; }
+  .stat-hub-heading-hero { min-height: 162px; padding: 18px 14px; }
   .stat-hub-heading-hero h2 { font-size: 36px; }
   .stat-hub-heading-hero p { max-width: 380px; font-size: 11px; }
-  .stat-hub-heading-hero .stat-hub-device { right: 8px; bottom: 7px; max-width: calc(100% - 16px); padding: 4px 7px; }
-  .stat-hub-search { width: calc(100% - 16px); margin-top: -24px; }
+  .stat-hub-heading-hero .stat-hub-device { padding: 4px 7px; }
   .stat-hub-search-field { grid-template-columns: 20px minmax(0,1fr) 44px; min-height: 48px; gap: 7px; padding-left: 11px; }
   .stat-hub-search-field input { min-height: 46px; font-size: 13px; }
   .stat-hub-search-field button { min-width: 42px; }
@@ -360,7 +367,7 @@
   .stat-hub-welcome-cards { grid-template-columns: minmax(0,1fr); gap: 7px; }
   .stat-hub-welcome-cards article { grid-template-columns: 26px minmax(0,1fr); justify-items: start; align-items: center; min-height: 0; padding: 10px 12px; text-align: left; }
   .stat-hub-welcome-cards article p { grid-column: 2; }
-  .stat-hub-results { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .stat-hub-results { gap: 9px; }
   .stat-hub-result-group { padding: 10px; }
   .stat-hub-team-open { font-size: 9px; }
   .stat-hub-profile-page { padding: 12px; }

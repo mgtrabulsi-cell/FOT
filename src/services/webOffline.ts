@@ -70,7 +70,7 @@ export function createWebOfflineStore(options: StoreOptions) {
         const timer = setTimeout(() => controller.abort(), 15000);
         try {
           const response = await options.fetch(request, { signal: controller.signal });
-          if (!response.ok) throw new Error(`Public refresh returned HTTP ${response.status}`);
+          if (!response.ok) throw Object.assign(new Error(`Public refresh returned HTTP ${response.status}`), { response });
           if (response.headers.has('x-gamewire-saved-at')) {
             options.onSavedResponse(response.headers.get('x-gamewire-saved-at'));
             return response;

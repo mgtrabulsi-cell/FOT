@@ -78,6 +78,7 @@ const logsFixture = () => ({
     { type: 'event', events: [{ eventId: 'second', stats: ['30:30', '0-5', '0', '0-2', '0', '0-0', '—', '7', '8', '0', '0', '1', '—', '0'] }, { eventId: 'first', stats: [] }, { eventId: 'missing', stats: ['99'] }] },
   ] }],
 });
+const emptyNBAHistory = { filters: [{ displayName: 'League', name: 'league', value: 'nba' }] };
 
 test('Game logs preserve matchup location, exact minutes and made-attempted shooting lines', () => {
   const games = parseNBAPlayerGames(logsFixture());
@@ -259,6 +260,48 @@ test('Public fetch adapters supply signal and requested season; Locker Room live
     assert.deepEqual(await fetchNBAFavoritePlays([{ ...game, status: 'UPCOMING' }], [nbaTeamFavorite(away)], controller.signal), []);
   } finally { globalThis.fetch = original; }
 });
+test('NBA profiles accept the confirmed no-history response but reject malformed or unrelated responses', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (url.includes('/unknown-player/')) return Response.json({ code: 404, message: 'Athlete not found' }, { status: 404 });
+    if (url.includes('/bad-stats/') && url.includes('/stats?')) return Response.json({ ...emptyNBAHistory, categories: null });
+    if (url.includes('/bad-logs/') && url.includes('/gamelog?')) return Response.json({ ...emptyNBAHistory, seasonTypes: null });
+    return Response.json(emptyNBAHistory);
+  };
+  try {
+    const profile = await fetchNBAPlayerProfile('no-history', 2026);
+    assert.deepEqual(profile, { season: 2026, gamesPlayed: undefined, totals: {}, averages: {}, games: [] });
+    await assert.rejects(fetchNBAPlayerProfile('bad-stats', 2026), /season statistics .*malformed/);
+    await assert.rejects(fetchNBAPlayerProfile('bad-logs', 2026), /game logs .*malformed/);
+    await assert.rejects(fetchNBAPlayerProfile('unknown-player', 2026), /HTTP 404/);
+  } finally { globalThis.fetch = original; }
+});
+
+test('Empty NBA responses cannot erase saved season statistics or game logs', async () => {
+  const original = globalThis.fetch, descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const entries = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    get length() { return entries.size; }, key: i => [...entries.keys()][i] ?? null,
+    getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value), removeItem: key => entries.delete(key),
+  } });
+  globalThis.fetch = async () => Response.json(emptyNBAHistory);
+  try {
+    const season = 2026;
+    const savedKeys = ['profile:saved-season:2026', 'profile:saved-logs:2026'];
+    const logsOnly = { season, totals: {}, averages: {}, games: parseNBAPlayerGames(logsFixture()) };
+    saveRenderSnapshot('nbaProfile', savedKeys[0], { ...logsOnly, ...parseNBAPlayerSeason(seasonFixture(), season) });
+    saveRenderSnapshot('nbaProfile', savedKeys[1], logsOnly);
+    const before = savedKeys.map(key => readRenderSnapshot('nbaProfile', key));
+    assert.ok(before.every(profile => profile?.games.length === 2));
+    await assert.rejects(fetchNBAPlayerProfile('saved-season', season, undefined, 0), /Saved statistics were retained/);
+    await assert.rejects(fetchNBAPlayerProfile('saved-logs', season, undefined, 0), /game log refresh returned no games/);
+    assert.deepEqual(savedKeys.map(key => readRenderSnapshot('nbaProfile', key)), before);
+  } finally {
+    globalThis.fetch = original;
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else delete globalThis.localStorage;
+  }
+});
+
 test('HTTP, malformed JSON and abort failures propagate instead of silent guessed data', async () => {
   const original = globalThis.fetch;
   try {

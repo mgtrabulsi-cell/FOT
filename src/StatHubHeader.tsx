@@ -17,8 +17,13 @@ export default function StatHubHeader({ sport, variant = 'library' }: { sport: '
       window.removeEventListener('offline', connection);
     };
   }, []);
-  return <header className={`stat-hub-heading${variant === 'search' ? ' stat-hub-heading-hero' : ''}`}
-    style={variant === 'search' ? { backgroundImage: `linear-gradient(180deg, #06101c45, #071526d9), url("${import.meta.env.BASE_URL}simulation-stadium.png")` } : undefined}>
+  return <header className={`stat-hub-heading${variant === 'search' ? ' stat-hub-heading-hero' : ''}`}>
+    {variant === 'search' && <svg className="stat-hub-field" viewBox="0 0 640 220" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" focusable="false">
+      <rect x="32" y="16" width="576" height="188" rx="10" />
+      <path d="M96 16v188m64-188v188m80-188v188m80-188v188m80-188v188m80-188v188m64-188v188" />
+      <circle cx="320" cy="110" r="34" />
+      <path d="M96 60h448m-448 100h448" strokeDasharray="2 14" />
+    </svg>}
     <div className="stat-hub-heading-copy"><span className="eyebrow">{variant === 'search' ? 'GAMEWIRE · PLAYER ANALYTICS' : 'PLAYER LIBRARY'}</span>
       <h2>{variant === 'search' ? 'Stat Hub' : `${sport} player stats`}</h2>
       <p>{variant === 'search' ? 'Search NFL and NBA players or teams. Explore real game logs, trends, and saved projections.' : 'Search players or choose a team. Open saved game logs and stats.'}</p></div>
