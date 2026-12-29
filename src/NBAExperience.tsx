@@ -17,6 +17,7 @@ import { nbaLiveScore } from './services/nbaLiveScore';
 import NBAGameSimulation, { NBADailyPerformers, NBASimulationResults } from './NBAGameSimulation';
 import { useBoardSimulations } from './useNFLBoardSimulations';
 import { loadNBASimulation, readCachedNBASimulation, readSavedNBASimulation } from './services/nbaSimulation';
+import type { NBAGameSimulation as NBAGameSimulationData } from '../supabase/functions/_shared/nbaSimulation';
 import { gameClockLabel, nbaCalendarDate } from './services/sportsData';
 import {
   fetchNBALeague, fetchNBAPlayerProfile, fetchNBAPointsPerGame, fetchNBARoster, fetchNBASummary, fetchNBATeamSeason,
@@ -24,6 +25,7 @@ import {
 } from './services/nbaData';
 import type { NBABoxTeam, NBAPlay, NBAPlayer, NBAPlayerStatKey, NBAStats, NBATeamStat } from './services/nbaData';
 import { nbaStatValue } from './services/nbaStats';
+import { playerInitials } from './services/playerInitials';
 import './nba.css';
 
 import type { WireTeamPicks } from './services/wireTeamPicks';
@@ -341,41 +343,136 @@ function NBADirectory({ teams, season, query, favorites, toggle, open, live, sav
       <div className="nfl-directory-player-list">{group.players.map((player) => <div className="nfl-directory-player" key={player.id}><button type="button" className="nfl-directory-player-main" aria-label={`View ${player.name} stats`} onClick={() => open(player, group.team, displayedSeason)}><span><b>{player.name}</b><small>{player.position}{player.jersey ? ` · #${player.jersey}` : ''}{!usingLastList && scoring.data && ` · ${format(scoring.data.averages[player.id])} PPG`}</small></span></button><FavoriteButton target={nbaPlayerFavorite(player, group.team)} favorites={favorites} toggle={toggle} />      </div>)}</div>{!group.players.length && <p className="nfl-empty-note" role="status">{query.trim() || position !== 'All' ? 'No players match these filters.' : resource.loading ? 'Updating this team’s player list…' : resource.error ? 'This team’s player list could not be refreshed. Retry above.' : 'No roster players are available for this team yet.'}</p>}
     </section>)}</div></>;
 }
-export function PlayerProfile({ player, team, season, favorites, toggle, close, cacheAge = 60_000 }: { player: NBAPlayer; team: Team; season: number; favorites: FavoriteTarget[]; toggle: Props['onToggleFavorite']; close: () => void; cacheAge?: number }) {
+export function PlayerProfile({ player, team, season, favorites, toggle, close, upcoming, cacheAge = 60_000, embedded = false }: {
+  player: NBAPlayer; team: Team; season: number; favorites: FavoriteTarget[]; toggle: Props['onToggleFavorite'];
+  close: () => void; upcoming?: Game; cacheAge?: number; embedded?: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const profilePage = useRef<HTMLElement>(null);
   const load = useCallback((signal: AbortSignal) => fetchNBAPlayerProfile(player.id, season, signal, cacheAge), [player.id, season, cacheAge]);
   const resource = useNBAResource(`profile:${player.id}:${season}`, load, 0, profileSnapshots);
   const [stat, setStat] = useState<NBAPlayerStatKey>('points');
   const [seasonMode, setSeasonMode] = useState<'averages' | 'totals'>('averages');
   const [gameType, setGameType] = useState('All');
+  const [activeTab, setActiveTab] = useState<'Game Logs' | 'Stat Splits' | 'Trends' | 'Projections'>('Game Logs');
+  const [gameCount, setGameCount] = useState(10);
+  const [projection, setProjection] = useState<NBAGameSimulationData | null>(null);
+  const [projectionLoading, setProjectionLoading] = useState(false);
+  const [projectionError, setProjectionError] = useState('');
   useEffect(() => {
     const trigger = document.activeElement, element = dialog.current;
+    if (embedded) {
+      profilePage.current?.focus();
+      return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
+    }
     element?.showModal();
     return () => { element?.close(); if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus(); };
-  }, []);
+  }, [embedded]);
   const allGames = (resource.data?.games ?? []).filter((game) => gameType === 'All' || game.seasonType === gameType);
-  const games = allGames.slice(0, 15);
+  const orderedGames = [...allGames].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const games = orderedGames.slice(0, gameCount);
   const maximum = Math.max(1, ...games.map((game) => Math.abs(nbaStatValue(game.stats, stat) ?? 0)));
   const label = nbaStatOptions.find((option) => option.key === stat)?.label ?? stat;
-  return <dialog ref={dialog} className="nfl-player-dialog nba-stat-dialog" aria-labelledby="nba-profile-title" onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close(); } }}>
-    <header className="nfl-player-dialog-heading"><div><span className="eyebrow">{team.abbr} · RECENT PERFORMANCE</span><h3 id="nba-profile-title">{player.name}</h3><small>{player.position}{player.jersey ? ` · #${player.jersey}` : ''}</small></div><FavoriteButton target={nbaPlayerFavorite(player, team)} favorites={favorites} toggle={toggle} /><button type="button" className="icon-button" aria-label="Close player profile" onClick={close}><X size={16} aria-hidden="true" /></button></header>
+  const trendWindow = orderedGames.slice(0, 5).map(game => nbaStatValue(game.stats, stat)).filter((value): value is number => value !== undefined);
+  const priorWindow = orderedGames.slice(5, 10).map(game => nbaStatValue(game.stats, stat)).filter((value): value is number => value !== undefined);
+  const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined;
+  const recentMean = mean(trendWindow), previousMean = mean(priorWindow);
+  const projectionPlayer = projection?.status === 'ready'
+    ? [...(projection.home?.players ?? []), ...(projection.away?.players ?? [])].find(row => row.id === player.id)
+    : undefined;
+  useEffect(() => {
+    if (activeTab !== 'Projections' || !upcoming || projection?.eventId === upcoming.eventId) return;
+    let active = true;
+    const controller = new AbortController();
+    setProjectionLoading(true); setProjectionError('');
+    void (async () => {
+      try {
+        const cached = await readSavedNBASimulation(upcoming);
+        if (active && cached) setProjection(cached);
+        if (!navigator.onLine) {
+          if (active && !cached) setProjectionError('No saved simulation is available offline.');
+          return;
+        }
+        const latest = await loadNBASimulation(upcoming, controller.signal);
+        if (active && latest.status === 'ready') setProjection(latest);
+        else if (active) setProjectionError('The saved simulation is still preparing; retry later.');
+      } catch (cause) {
+        if (active && !controller.signal.aborted) setProjectionError(cause instanceof Error ? cause.message : 'The simulation projection could not load.');
+      } finally { if (active) setProjectionLoading(false); }
+    })();
+    return () => { active = false; controller.abort(); };
+  }, [activeTab, upcoming?.eventId, upcoming?.date, player.id]);
+  const splitRows = [
+    { label: 'Home', games: orderedGames.filter(game => game.atVs === 'vs') },
+    { label: 'Away', games: orderedGames.filter(game => game.atVs === '@') },
+    { label: 'Wins', games: orderedGames.filter(game => game.result === 'W') },
+    { label: 'Losses', games: orderedGames.filter(game => game.result === 'L') },
+    ...[...new Set(orderedGames.map(game => game.seasonType))].map(type => ({ label: type, games: orderedGames.filter(game => game.seasonType === type) })),
+  ];
+  const profileContent = <>
+    <header className="nfl-player-dialog-heading stat-hub-profile-heading">
+      {embedded && <button type="button" className="stat-hub-back-button" onClick={close}><ChevronLeft size={15} aria-hidden="true" />Back to Search</button>}
+      <span className="nfl-player-avatar nfl-player-avatar-large stat-hub-profile-avatar" aria-hidden="true">{playerInitials(player.name)}</span>
+      <div><span className="eyebrow">NBA PLAYER PROFILE</span><h3 id="nba-profile-title">{player.name}</h3><small>{team.name} · {player.position}{player.jersey ? ` · #${player.jersey}` : ''} · {season} season</small></div>
+      <FavoriteButton target={nbaPlayerFavorite(player, team)} favorites={favorites} toggle={toggle} />
+      {!embedded && <button type="button" className="icon-button" aria-label="Close player profile" onClick={close}><X size={16} aria-hidden="true" /></button>}
+      <p className="stat-hub-upcoming">{upcoming ? `Upcoming: ${upcoming.away.abbr} @ ${upcoming.home.abbr} · ${gameDate(upcoming.date, true)}` : 'No upcoming matchup in the loaded schedule.'}</p>
+      {resource.data && <div className="stat-hub-profile-averages" aria-label="Season averages"><span>SEASON AVERAGES</span>{(['points', 'rebounds', 'assists', 'pra', 'threePointersMade'] as const).map(key => <div key={key}><b>{format(nbaStatValue(resource.data!.averages, key))}</b><small>{nbaStatOptions.find(option => option.key === key)?.label}</small></div>)}</div>}
+    </header>
     <ResourceMessage {...resource} />
     {resource.data && <>
+      <div className="stat-hub-profile-tabs" role="tablist" aria-label={`${player.name} profile sections`}>{(['Game Logs', 'Stat Splits', 'Trends', 'Projections'] as const).map(tab =>
+        <button type="button" key={tab} role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>)}</div>
+      {activeTab === 'Game Logs' && <>
       <div className="nfl-player-stat-picker"><span className="nfl-player-stat-label">GAME STAT</span><DraggableTabs ariaLabel={`${player.position} game statistics`} className="nfl-player-stat-tabs" options={profileOptions(player.position)} selected={stat} onSelect={setStat} /></div>
+      <div className="stat-hub-game-count" role="group" aria-label="Game log range">{[5, 10, 15, 20].map(count => <button type="button" key={count} aria-pressed={gameCount === count} onClick={() => setGameCount(count)}>Last {count}</button>)}</div>
+      <div className="stat-hub-game-layout">
+      <section className="stat-hub-panel-card stat-hub-chart-card">
       <div className="nfl-game-chart-heading"><b>{label} · EACH GAME</b><span>LAST {games.length} GAMES</span></div>
       {!games.length ? <p className="nfl-player-games-message">No game logs are available for this season.</p> : <ScrollRow className="nfl-player-game-chart" label={`${label} per game`}>{[...games].reverse().map((game) => {
         const value = nbaStatValue(game.stats, stat);
         return <div className="nfl-game-bar" key={game.id} aria-label={`${gameDate(game.date)}, ${game.opponent}, ${label}: ${format(value)}`}><strong className="nfl-game-bar-value">{format(value)}</strong><div className="nfl-game-bar-track">{value !== undefined && <i style={{ height: `${Math.max(5, Math.abs(value) / maximum * 100)}%` }} />}</div><b title={game.opponent}>{game.opponent || '—'}</b><small>{gameDate(game.date)}</small><span className={`nfl-game-result${game.result === 'W' ? ' is-win' : game.result === 'L' ? ' is-loss' : ''}`}>{game.result || '—'}</span></div>;
       })}</ScrollRow>}
-      <section className="nba-full-game-log" aria-label="Full player game log"><h4>Full game log</h4>
-      <label className="nba-filter">Competition <select value={gameType} onChange={(event) => setGameType(event.target.value)}><option>All</option>{[...new Set(resource.data.games.map((game) => game.seasonType))].map((type) => <option key={type}>{type}</option>)}</select></label>
-      <p className="nfl-data-note">{allGames.length} available games · newest first · swipe or drag for all stats.</p>
-      {!allGames.length ? <p className="nfl-player-games-message">No game logs are available for this competition.</p> : <TableScroll label="Full player game log"><table className="nba-table nba-game-log"><thead><tr><th scope="col">Matchup</th><th scope="col">Result</th>{boxColumns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead><tbody>{allGames.map((game) => <tr key={game.id}><th scope="row"><b>{game.atVs ? `${game.atVs} ` : ''}{game.opponent || '—'}</b><small>{gameDate(game.date)}</small></th><td>{game.result || '—'} {game.score}</td>{boxColumns.map((column) => <td key={column.key}>{column.display ? game.display?.[column.display] ?? format(nbaStatValue(game.stats, column.key)) : format(nbaStatValue(game.stats, column.key))}</td>)}</tr>)}</tbody></table></TableScroll>}
       </section>
-      <details className="nba-season-details"><summary>Season averages and totals</summary><h4>{season - 1}–{String(season).slice(-2)} regular season · {resource.data.gamesPlayed ?? '—'} games</h4><div className="nba-segments" role="group" aria-label="Season statistic display">{(['averages', 'totals'] as const).map((mode) => <button type="button" key={mode} aria-pressed={seasonMode === mode} onClick={() => setSeasonMode(mode)}>{mode === 'averages' ? 'Per-game averages' : 'Season totals'}</button>)}</div><StatsGrid stats={resource.data[seasonMode]} label={seasonMode} /></details>
+      <section className="nba-full-game-log stat-hub-panel-card stat-hub-log-card" aria-label="Recent player game log"><h4>Recent game log</h4>
+      <label className="nba-filter">Competition <select value={gameType} onChange={(event) => setGameType(event.target.value)}><option>All</option>{[...new Set(resource.data.games.map((game) => game.seasonType))].map((type) => <option key={type}>{type}</option>)}</select></label>
+      <p className="nfl-data-note">{games.length} of {allGames.length} available games · newest first · actual box score values.</p>
+      {!games.length ? <p className="nfl-player-games-message">No game logs are available for this competition.</p> : <TableScroll label="Recent player game log"><table className="nba-table nba-game-log"><thead><tr><th scope="col">Matchup</th><th scope="col">Result</th>{boxColumns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead><tbody>{games.map((game) => <tr key={game.id}><th scope="row"><b>{game.atVs ? `${game.atVs} ` : ''}{game.opponent || '—'}</b><small>{gameDate(game.date)}</small></th><td>{game.result || '—'} {game.score}</td>{boxColumns.map((column) => <td key={column.key}>{column.display ? game.display?.[column.display] ?? format(nbaStatValue(game.stats, column.key)) : format(nbaStatValue(game.stats, column.key))}</td>)}</tr>)}</tbody></table></TableScroll>}
+      </section>
+      </div>
+      </>}
+      {activeTab === 'Stat Splits' && <>
+        <h4 className="stat-hub-section-title">Season averages and totals</h4><p className="nfl-data-note">{resource.data.gamesPlayed ?? '—'} games in the season profile returned by the data provider.</p>
+        <div className="nba-segments" role="group" aria-label="Season statistic display">{(['averages', 'totals'] as const).map((mode) => <button type="button" key={mode} aria-pressed={seasonMode === mode} onClick={() => setSeasonMode(mode)}>{mode === 'averages' ? 'Per-game averages' : 'Season totals'}</button>)}</div><StatsGrid stats={resource.data[seasonMode]} label={seasonMode} />
+        <h4 className="stat-hub-section-title">{label} by split</h4><div className="stat-hub-split-grid">{splitRows.map(split => {
+          const values = split.games.map(game => nbaStatValue(game.stats, stat)).filter((value): value is number => value !== undefined);
+          return <div key={split.label}><span>{split.label}</span><b>{format(mean(values))}</b><small>{values.length} recorded games</small></div>;
+        })}</div>
+      </>}
+      {activeTab === 'Trends' && <>
+        <h4 className="stat-hub-section-title">{label} trend</h4><div className="nfl-player-stat-picker"><span className="nfl-player-stat-label">GAME STAT</span><DraggableTabs ariaLabel={`${player.position} trend statistic`} className="nfl-player-stat-tabs" options={profileOptions(player.position)} selected={stat} onSelect={setStat} /></div>
+        <div className="stat-hub-trend-grid"><div><span>Most recent 5</span><b>{format(recentMean)}</b><small>{trendWindow.length} recorded values</small></div><div><span>Previous 5</span><b>{format(previousMean)}</b><small>{priorWindow.length} recorded values</small></div><div><span>Change</span><b>{recentMean === undefined || previousMean === undefined ? '—' : `${recentMean - previousMean > 0 ? '+' : ''}${format(recentMean - previousMean)}`}</b><small>{recentMean === undefined || previousMean === undefined ? 'Insufficient game data' : recentMean > previousMean ? 'Higher recent average' : recentMean < previousMean ? 'Lower recent average' : 'Even'}</small></div></div>
+        {!orderedGames.length && <p className="nfl-player-games-message">No actual games are available to calculate a trend.</p>}
+      </>}
+      {activeTab === 'Projections' && <section className="stat-hub-projection">
+        <h4 className="stat-hub-section-title">Saved simulation projection</h4>
+        {projectionLoading && <p role="status">Checking the saved matchup simulation…</p>}
+        {!upcoming && <p className="nfl-player-games-message">No upcoming matchup for this team is present in the loaded schedule.</p>}
+        {upcoming && projectionError && <p className="feed-warning" role="status">{projectionError}</p>}
+        {upcoming && projectionPlayer && <><p>{upcoming.away.abbr} @ {upcoming.home.abbr} · {gameDate(upcoming.date, true)}</p><dl className="stat-hub-profile-averages">{(['points', 'rebounds', 'assists', 'pra', 'minutes'] as const).map(key => <div key={key}><b>{format(projectionPlayer.stats[key].mean)}</b><small>{key === 'pra' ? 'PRA' : key.toUpperCase()}</small></div>)}<div><b>{projectionPlayer.stats.threePointers ? format(projectionPlayer.stats.threePointers.mean) : '—'}</b><small>3PM</small></div></dl><p className="nfl-data-note">Values come from the saved GameWire simulation; they are projections, not guarantees.</p></>}
+        {upcoming && projection && projection.status === 'ready' && !projectionPlayer && <p className="nfl-player-games-message">The saved simulation has no player projection for this player.</p>}
+        {upcoming && !projectionLoading && !projection && !projectionError && <p className="nfl-player-games-message">No saved simulation projection is available.</p>}
+      </section>}
     </>}
     <p className="nfl-data-note">Actual game values. Missing entries are not estimated. Rosters do not imply confirmed starters.</p>
-  </dialog>;
+  </>;
+  return embedded
+    ? <section ref={profilePage} tabIndex={-1} className="nfl-player-dialog nba-stat-dialog stat-hub-profile-dialog stat-hub-profile-page" aria-labelledby="nba-profile-title">{profileContent}</section>
+    : <dialog ref={dialog} className="nfl-player-dialog nba-stat-dialog" aria-labelledby="nba-profile-title"
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close(); } }}>
+      {profileContent}
+    </dialog>;
 }
 
 export default function NBAExperience({ mode, games, teamPicks = {}, previousGames = [], status, query, favorites, onToggleFavorite, onRetry, onOpenStatHub, onOpenTeamLog, initialGameId, initialSimulationGameId, openGameId, onSelectGame, onBackToGames, onDetailOpenChange, onSimulationGameChange, backLabel = 'All games', heading }: Props & { initialSimulationGameId?: string | null; onSimulationGameChange?: (id: string | null) => void }) {

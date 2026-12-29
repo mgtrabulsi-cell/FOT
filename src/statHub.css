@@ -15,6 +15,11 @@
 .stat-hub-filters button.active { border-color: #ef858c; color: #ffb2b8; background: #382733; }
 .stat-hub-filters button:disabled { opacity: .6; cursor: default; }
 .stat-hub-filters :focus-visible { outline: 2px solid #ef858c; outline-offset: 3px; }
+.stat-hub-search { display: grid; gap: 7px; color: #adbed1; font-size: 12px; font-weight: 600; }
+.stat-hub-search input { width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid #43536b; border-radius: 10px; background: #101b2a; color: #f3f6fb; font: inherit; font-size: 16px; }
+.stat-hub-search input::placeholder { color: #8293aa; }
+.stat-hub-search input:focus-visible { outline: 2px solid #4b9dff; outline-offset: 2px; }
+.stat-hub-empty { padding: 22px 16px; border: 1px dashed #35445a; border-radius: 10px; color: #adbed1; text-align: center; line-height: 1.5; }
 .stat-hub-workspace .nfl-directory-position-bar { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; border-bottom-color: #35445a; }
 .stat-hub-workspace .nfl-directory-position-bar .sport-filter { display: flex; flex: 1 1 240px; flex-wrap: nowrap; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; }
 .stat-hub-workspace .nfl-directory-position-bar button { min-width: 44px; min-height: 44px; flex-shrink: 0; font-size: 12px; }
@@ -39,6 +44,36 @@
 .stat-hub-library-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: #adbed1; font-size: 12px; }
 .stat-hub-library-status b { color: #edf2f8; }
 .stat-hub-workspace .nfl-empty-note { padding: 16px 0; color: #adbed1; font-size: 12px; line-height: 1.6; }
+.stat-hub-profile-dialog { width: min(900px, 100%); border-radius: 12px; }
+.nba-stat-dialog.stat-hub-profile-dialog { width: min(940px, calc(100vw - 28px)); }
+.stat-hub-profile-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px 14px; }
+.stat-hub-profile-heading .stat-hub-upcoming { flex: 1 0 100%; margin: 0; color: #adbed1; font-size: 12px; line-height: 1.5; }
+.stat-hub-profile-heading .stat-hub-profile-averages { flex: 1 0 100%; }
+.stat-hub-profile-heading .eyebrow { color: #75b9ff; font-size: 10px; letter-spacing: 1px; }
+.stat-hub-profile-averages { display: grid; grid-template-columns: repeat(auto-fit,minmax(82px,1fr)); gap: 8px; padding: 10px 0; }
+.stat-hub-profile-averages > span { grid-column: 1 / -1; color: #adbed1; font-size: 9px; letter-spacing: 1px; }
+.stat-hub-profile-averages > div { min-width: 0; display: grid; gap: 4px; padding: 9px; border: 1px solid #35445a; border-radius: 8px; background: #101b2a; }
+.stat-hub-profile-averages b { color: #f3f6fb; font: 600 16px var(--mono); }
+.stat-hub-profile-averages small { overflow-wrap: anywhere; color: #adbed1; font-size: 9px; }
+.stat-hub-profile-tabs { display: flex; gap: 6px; margin: 14px 0 8px; overflow-x: auto; border-bottom: 1px solid #35445a; }
+.stat-hub-profile-tabs button { min-height: 42px; flex: 0 0 auto; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #adbed1; font: inherit; font-size: 12px; cursor: pointer; }
+.stat-hub-profile-tabs button[aria-selected="true"] { border-bottom-color: #4b9dff; color: #f3f6fb; }
+.stat-hub-profile-tabs button:focus-visible, .stat-hub-game-count button:focus-visible { outline: 2px solid #4b9dff; outline-offset: -2px; }
+.stat-hub-game-count { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; }
+.stat-hub-game-count button { min-height: 36px; flex: 0 0 auto; padding: 0 10px; border: 1px solid #35445a; border-radius: 7px; background: #182438; color: #bbc7d9; font-size: 11px; cursor: pointer; }
+.stat-hub-game-count button[aria-pressed="true"] { border-color: #4b9dff; color: #d4eaff; background: #1b3552; }
+.stat-hub-section-title { margin: 16px 0 10px; color: #edf2f8; font-size: 14px; }
+.stat-hub-split-grid, .stat-hub-trend-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 9px; margin: 10px 0; }
+.stat-hub-split-grid > div, .stat-hub-trend-grid > div { display: grid; gap: 5px; padding: 12px; border: 1px solid #35445a; border-radius: 9px; background: #101b2a; }
+.stat-hub-split-grid span, .stat-hub-trend-grid span { color: #adbed1; font-size: 11px; }
+.stat-hub-split-grid b, .stat-hub-trend-grid b { color: #f3f6fb; font: 600 20px var(--mono); }
+.stat-hub-split-grid small, .stat-hub-trend-grid small { color: #91a1b8; font-size: 10px; }
+.stat-hub-log-table { display: grid; margin-top: 10px; }
+.stat-hub-log-row { display: grid; grid-template-columns: 1fr 70px 40px repeat(3,minmax(90px,1fr)); gap: 8px; padding: 9px 6px; border-bottom: 1px solid #2b394b; color: #cbd5e1; font-size: 10px; }
+.stat-hub-log-row b { color: #f3f6fb; }
+.stat-hub-projection { color: #bbc7d9; font-size: 12px; }
+.stat-hub-projection > p { line-height: 1.5; }
+.stat-hub-projection .stat-hub-profile-averages { padding: 10px 0; }
 @media (max-width:760px) {
   .stat-hub-workspace .nfl-directory-grid { grid-template-columns: minmax(0,1fr); }
   .stat-hub-heading { grid-template-columns: minmax(0,1fr); gap: 10px; padding: 14px; }
@@ -49,4 +84,296 @@
   .stat-hub-filters { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; gap: 10px; }
   .stat-hub-workspace .nfl-directory-player-main .stat-hub-open { display: none; }
   .stat-hub-workspace .nfl-directory-team { padding: 12px; }
+  .stat-hub-profile-dialog, .nba-stat-dialog.stat-hub-profile-dialog { width: 100%; max-height: calc(100dvh - 20px); padding: 14px; }
+  .stat-hub-log-row { grid-template-columns: 55px 58px 30px repeat(3,minmax(74px,1fr)); gap: 6px; padding: 8px 4px; font-size: 9px; }
+  .stat-hub-profile-averages { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+.stat-hub-search-page { padding-top: 16px; }
+.stat-hub-search-page > .page-heading,
+.stat-hub-search-page > .league-banner,
+.stat-hub-search-page > .player-mode-tabs,
+.stat-hub-search-page > .nba-empty-day { display: none !important; }
+.stat-hub-workspace { max-width: 1180px; gap: 14px; }
+.stat-hub-heading-hero {
+  position: relative;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 28px 24px 48px;
+  border-color: #287ac2;
+  border-radius: 14px;
+  background-position: center 58%;
+  background-size: cover;
+  text-align: center;
+  box-shadow: inset 0 1px #c8eaff25, 0 12px 34px #0079d51c;
+}
+.stat-hub-heading-hero .stat-hub-heading-copy { position: relative; z-index: 1; max-width: 760px; }
+.stat-hub-heading-hero .eyebrow { color: #8bd2ff; font-size: 10px; letter-spacing: 2px; }
+.stat-hub-heading-hero h2 { margin: 6px 0; color: #f7fbff; font-size: clamp(38px, 5.5vw, 56px); letter-spacing: -.8px; text-shadow: 0 3px 18px #00101e; }
+.stat-hub-heading-hero p { max-width: 620px; margin: 0 auto; color: #e0efff; font-size: 13px; line-height: 1.5; text-shadow: 0 2px 8px #00101e; }
+.stat-hub-heading-hero .stat-hub-device {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  max-width: 60%;
+  padding: 5px 9px;
+  border-color: #6095c466;
+  background: #061426b8;
+  text-align: left;
+}
+.stat-hub-heading-hero .stat-hub-device b,
+.stat-hub-heading-hero .stat-hub-device span { font-size: 9px; }
+.stat-hub-search {
+  position: relative;
+  z-index: 2;
+  width: min(820px, calc(100% - 36px));
+  margin: -28px auto 0;
+  gap: 0;
+}
+.stat-hub-search > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.stat-hub-search-field {
+  display: grid;
+  grid-template-columns: 24px minmax(0,1fr) 50px;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 0 0 16px;
+  border: 1px solid #2589ee;
+  border-radius: 12px;
+  background: #071423;
+  box-shadow: 0 0 0 3px #087dce26, 0 10px 24px #0007;
+}
+.stat-hub-search-field > svg { color: #a6c7e7; }
+.stat-hub-search-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f4f8ff;
+  font: inherit;
+  font-size: 15px;
+}
+.stat-hub-search-field input::placeholder { color: #96a8bc; }
+.stat-hub-search-field input:focus-visible { outline: 0; }
+.stat-hub-search-field:focus-within { border-color: #62caff; box-shadow: 0 0 0 3px #00aaff35, 0 10px 24px #0007; }
+.stat-hub-search-field button {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 48px;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(145deg, #1598ff, #0067d7);
+  color: #fff;
+  cursor: pointer;
+}
+.stat-hub-search-field button:focus-visible { outline: 2px solid #9ee5ff; outline-offset: -4px; }
+.stat-hub-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+}
+.stat-hub-leagues { display: flex; gap: 6px; }
+.stat-hub-leagues button,
+.stat-hub-filters select,
+.stat-hub-filters > button {
+  min-height: 38px;
+  border: 1px solid #35516f;
+  border-radius: 9px;
+  background: #0e1b2b;
+  color: #d4e2f3;
+  font: inherit;
+  font-size: 11px;
+}
+.stat-hub-leagues button { min-width: 54px; padding: 7px 12px; cursor: pointer; }
+.stat-hub-leagues button[aria-pressed="true"] {
+  border-color: #39a9ff;
+  background: linear-gradient(150deg, #137dd3, #07529d);
+  color: #fff;
+  box-shadow: inset 0 1px #c6eeff38, 0 0 12px #008dff28;
+}
+.stat-hub-filters label { flex: 1 1 140px; max-width: 220px; color: #9fb2ca; }
+.stat-hub-filters select { padding: 7px 10px; }
+.stat-hub-filters .stat-hub-favorites-filter,
+.stat-hub-filters .stat-hub-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 11px; cursor: pointer; }
+.stat-hub-filters .stat-hub-favorites-filter.active {
+  border-color: #e3bb45;
+  background: #2c2716;
+  color: #ffdc69;
+}
+.stat-hub-filters .stat-hub-refresh:disabled { opacity: .55; cursor: default; }
+.stat-hub-filters :is(button,select):focus-visible,
+.stat-hub-quick-links button:focus-visible,
+.stat-hub-team-open:focus-visible,
+.stat-hub-result-heading .favorite-star-button:focus-visible,
+.stat-hub-result-group .nfl-directory-player-main:focus-visible { outline: 2px solid #68caff; outline-offset: 2px; }
+.stat-hub-library-status { align-items: center; margin-top: 1px; color: #91a6bf; }
+.stat-hub-library-status b { color: #e4effa; }
+.stat-hub-welcome-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 3px; }
+.stat-hub-welcome-cards article {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 94px;
+  padding: 14px;
+  border: 1px solid #236bb0;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #0b1c30eF, #061321f2);
+  color: #eaf4ff;
+  text-align: center;
+  box-shadow: inset 0 1px #b7e6ff16;
+}
+.stat-hub-welcome-cards svg { color: #21aaff; }
+.stat-hub-welcome-cards b { font-size: 12px; }
+.stat-hub-welcome-cards p { margin: 0; color: #b8c8db; font-size: 11px; line-height: 1.45; }
+.stat-hub-quick-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; color: #8298b1; font-size: 10px; }
+.stat-hub-quick-links button { display: inline-flex; align-items: center; gap: 2px; padding: 4px 2px; border: 0; background: transparent; color: #b9d7f4; font: inherit; font-size: 11px; cursor: pointer; }
+.stat-hub-quick-links button:hover { color: #54baff; }
+.stat-hub-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.stat-hub-result-group { min-width: 0; padding: 12px 14px; border: 1px solid #28496b; border-radius: 12px; background: linear-gradient(145deg,#101f31,#0b1725); }
+.stat-hub-result-heading { display: flex; align-items: center; gap: 10px; min-width: 0; padding-bottom: 9px; border-bottom: 1px solid #263c55; }
+.stat-hub-result-heading > span:not(.team-mark) { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.stat-hub-result-heading > span b { overflow-wrap: anywhere; color: #edf5ff; font-size: 12px; }
+.stat-hub-result-heading > span small { color: #91a5bc; font-size: 10px; }
+.stat-hub-team-open { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; padding: 6px 8px; border: 1px solid #2b76b8; border-radius: 7px; background: #0b2944; color: #bfe5ff; font: inherit; font-size: 10px; cursor: pointer; }
+.stat-hub-result-heading .favorite-star-button { width: 36px; height: 36px; flex: 0 0 36px; color: #9ab0c7; border-color: #34516f; background: #101e2d; }
+.stat-hub-result-heading .favorite-star-button[aria-pressed="true"],
+.stat-hub-result-group .favorite-star-button[aria-pressed="true"] { color: #ffdc69; border-color: #9e812d; background: #2c2716; }
+.stat-hub-result-group .nfl-directory-player-list { grid-template-columns: minmax(0,1fr); padding-top: 3px; }
+.stat-hub-result-group .nfl-directory-player { min-height: 52px; }
+.stat-hub-result-group .nfl-directory-player-main { min-height: 44px; }
+.stat-hub-result-group .nfl-directory-player-main > span:not(.stat-hub-open) { display: grid; flex: 1; min-width: 0; gap: 4px; }
+.stat-hub-result-group .nfl-directory-player-main b { overflow-wrap: anywhere; color: #eaf3ff; font-size: 12px; }
+.stat-hub-result-group .nfl-directory-player-main small { color: #9cb0c8; font-size: 10px; }
+.stat-hub-result-group .stat-hub-open { display: inline-flex; align-items: center; gap: 2px; color: #8fcaff; font-size: 10px; }
+.stat-hub-inline-profile { min-width: 0; }
+.stat-hub-profile-page {
+  width: 100%;
+  max-width: 1180px;
+  max-height: none;
+  margin: 0 auto;
+  overflow: visible;
+  padding: 16px;
+  border-color: #244e78;
+  border-radius: 14px;
+  background: linear-gradient(160deg,#0e1b2b,#081320);
+  box-shadow: 0 12px 36px #0005;
+}
+.stat-hub-profile-page .stat-hub-profile-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  border-color: #263d56;
+}
+.stat-hub-profile-page .stat-hub-back-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 8px 4px 2px;
+  border: 0;
+  background: transparent;
+  color: #b2d9fa;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.stat-hub-profile-page .stat-hub-back-button:hover { color: #5dc3ff; }
+.stat-hub-profile-page .nfl-player-avatar-large { width: 54px; height: 54px; font-size: 16px; }
+.stat-hub-profile-page .stat-hub-profile-heading h3 { color: #f3f7fc; font-size: 24px; }
+.stat-hub-profile-page .stat-hub-profile-heading small { color: #b2c2d4; font-size: 11px; }
+.stat-hub-profile-page .stat-hub-upcoming { grid-column: 1 / -1; margin: 0; color: #c0d1e3; font-size: 11px; }
+.stat-hub-profile-page .stat-hub-profile-averages { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); padding: 8px 0 0; }
+.stat-hub-profile-page .stat-hub-profile-averages > div,
+.stat-hub-panel-card { border-color: #263e59; background: #0b1725; }
+.stat-hub-profile-page .stat-hub-profile-averages b { color: #f2f8ff; }
+.stat-hub-game-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 12px; margin-top: 12px; }
+.stat-hub-panel-card { min-width: 0; padding: 12px; border: 1px solid #263e59; border-radius: 10px; }
+.stat-hub-panel-card .nfl-game-chart-heading { margin-top: 0; color: #97abc2; }
+.stat-hub-panel-card .nfl-game-chart-heading b { color: #d6e4f3; }
+.stat-hub-profile-page .stat-hub-section-title,
+.stat-hub-panel-card > h4 { margin: 0 0 10px; color: #edf4fc; font-size: 12px; }
+.stat-hub-profile-page .nfl-player-game-chart { border-bottom-color: #28405a; }
+.stat-hub-profile-page .nfl-game-bar-value,
+.stat-hub-profile-page .nfl-game-bar > b { color: #d9e9f8; }
+.stat-hub-profile-page .nfl-game-bar-track { border-bottom-color: #29425c; background-color: #0b1725; background-image: linear-gradient(to bottom,transparent 32%,#20344a 32%,#20344a 33%,transparent 33%,transparent 66%,#20344a 66%,#20344a 67%,transparent 67%); }
+.stat-hub-profile-page .nfl-game-bar-track i { background: linear-gradient(180deg,#40bdff,#0878e6); }
+.stat-hub-log-card { overflow: hidden; }
+.stat-hub-log-card .stat-hub-log-table { overflow-x: auto; }
+.stat-hub-profile-page .stat-hub-log-row { grid-template-columns: minmax(48px,.6fr) minmax(56px,.65fr) 34px repeat(3,minmax(58px,1fr)); gap: 6px; color: #c9d8e8; }
+.stat-hub-profile-page .stat-hub-log-row b { color: #eff6ff; }
+.stat-hub-profile-page .stat-hub-log-row,
+.stat-hub-profile-page .nba-full-game-log { border-color: #22384f; }
+.stat-hub-profile-page .nba-full-game-log { margin-top: 0; }
+.stat-hub-profile-page .nba-full-game-log h4 { color: #edf4fc; }
+.stat-hub-profile-page .nba-game-log th,
+.stat-hub-profile-page .nba-game-log td { color: #c9d8e8; }
+.stat-hub-profile-page .nba-game-log tbody th b { color: #eff6ff; }
+.stat-hub-profile-page .nba-filter,
+.stat-hub-profile-page .nba-filter select { color: #b2c2d4; }
+.stat-hub-profile-page :is(.nfl-data-note,.nfl-player-games-message) { color: #a9bbd0; }
+.stat-hub-profile-page :is(button,select):focus-visible { outline: 2px solid #65c9ff; outline-offset: 2px; }
+@media (max-width:760px) {
+  .stat-hub-search-page { padding-top: 10px; }
+  .stat-hub-heading-hero { min-height: 188px; padding: 22px 14px 45px; }
+  .stat-hub-heading-hero h2 { font-size: 36px; }
+  .stat-hub-heading-hero p { max-width: 380px; font-size: 11px; }
+  .stat-hub-heading-hero .stat-hub-device { right: 8px; bottom: 7px; max-width: calc(100% - 16px); padding: 4px 7px; }
+  .stat-hub-search { width: calc(100% - 16px); margin-top: -24px; }
+  .stat-hub-search-field { grid-template-columns: 20px minmax(0,1fr) 44px; min-height: 48px; gap: 7px; padding-left: 11px; }
+  .stat-hub-search-field input { min-height: 46px; font-size: 13px; }
+  .stat-hub-search-field button { min-width: 42px; }
+  .stat-hub-filters { gap: 6px; }
+  .stat-hub-leagues { flex: 1 1 100%; }
+  .stat-hub-leagues button { min-width: 0; flex: 1; }
+  .stat-hub-filters label { flex: 1 1 calc(50% - 6px); min-width: 120px; }
+  .stat-hub-filters .stat-hub-favorites-filter,
+  .stat-hub-filters .stat-hub-refresh { flex: 1 1 calc(50% - 6px); }
+  .stat-hub-welcome-cards { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .stat-hub-welcome-cards article { grid-template-columns: 26px minmax(0,1fr); justify-items: start; align-items: center; min-height: 0; padding: 10px 12px; text-align: left; }
+  .stat-hub-welcome-cards article p { grid-column: 2; }
+  .stat-hub-results { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .stat-hub-result-group { padding: 10px; }
+  .stat-hub-team-open { font-size: 9px; }
+  .stat-hub-profile-page { padding: 12px; }
+  .stat-hub-profile-page .stat-hub-profile-heading { grid-template-columns: 44px minmax(0,1fr) auto; gap: 8px; }
+  .stat-hub-profile-page .nfl-player-avatar-large { width: 42px; height: 42px; font-size: 13px; }
+  .stat-hub-profile-page .stat-hub-profile-heading h3 { font-size: 20px; }
+  .stat-hub-game-layout { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .stat-hub-profile-page .stat-hub-log-row { grid-template-columns: 48px 54px 30px repeat(3,minmax(52px,1fr)); gap: 4px; padding: 8px 3px; font-size: 8px; }
+}
+main.stat-hub-search-page .nfl-player-dialog.stat-hub-profile-page {
+  width: 100%;
+  max-width: 1180px;
+  max-height: none;
+  margin: 0 auto;
+  overflow: visible;
 }

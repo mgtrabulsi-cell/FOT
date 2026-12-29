@@ -65,6 +65,9 @@ import { supabase } from './services/supabaseClient';
 import { nflFieldPosition } from './services/nflSituation.ts';
 import { connectMedianNavigation, hashForView, nbaNotificationFromHash, viewFromHash } from './services/medianNavigation';
 import type { AppView } from './services/medianNavigation';
+import { loadGameSimulation, readSavedGameSimulation } from './services/gamewireBot';
+import { selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
+import type { NFLGameSimulation, SimulationStat } from '../supabase/functions/_shared/nflSimulation';
 
 
 const guestFavoriteStorageKey = 'fieldhouse:favorites:v1';
@@ -204,8 +207,16 @@ function getNFLPlayerStatValue(stats: Partial<Record<NFLPlayerStatKey, number>>,
   return rushing === undefined && receiving === undefined ? undefined : (rushing ?? 0) + (receiving ?? 0);
 }
 
-function NFLPlayerMiniWindow({ player, team, isFavorite, onToggleFavorite, onClose }: { player: NFLSkillPlayer; team: Team; isFavorite: boolean; onToggleFavorite: (favorite: FavoriteTarget) => void; onClose: () => void }) {
+function NFLPlayerMiniWindow({ player, team, games = [], isFavorite, onToggleFavorite, onClose, embedded = false }: {
+  player: NFLSkillPlayer; team: Team; games?: Game[]; isFavorite: boolean;
+  onToggleFavorite: (favorite: FavoriteTarget) => void; onClose: () => void; embedded?: boolean;
+}) {
   const dialogRef = useSwipeBack<HTMLElement>(onClose);
+  const [activeTab, setActiveTab] = useState<'Game Logs' | 'Stat Splits' | 'Trends' | 'Projections'>('Game Logs');
+  const [gameCount, setGameCount] = useState(10);
+  const [projection, setProjection] = useState<NFLGameSimulation | null>(null);
+  const [projectionLoading, setProjectionLoading] = useState(false);
+  const [projectionError, setProjectionError] = useState('');
   useEffect(() => {
     const trigger = document.activeElement;
     dialogRef.current?.focus();
@@ -248,24 +259,111 @@ function NFLPlayerMiniWindow({ player, team, isFavorite, onToggleFavorite, onClo
     ],
   };
   const options = optionsByPosition[player.position] ?? optionsByPosition.WR;
-  const playerGames = player.recentGames;
+  const playerGames = [...player.recentGames].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const visibleGames = playerGames.slice(0, gameCount);
   const firstAvailable = options.find((option) => playerGames.some((game) => getNFLPlayerStatValue(game.stats, option.key) !== undefined))?.key ?? options[0].key;
   const [selectedStat, setSelectedStat] = useState<NFLPlayerStatKey>(firstAvailable);
   useEffect(() => setSelectedStat(firstAvailable), [player.id, firstAvailable]);
   const selectedOption = options.find((option) => option.key === selectedStat) ?? options[0];
-  const chartValues = playerGames.map((game) => getNFLPlayerStatValue(game.stats, selectedStat));
+  const chartValues = visibleGames.map((game) => getNFLPlayerStatValue(game.stats, selectedStat));
   const maximumValue = Math.max(1, ...chartValues.filter((value): value is number => value !== undefined));
   const recordedValues = chartValues.filter((value): value is number => value !== undefined);
   const total = recordedValues.reduce((sum, value) => sum + value, 0);
+  const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined;
+  const seasonAverages = options.slice(0, 4).map(option => {
+    const values = playerGames.map(game => getNFLPlayerStatValue(game.stats, option.key)).filter((value): value is number => value !== undefined);
+    return { ...option, value: average(values), games: values.length };
+  });
+  const recentValues = playerGames.slice(0, 5).map(game => getNFLPlayerStatValue(game.stats, selectedStat)).filter((value): value is number => value !== undefined);
+  const priorValues = playerGames.slice(5, 10).map(game => getNFLPlayerStatValue(game.stats, selectedStat)).filter((value): value is number => value !== undefined);
+  const recentAverage = average(recentValues), priorAverage = average(priorValues);
+  const upcoming = games.filter(game => game.status === 'UPCOMING' && (game.home.id === team.id || game.away.id === team.id))
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
+  const scenario = projection?.status === 'ready' ? selectedSimulationScenario(projection) ?? projection.scenarios.find(item => item.issue === null) : undefined;
+  const projectionPlayer = scenario?.home?.id === team.id ? scenario.home.players.find(row => row.id === player.id)
+    : scenario?.away?.id === team.id ? scenario.away.players.find(row => row.id === player.id) : undefined;
+  const simulationStat: Partial<Record<NFLPlayerStatKey, keyof SimulationStat>> = {
+    passingYards: 'passingYards', passingTouchdowns: 'passingTouchdowns', attempts: 'passingAttempts',
+    carries: 'rushingAttempts', rushingYards: 'rushingYards', rushingTouchdowns: 'rushingTouchdowns',
+    receptions: 'receptions', receivingYards: 'receivingYards', receivingTouchdowns: 'receivingTouchdowns',
+  };
+  useEffect(() => {
+    if (activeTab !== 'Projections' || !upcoming || projection?.eventId === upcoming.eventId) return;
+    let active = true;
+    const controller = new AbortController();
+    setProjectionLoading(true); setProjectionError('');
+    void (async () => {
+      try {
+        const cached = await readSavedGameSimulation(upcoming);
+        if (active && cached) setProjection(cached);
+        if (!navigator.onLine) {
+          if (active && !cached) setProjectionError('No saved simulation is available offline.');
+          return;
+        }
+        const latest = await loadGameSimulation(upcoming, controller.signal);
+        if (active && latest.status === 'ready') setProjection(latest);
+        else if (active) setProjectionError('The saved simulation is still preparing; retry later.');
+      } catch (cause) {
+        if (active && !controller.signal.aborted) setProjectionError(cause instanceof Error ? cause.message : 'The simulation projection could not load.');
+      } finally { if (active) setProjectionLoading(false); }
+    })();
+    return () => { active = false; controller.abort(); };
+  }, [activeTab, upcoming?.eventId, upcoming?.date, upcoming?.home.id, upcoming?.away.id, player.id]);
 
-  return <div className="nfl-player-modal" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section ref={dialogRef} tabIndex={-1} className="nfl-player-dialog" role="dialog" aria-modal="true" aria-labelledby="nfl-player-dialog-title" onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}>
-      <header className="nfl-player-dialog-heading"><span className="nfl-player-avatar nfl-player-avatar-large">{playerInitials(player.name)}</span><div><span className="eyebrow">{team.abbr} · RECENT PERFORMANCE</span><h3 id="nfl-player-dialog-title">{player.name}</h3><small>{player.position}{player.jersey && ` · #${player.jersey}`}</small></div><FavoriteStarButton favorite={isFavorite} label={player.name} onClick={() => onToggleFavorite(nflPlayerFavoriteTarget(player, team))} /><button className="icon-button" aria-label="Close player stats" onClick={onClose}><X size={16} /></button></header>
+  return <div className={embedded ? 'stat-hub-inline-profile' : 'nfl-player-modal'} onMouseDown={(event) => { if (!embedded && event.target === event.currentTarget) onClose(); }}>
+    <section ref={dialogRef} tabIndex={-1} className={`nfl-player-dialog stat-hub-profile-dialog${embedded ? ' stat-hub-profile-page' : ''}`}
+      role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : true} aria-labelledby="nfl-player-dialog-title" onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}>
+      <header className="nfl-player-dialog-heading stat-hub-profile-heading">
+        {embedded && <button type="button" className="stat-hub-back-button" onClick={onClose}><ChevronLeft size={15} aria-hidden="true" />Back to Search</button>}
+        <span className="nfl-player-avatar nfl-player-avatar-large">{playerInitials(player.name)}</span><div><span className="eyebrow">NFL PLAYER PROFILE</span><h3 id="nfl-player-dialog-title">{player.name}</h3><small>{team.name} · {player.position}{player.jersey && ` · #${player.jersey}`}</small></div><FavoriteStarButton favorite={isFavorite} label={player.name} onClick={() => onToggleFavorite(nflPlayerFavoriteTarget(player, team))} />
+        {!embedded && <button className="icon-button" aria-label="Close player stats" onClick={onClose}><X size={16} /></button>}
+        <p className="stat-hub-upcoming">{upcoming ? `Upcoming: ${upcoming.away.abbr} @ ${upcoming.home.abbr} · ${formatGameTime(upcoming)}` : 'No upcoming matchup in the loaded schedule.'}</p>
+        <div className="stat-hub-profile-averages" aria-label="Averages from available season box scores"><span>AVAILABLE SEASON BOX-SCORE AVERAGES</span>{seasonAverages.map(item => <div key={item.key}><b>{item.value === undefined ? '—' : item.value.toFixed(1)}</b><small>{item.label} · {item.games} games</small></div>)}</div>
+      </header>
+      <div className="stat-hub-profile-tabs" role="tablist" aria-label={`${player.name} profile sections`}>{(['Game Logs', 'Stat Splits', 'Trends', 'Projections'] as const).map(tab =>
+        <button type="button" key={tab} role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>)}</div>
+      {activeTab === 'Game Logs' && <>
       <div className="nfl-player-stat-picker"><span className="nfl-player-stat-label">GAME STAT</span><DraggableTabs options={options} ariaLabel={`${player.position} game stats`} className="nfl-player-stat-tabs" selected={selectedStat} onSelect={setSelectedStat} /></div>
-      {recordedValues.length > 0 && <div className="stat-hub-library-status"><b>{(total / recordedValues.length).toFixed(1)} per recorded game</b><span>{total.toLocaleString('en-US')} total · {recordedValues.length} recorded games</span></div>}
-      <div className="nfl-game-chart-heading"><b>{selectedOption.label} · EACH GAME</b><span>LAST {playerGames.length || 5} GAMES</span></div>
-      {playerGames.length === 0 ? <p className="nfl-player-games-message">Game-by-game stats are unavailable from the feed.</p> : <div className="nfl-player-game-chart">{[...playerGames].reverse().map((game) => { const value = getNFLPlayerStatValue(game.stats, selectedStat); const barHeight = value === undefined ? 0 : Math.max(5, value / maximumValue * 100); return <div className="nfl-game-bar" key={game.gameId} aria-label={`${game.opponent}, ${selectedOption.label}: ${value ?? 'unavailable'}`}><strong className="nfl-game-bar-value">{value === undefined ? '—' : value.toLocaleString('en-US')}</strong><div className="nfl-game-bar-track"><i style={{ height: `${barHeight}%` }} /></div><b title={game.opponent}>{game.opponentAbbreviation}</b><small>{formatNFLDate(game.date)}</small><span className={`nfl-game-result${game.result === 'W' ? ' is-win' : game.result === 'L' ? ' is-loss' : ''}`}>{game.result || '—'}</span></div>; })}</div>}
+      <div className="stat-hub-game-count" role="group" aria-label="Game log range">{[5, 10, 15, 20].map(count => <button type="button" key={count} aria-pressed={gameCount === count} onClick={() => setGameCount(count)}>Last {count}</button>)}</div>
+      {recordedValues.length > 0 && <div className="stat-hub-library-status"><b>{(total / recordedValues.length).toFixed(1)} per recorded game</b><span>{total.toLocaleString('en-US')} total · {recordedValues.length} recorded games in this view</span></div>}
+      <div className="stat-hub-game-layout">
+        <section className="stat-hub-panel-card stat-hub-chart-card">
+          <div className="nfl-game-chart-heading"><b>{selectedOption.label} · EACH GAME</b><span>LAST {visibleGames.length} GAMES</span></div>
+          {playerGames.length === 0 ? <p className="nfl-player-games-message">Game-by-game stats are unavailable from the feed.</p> : <div className="nfl-player-game-chart">{[...visibleGames].reverse().map((game) => { const value = getNFLPlayerStatValue(game.stats, selectedStat); const barHeight = value === undefined ? 0 : Math.max(5, value / maximumValue * 100); return <div className="nfl-game-bar" key={game.gameId} aria-label={`${game.opponent}, ${selectedOption.label}: ${value ?? 'unavailable'}`}><strong className="nfl-game-bar-value">{value === undefined ? '—' : value.toLocaleString('en-US')}</strong><div className="nfl-game-bar-track"><i style={{ height: `${barHeight}%` }} /></div><b title={game.opponent}>{game.opponentAbbreviation}</b><small>{formatNFLDate(game.date)}</small><span className={`nfl-game-result${game.result === 'W' ? ' is-win' : game.result === 'L' ? ' is-loss' : ''}`}>{game.result || '—'}</span></div>; })}</div>}
+        </section>
+        <section className="stat-hub-panel-card stat-hub-log-card">
+          <h4 className="stat-hub-section-title">Last {visibleGames.length} games</h4>
+          <div className="stat-hub-log-table" role="table" aria-label="Recent NFL game log">{visibleGames.map((game) => <div className="stat-hub-log-row" role="row" key={game.gameId}><b role="cell">{game.opponentAbbreviation || game.opponent}</b><span role="cell">{formatNFLDate(game.date)}</span><span role="cell" className={`nfl-game-result${game.result === 'W' ? ' is-win' : game.result === 'L' ? ' is-loss' : ''}`}>{game.result || '—'}</span>{options.slice(0, 3).map(option => <span role="cell" key={option.key}>{option.label}: {getNFLPlayerStatValue(game.stats, option.key) ?? '—'}</span>)}</div>)}</div>
+        </section>
+      </div>
       <p className="nfl-data-note">Game values are read from each game's box score. Missing entries are not estimated.</p>
+      </>}
+      {activeTab === 'Stat Splits' && <>
+        <h4 className="stat-hub-section-title">{selectedOption.label} · available game logs</h4><div className="nfl-player-stat-picker"><span className="nfl-player-stat-label">GAME STAT</span><DraggableTabs options={options} ariaLabel={`${player.position} split statistic`} className="nfl-player-stat-tabs" selected={selectedStat} onSelect={setSelectedStat} /></div>
+        <p className="nfl-data-note">Split values use only saved box scores available for this player; they are not full-season totals.</p>
+        <div className="stat-hub-split-grid">{[
+          { label: 'All logged games', list: playerGames },
+          { label: 'Wins', list: playerGames.filter(game => game.result === 'W') },
+          { label: 'Losses', list: playerGames.filter(game => game.result === 'L') },
+        ].map(split => { const values = split.list.map(game => getNFLPlayerStatValue(game.stats, selectedStat)).filter((value): value is number => value !== undefined);
+          return <div key={split.label}><span>{split.label}</span><b>{average(values)?.toFixed(1) ?? '—'}</b><small>{values.length} recorded games</small></div>;
+        })}</div>
+      </>}
+      {activeTab === 'Trends' && <>
+        <h4 className="stat-hub-section-title">{selectedOption.label} trend</h4><div className="nfl-player-stat-picker"><span className="nfl-player-stat-label">GAME STAT</span><DraggableTabs options={options} ariaLabel={`${player.position} trend statistic`} className="nfl-player-stat-tabs" selected={selectedStat} onSelect={setSelectedStat} /></div>
+        <div className="stat-hub-trend-grid"><div><span>Most recent 5</span><b>{recentAverage?.toFixed(1) ?? '—'}</b><small>{recentValues.length} recorded values</small></div><div><span>Previous 5</span><b>{priorAverage?.toFixed(1) ?? '—'}</b><small>{priorValues.length} recorded values</small></div><div><span>Change</span><b>{recentAverage === undefined || priorAverage === undefined ? '—' : `${recentAverage - priorAverage > 0 ? '+' : ''}${(recentAverage - priorAverage).toFixed(1)}`}</b><small>{recentAverage === undefined || priorAverage === undefined ? 'Insufficient game data' : recentAverage > priorAverage ? 'Higher recent average' : recentAverage < priorAverage ? 'Lower recent average' : 'Even'}</small></div></div>
+      </>}
+      {activeTab === 'Projections' && <section className="stat-hub-projection"><h4 className="stat-hub-section-title">Saved simulation projection</h4>
+        {projectionLoading && <p role="status">Checking the saved matchup simulation…</p>}
+        {!upcoming && <p className="nfl-player-games-message">No upcoming matchup for this team is present in the loaded schedule.</p>}
+        {upcoming && projectionError && <p className="feed-warning" role="status">{projectionError}</p>}
+        {upcoming && projectionPlayer && <><p>{upcoming.away.abbr} @ {upcoming.home.abbr} · {formatGameTime(upcoming)}</p><dl className="stat-hub-profile-averages">{options.map(option => {
+          const key = simulationStat[option.key], value = key ? projectionPlayer.stats[key] : undefined;
+          return value ? <div key={option.key}><b>{value.mean.toFixed(1)}</b><small>{option.label}</small></div> : null;
+        })}</dl><p className="nfl-data-note">Values come from the saved GameWire simulation selected for the matchup; these are projections, not guarantees.</p></>}
+        {upcoming && projection?.status === 'ready' && !projectionPlayer && <p className="nfl-player-games-message">The saved simulation has no player projection for this player.</p>}
+        {upcoming && !projectionLoading && !projection && !projectionError && <p className="nfl-player-games-message">No saved simulation projection is available.</p>}
+      </section>}
     </section>
   </div>;
 }
@@ -428,7 +526,7 @@ function NFLPlayersDirectory({ games, scoreboardStatus = 'ready', query, favorit
     {loading && <p className="stat-hub-refresh-note" role="status">{details || visiblePlayerCount ? 'Refreshing in the background. Saved players are ready to open.' : 'Loading active rosters and recent usage...'}</p>}
     <div className="nfl-directory-grid">{teamGroups.map((group) => <section className="nfl-directory-team" key={group.team.id}><header><TeamMark team={group.team} /><span><b>{group.team.name}</b><small>{group.side} · {group.team.record}</small></span>{game && <TeamFavoriteButton game={game} team={group.team} favorites={favorites} onToggleFavorite={onToggleFavorite} />}</header><div className="nfl-directory-player-list">{group.players.map((player) => <div className="nfl-directory-player" key={player.id}><button className="nfl-directory-player-main" aria-label={`View ${player.name} stats`} onClick={() => { setSelectedPlayer(player); setSelectedTeam(group.team); }}><span className="nfl-player-avatar">{playerInitials(player.name)}</span><span><b>{player.name}</b><small>{player.position}{player.jersey && ` · #${player.jersey}`}</small></span><span className="stat-hub-open" aria-hidden="true">View stats <ChevronRight size={14} /></span></button><FavoriteStarButton favorite={favorites.some((favorite) => favorite.key === nflPlayerFavoriteTarget(player, group.team).key)} label={player.name} onClick={() => onToggleFavorite(nflPlayerFavoriteTarget(player, group.team))} /></div>)}</div>{group.players.length === 0 && <p className="nfl-empty-note">{loading && !details ? 'Preparing this roster...' : 'No players match. Adjust search, team, position or favorites.'}</p>}</section>)}</div>
     <p className="nfl-data-note">The public data feed does not publish an official depth chart or fantasy projections. Players are selected from active rosters by recent usage: 1 QB, 2 RBs, 1 TE, and up to 4 WRs per team.</p>
-    {selectedPlayer && selectedTeam && <NFLPlayerMiniWindow key={selectedPlayer.id} player={selectedPlayer} team={selectedTeam} isFavorite={favorites.some((favorite) => favorite.key === nflPlayerFavoriteTarget(selectedPlayer, selectedTeam).key)} onToggleFavorite={onToggleFavorite} onClose={() => { setSelectedPlayer(null); setSelectedTeam(null); }} />}
+    {selectedPlayer && selectedTeam && <NFLPlayerMiniWindow key={selectedPlayer.id} player={selectedPlayer} team={selectedTeam} games={nflGames} isFavorite={favorites.some((favorite) => favorite.key === nflPlayerFavoriteTarget(selectedPlayer, selectedTeam).key)} onToggleFavorite={onToggleFavorite} onClose={() => { setSelectedPlayer(null); setSelectedTeam(null); }} />}
   </div>;
 }
 
@@ -544,7 +642,7 @@ function App() {
   const wireVisibleRef = useRef(false);
   wireVisibleRef.current = view === 'Wire';
   const [statHubMode, setStatHubMode] = useState<'Players' | 'Teams' | 'Matchups'>('Players');
-  const [teamLogTarget, setTeamLogTarget] = useState<{ league: 'NFL' | 'NBA'; team: Team; season: number } | null>(null);
+  const [teamLogTarget, setTeamLogTarget] = useState<{ league: 'NFL' | 'NBA'; team: Team; season?: number } | null>(null);
   const teamLogsOpen = view === 'Players' && statHubMode === 'Teams';
   const [sportLeague, setSportLeague] = useState<'NFL' | 'NBA'>('NFL');
   const [nhlSelected, setNhlSelected] = useState(false);
@@ -1382,7 +1480,7 @@ function App() {
     setView('Players');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const openTeamGameLog = (league: 'NFL' | 'NBA', team: Team, season: number) => {
+  const openTeamGameLog = (league: 'NFL' | 'NBA', team: Team, season?: number) => {
     setTeamLogTarget({ league, team, season });
     setSportLeague(league);
     setWirePlayerCard(null);
@@ -1443,13 +1541,13 @@ function App() {
         </a>
         <PrimaryNavigation>
           <button className={view === 'Wire' ? 'active' : ''} aria-current={view === 'Wire' ? 'page' : undefined} onClick={openWireTab}><Activity size={20} aria-hidden="true" /><span>The Wire</span></button>
-          <button className={view === 'Players' ? 'active' : ''} aria-current={view === 'Players' ? 'page' : undefined} onClick={() => setView('Players')}><ChartColumn size={20} aria-hidden="true" /><span>Stat Hub</span></button>
+          <button className={view === 'Players' ? 'active' : ''} aria-current={view === 'Players' ? 'page' : undefined} onClick={() => { setStatHubMode('Players'); setWirePlayerCard(null); setView('Players'); }}><ChartColumn size={20} aria-hidden="true" /><span>Stat Hub</span></button>
           <button className={view === 'Analyst' ? 'active' : ''} aria-current={view === 'Analyst' ? 'page' : undefined} aria-label={analystUnread.unread ? 'Analyst Desk, unread posts' : 'Analyst Desk'} onClick={() => { setView('Analyst'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span className="analyst-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10h18M4 10v11M20 10v11M14 10v8h6M16 14h2M7 10V3h10v7M10 6h4" /></svg>{analystUnread.unread && <i className="analyst-unread-dot" aria-hidden="true" />}</span><span>Analyst Desk</span></button>
           <button className={view === 'Gamewaire' ? 'active' : ''} aria-current={view === 'Gamewaire' ? 'page' : undefined} aria-label="GamewAIre" onClick={() => { setView('Gamewaire'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Sparkles size={20} aria-hidden="true" /><span className="gamewaire-name">Gamew<strong>AI</strong>re</span></button>
           <button className={view === 'Den' ? 'active' : ''} aria-current={view === 'Den' ? 'page' : undefined} onClick={() => setView('Den')}><Users size={20} aria-hidden="true" /><span>Locker Room</span></button>
         </PrimaryNavigation>
         <div className="topbar-right">
-          {(view === 'Wire' || view === 'Players') && !teamLogsOpen && (
+          {(view === 'Wire' || view === 'Players') && !teamLogsOpen && !(view === 'Players' && statHubMode === 'Players') && (
             <BannerSearch
               key={view}
               kind={view === 'Wire' ? 'games' : 'players'}
@@ -1471,7 +1569,7 @@ function App() {
           )}
         </div>
       </header>
-      <main className={view === 'Players' || view === 'Analyst' ? `page-wrap players-zoom${view === 'Analyst' ? ' analyst-page' : ''}` : view === 'Wire' ? 'page-wrap wire-page' : view === 'Den' ? 'page-wrap locker-room-zoom' : view === 'Gamewaire' ? 'page-wrap gamewaire-page' : 'page-wrap'}>
+      <main className={view === 'Players' || view === 'Analyst' ? `page-wrap players-zoom${view === 'Analyst' ? ' analyst-page' : statHubMode === 'Players' ? ' stat-hub-search-page' : ''}` : view === 'Wire' ? 'page-wrap wire-page' : view === 'Den' ? 'page-wrap locker-room-zoom' : view === 'Gamewaire' ? 'page-wrap gamewaire-page' : 'page-wrap'}>
         <PullToRefresh />
         {analystUnread.error && <p className="feed-warning" role="status">{analystUnread.error}</p>}
         <div className="page-heading">
@@ -1495,7 +1593,7 @@ function App() {
             )}
           </div>
         </div>
-        {(view === 'Wire' || view === 'Players' || view === 'Den') && <div className="league-banner" role="group" aria-label="Select sport">
+        {(view === 'Wire' || view === 'Den' || view === 'Players' && statHubMode !== 'Players') && <div className="league-banner" role="group" aria-label="Select sport">
             {(['NFL', 'NBA'] as const).map((league) => <button key={league} type="button" aria-pressed={!nhlVisible && sportLeague === league} onClick={() => {
               setNhlSelected(false); setSportLeague(league); setWireSearchQuery(''); setPlayerSearchQuery(''); setWirePlayerCard(null);
             }}>{league}</button>)}
@@ -1504,15 +1602,15 @@ function App() {
               {nhlVisible ? <NHLDateControls date={nhlDate} onChange={setNhlDate} /> : sportLeague === 'NBA' ? nbaDateControls : nflWeekControl}
             </div> : sportLeague === 'NBA' && nbaDateControls)}
           </div>}
-          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Players' || view === 'Den') && nbaStatus === 'ready' && !nbaGames.length && (
+          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Den' || view === 'Players' && statHubMode !== 'Players') && nbaStatus === 'ready' && !nbaGames.length && (
             <div className="nba-empty-day" role="status">
               <b>No NBA games on {nbaEasternDayLabel(selectedNBADate)}.</b>
               <span>This Eastern date has no scheduled matchups. Use the date arrows or Today to pick another day.</span>
             </div>
           )}
-          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Players' || view === 'Den') && nbaError && <p className="feed-warning" role="alert">{nbaError} <button type="button" onClick={() => setNBARetry((value) => value + 1)}>Retry NBA games</button></p>}
-        {view === 'Players' && <div className="player-mode-tabs" role="group" aria-label="Stat Hub view">
-          <button type="button" className={statHubMode === 'Players' ? 'active' : ''} aria-pressed={statHubMode === 'Players'} onClick={() => { setStatHubMode('Players'); setWirePlayerCard(null); }}>Players</button>
+          {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Den' || view === 'Players' && statHubMode !== 'Players') && nbaError && <p className="feed-warning" role="alert">{nbaError} <button type="button" onClick={() => setNBARetry((value) => value + 1)}>Retry NBA games</button></p>}
+        {view === 'Players' && statHubMode !== 'Players' && <div className="player-mode-tabs" role="group" aria-label="Stat Hub view">
+          <button type="button" aria-pressed={false} onClick={() => { setStatHubMode('Players'); setWirePlayerCard(null); }}>Players</button>
           <button type="button" className={statHubMode === 'Teams' ? 'active' : ''} aria-pressed={statHubMode === 'Teams'} onClick={() => { setStatHubMode('Teams'); setWirePlayerCard(null); }}>Team Game Logs</button>
           <button type="button" className={statHubMode === 'Matchups' ? 'active' : ''} aria-pressed={statHubMode === 'Matchups'} onClick={() => { setStatHubMode('Matchups'); setWirePlayerCard(null); }}>Matchup players</button>
         </div>}
@@ -1618,16 +1716,29 @@ function App() {
           </>
         ) : view === 'Players' ? (
           statHubMode === 'Teams' ? <TeamGameLogs key={`${sportLeague}:${teamLogTarget?.league === sportLeague ? `${teamLogTarget.team.id}:${teamLogTarget.season}` : ''}`} league={sportLeague} initialTeam={teamLogTarget?.league === sportLeague ? teamLogTarget.team : undefined} initialSeason={teamLogTarget?.league === sportLeague ? teamLogTarget.season : undefined} favorites={favorites} onToggleFavorite={toggleFavorite} onOpenPlayer={(player, team) => setWirePlayerCard({ player, team })} />
-          : statHubMode === 'Players' ? <StatHubLibrary key={sportLeague} league={sportLeague} query={playerSearchQuery} favorites={favorites}
-              toggle={toggleFavorite} openNFL={(player, team) => setWirePlayerCard({ player, team })} />
+          : statHubMode === 'Players' ? <>
+              <StatHubLibrary key={sportLeague} league={sportLeague} query={playerSearchQuery} onQueryChange={setPlayerSearchQuery}
+                games={sportLeague === 'NBA' ? nbaGames : games.filter(game => game.league === 'NFL')} favorites={favorites}
+                toggle={toggleFavorite} openNFL={(player, team) => setWirePlayerCard({ player, team })}
+                onLeagueChange={(league) => { setSportLeague(league); setPlayerSearchQuery(''); setWirePlayerCard(null); }}
+                onOpenTeam={(team, season) => openTeamGameLog(sportLeague, team, season)}
+                onOpenTeamLogs={() => { setWirePlayerCard(null); setTeamLogTarget(null); setStatHubMode('Teams'); }}
+                onOpenMatchups={() => { setWirePlayerCard(null); setStatHubMode('Matchups'); }}
+                profileOpen={!!wirePlayerCard} />
+              {wirePlayerCard && <NFLPlayerMiniWindow key={wirePlayerCard.player.id} player={wirePlayerCard.player} team={wirePlayerCard.team}
+                games={games.filter(game => game.league === 'NFL')}
+                isFavorite={favorites.some(favorite => favorite.key === nflPlayerFavoriteTarget(wirePlayerCard.player, wirePlayerCard.team).key)}
+                onToggleFavorite={toggleFavorite} onClose={() => setWirePlayerCard(null)} embedded />}
+            </>
           : sportLeague === 'NBA'
             ? <NBAExperience mode="stats" games={nbaGames} status={nbaStatus} query={playerSearchQuery} favorites={favorites} onToggleFavorite={toggleFavorite} onRetry={() => setNBARetry((value) => value + 1)} initialGameId={nbaSelectedGameId} onSelectGame={setNBASelectedGameId} onOpenTeamLog={(team, season) => openTeamGameLog('NBA', team, season)} />
             : <NFLPlayersDirectory games={games} scoreboardStatus={scoreboardStatus} query={playerSearchQuery} favorites={favorites} onToggleFavorite={toggleFavorite} initialGameId={selectedGameId} />
         ) : null}
-        {(view === 'Wire' || view === 'Players') && wirePlayerCard && <NFLPlayerMiniWindow
+        {(view === 'Wire' || view === 'Players' && statHubMode !== 'Players') && wirePlayerCard && <NFLPlayerMiniWindow
           key={wirePlayerCard.player.id}
           player={wirePlayerCard.player}
           team={wirePlayerCard.team}
+          games={games.filter(game => game.league === 'NFL')}
           isFavorite={favorites.some((favorite) => favorite.key === nflPlayerFavoriteTarget(wirePlayerCard.player, wirePlayerCard.team).key)}
           onToggleFavorite={toggleFavorite}
           onClose={() => setWirePlayerCard(null)}

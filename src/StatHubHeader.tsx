@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { readStatStorageStatus, restoreStatSnapshots, subscribeStatStorage } from './services/renderSnapshots';
 import './statHub.css';
 
-export default function StatHubHeader({ sport }: { sport: 'NFL' | 'NBA' }) {
+export default function StatHubHeader({ sport, variant = 'library' }: { sport: 'NFL' | 'NBA'; variant?: 'library' | 'search' }) {
   const [storage, setStorage] = useState(readStatStorageStatus);
   const [online, setOnline] = useState(() => navigator.onLine);
   useEffect(() => {
@@ -17,9 +17,11 @@ export default function StatHubHeader({ sport }: { sport: 'NFL' | 'NBA' }) {
       window.removeEventListener('offline', connection);
     };
   }, []);
-  return <header className="stat-hub-heading">
-    <div><span className="eyebrow">PLAYER LIBRARY</span><h2>{sport} player stats</h2>
-      <p>Search players or choose a team. Open saved game logs and stats.</p></div>
+  return <header className={`stat-hub-heading${variant === 'search' ? ' stat-hub-heading-hero' : ''}`}
+    style={variant === 'search' ? { backgroundImage: `linear-gradient(180deg, #06101c45, #071526d9), url("${import.meta.env.BASE_URL}simulation-stadium.png")` } : undefined}>
+    <div className="stat-hub-heading-copy"><span className="eyebrow">{variant === 'search' ? 'GAMEWIRE · PLAYER ANALYTICS' : 'PLAYER LIBRARY'}</span>
+      <h2>{variant === 'search' ? 'Stat Hub' : `${sport} player stats`}</h2>
+      <p>{variant === 'search' ? 'Search NFL and NBA players or teams. Explore real game logs, trends, and saved projections.' : 'Search players or choose a team. Open saved game logs and stats.'}</p></div>
     <div className="stat-hub-device" role="status">
       <b>{storage.error ? 'Check device storage' : storage.restoring ? 'Restoring saved stats' : storage.saving ? 'Saving stats'
         : storage.savedAt ? online ? 'Saved on this device' : 'Browsing saved stats' : online ? 'Saves as you browse' : 'Offline'}</b>
