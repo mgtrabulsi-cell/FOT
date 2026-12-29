@@ -175,6 +175,9 @@ function setup(mode = 'wire', snapshots = new Map(), component, dataOverrides = 
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
       if (name === './services/nbaData') return data;
       if (name === './services/nbaStats') return { nbaStatValue };
+      if (name === './services/playerInitials') return {
+        playerInitials: (value) => value.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').toUpperCase(),
+      };
       if (name === './services/nbaBackToBack') return { nbaPreviousGame };
       if (name === './services/nbaLiveScore') return { nbaLiveScore };
       if (name === './useNFLBoardSimulations') return { useBoardSimulations: () => ({ simulations: dataOverrides.simulationForecasts ?? {}, errors: {} }) };
@@ -884,7 +887,9 @@ test('NBA selected-player window leads with NFL stat tabs and per-game chart, ke
   assert.deepEqual(app.nodes().filter((node) => node.props?.className === 'nfl-game-bar-value').map((node) => node.props.children), ['—', '0']);
   app.nodes().find((node) => node.props?.className === 'nfl-player-stat-tabs').props.onSelect('rebounds'); app.render();
   assert.deepEqual(app.nodes().filter((node) => node.props?.className === 'nfl-game-bar-value').map((node) => node.props.children), ['3', '2']);
+  app.nodes().find((node) => node.props?.role === 'tab' && node.props.children === 'Stat Splits').props.onClick(); app.render();
   assert.ok(app.nodes().find((node) => node.type === 'details'));
+  assert.ok(app.nodes().find((node) => node.type === 'summary' && node.props.children === 'Season averages and totals'));
   app.unmount();
 });
 

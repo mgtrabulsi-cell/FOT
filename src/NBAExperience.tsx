@@ -369,7 +369,7 @@ export function PlayerProfile({ player, team, season, favorites, toggle, close, 
     return () => { element?.close(); if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus(); };
   }, [embedded]);
   const allGames = (resource.data?.games ?? []).filter((game) => gameType === 'All' || game.seasonType === gameType);
-  const orderedGames = [...allGames].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const orderedGames = allGames;
   const games = orderedGames.slice(0, gameCount);
   const maximum = Math.max(1, ...games.map((game) => Math.abs(nbaStatValue(game.stats, stat) ?? 0)));
   const label = nbaStatOptions.find((option) => option.key === stat)?.label ?? stat;
@@ -434,16 +434,19 @@ export function PlayerProfile({ player, team, season, favorites, toggle, close, 
         return <div className="nfl-game-bar" key={game.id} aria-label={`${gameDate(game.date)}, ${game.opponent}, ${label}: ${format(value)}`}><strong className="nfl-game-bar-value">{format(value)}</strong><div className="nfl-game-bar-track">{value !== undefined && <i style={{ height: `${Math.max(5, Math.abs(value) / maximum * 100)}%` }} />}</div><b title={game.opponent}>{game.opponent || '—'}</b><small>{gameDate(game.date)}</small><span className={`nfl-game-result${game.result === 'W' ? ' is-win' : game.result === 'L' ? ' is-loss' : ''}`}>{game.result || '—'}</span></div>;
       })}</ScrollRow>}
       </section>
-      <section className="nba-full-game-log stat-hub-panel-card stat-hub-log-card" aria-label="Recent player game log"><h4>Recent game log</h4>
+      <section className="nba-full-game-log stat-hub-panel-card stat-hub-log-card" aria-label="Full player game log"><h4>Full game log</h4>
       <label className="nba-filter">Competition <select value={gameType} onChange={(event) => setGameType(event.target.value)}><option>All</option>{[...new Set(resource.data.games.map((game) => game.seasonType))].map((type) => <option key={type}>{type}</option>)}</select></label>
-      <p className="nfl-data-note">{games.length} of {allGames.length} available games · newest first · actual box score values.</p>
-      {!games.length ? <p className="nfl-player-games-message">No game logs are available for this competition.</p> : <TableScroll label="Recent player game log"><table className="nba-table nba-game-log"><thead><tr><th scope="col">Matchup</th><th scope="col">Result</th>{boxColumns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead><tbody>{games.map((game) => <tr key={game.id}><th scope="row"><b>{game.atVs ? `${game.atVs} ` : ''}{game.opponent || '—'}</b><small>{gameDate(game.date)}</small></th><td>{game.result || '—'} {game.score}</td>{boxColumns.map((column) => <td key={column.key}>{column.display ? game.display?.[column.display] ?? format(nbaStatValue(game.stats, column.key)) : format(nbaStatValue(game.stats, column.key))}</td>)}</tr>)}</tbody></table></TableScroll>}
+      <p className="nfl-data-note">{orderedGames.length} available games · newest first · actual box score values.</p>
+      {!orderedGames.length ? <p className="nfl-player-games-message">No game logs are available for this competition.</p> : <TableScroll label="Full player game log"><table className="nba-table nba-game-log"><thead><tr><th scope="col">Matchup</th><th scope="col">Result</th>{boxColumns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead><tbody>{orderedGames.map((game) => <tr key={game.id}><th scope="row"><b>{game.atVs ? `${game.atVs} ` : ''}{game.opponent || '—'}</b><small>{gameDate(game.date)}</small></th><td>{game.result || '—'} {game.score}</td>{boxColumns.map((column) => <td key={column.key}>{column.display ? game.display?.[column.display] ?? format(nbaStatValue(game.stats, column.key)) : format(nbaStatValue(game.stats, column.key))}</td>)}</tr>)}</tbody></table></TableScroll>}
       </section>
       </div>
       </>}
       {activeTab === 'Stat Splits' && <>
-        <h4 className="stat-hub-section-title">Season averages and totals</h4><p className="nfl-data-note">{resource.data.gamesPlayed ?? '—'} games in the season profile returned by the data provider.</p>
-        <div className="nba-segments" role="group" aria-label="Season statistic display">{(['averages', 'totals'] as const).map((mode) => <button type="button" key={mode} aria-pressed={seasonMode === mode} onClick={() => setSeasonMode(mode)}>{mode === 'averages' ? 'Per-game averages' : 'Season totals'}</button>)}</div><StatsGrid stats={resource.data[seasonMode]} label={seasonMode} />
+        <details className="nba-season-details"><summary>Season averages and totals</summary>
+          <h4>{season - 1}–{String(season).slice(-2)} regular season · {resource.data.gamesPlayed ?? '—'} games</h4>
+          <div className="nba-segments" role="group" aria-label="Season statistic display">{(['averages', 'totals'] as const).map((mode) => <button type="button" key={mode} aria-pressed={seasonMode === mode} onClick={() => setSeasonMode(mode)}>{mode === 'averages' ? 'Per-game averages' : 'Season totals'}</button>)}</div>
+          <StatsGrid stats={resource.data[seasonMode]} label={seasonMode} />
+        </details>
         <h4 className="stat-hub-section-title">{label} by split</h4><div className="stat-hub-split-grid">{splitRows.map(split => {
           const values = split.games.map(game => nbaStatValue(game.stats, stat)).filter((value): value is number => value !== undefined);
           return <div key={split.label}><span>{split.label}</span><b>{format(mean(values))}</b><small>{values.length} recorded games</small></div>;
