@@ -205,8 +205,6 @@
   border: 0;
   background: transparent;
 }
-.stat-hub-leagues { display: flex; gap: 6px; }
-.stat-hub-leagues button,
 .stat-hub-filters select,
 .stat-hub-filters > button {
   min-height: 38px;
@@ -216,13 +214,6 @@
   color: #d4e2f3;
   font: inherit;
   font-size: 11px;
-}
-.stat-hub-leagues button { min-width: 54px; padding: 7px 12px; cursor: pointer; }
-.stat-hub-leagues button[aria-pressed="true"] {
-  border-color: #39a9ff;
-  background: linear-gradient(150deg, #137dd3, #07529d);
-  color: #fff;
-  box-shadow: inset 0 1px #c6eeff38, 0 0 12px #008dff28;
 }
 .stat-hub-filters label { flex: 1 1 140px; max-width: 220px; color: #9fb2ca; }
 .stat-hub-filters select { padding: 7px 10px; }
@@ -359,8 +350,6 @@
   .stat-hub-search-field input { min-height: 46px; font-size: 13px; }
   .stat-hub-search-field button { min-width: 42px; }
   .stat-hub-filters { gap: 6px; }
-  .stat-hub-leagues { flex: 1 1 100%; }
-  .stat-hub-leagues button { min-width: 0; flex: 1; }
   .stat-hub-filters label { flex: 1 1 calc(50% - 6px); min-width: 120px; }
   .stat-hub-filters .stat-hub-favorites-filter,
   .stat-hub-filters .stat-hub-refresh { flex: 1 1 calc(50% - 6px); }

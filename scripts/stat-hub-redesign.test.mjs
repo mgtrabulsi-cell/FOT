@@ -14,10 +14,15 @@ function libraryFixture() {
   const slots = [];
   const teamA = { id: 'team-a', name: 'Team A', abbr: 'TMA', color: '#123456' };
   const teamB = { id: 'team-b', name: 'Team B', abbr: 'TMB', color: '#654321' };
+  const teamHoops = { id: teamA.id, name: 'Team Hoops', abbr: 'TMH', color: '#112233' };
   const player = (id, name, position) => ({ id, name, position, jersey: '', recentGames: [] });
   const groups = [
-    { team: teamA, players: [player('a', 'Player Alpha', 'WR'), player('z', 'Player Zulu', 'QB')] },
-    { team: teamB, players: [player('b', 'Player Beta', 'QB')] },
+    { league: 'NFL', season: 2026, team: teamA, players: [player('a', 'Player Alpha', 'WR'), player('z', 'Player Zulu', 'QB')] },
+    { league: 'NFL', season: 2026, team: teamB, players: [player('b', 'Player Beta', 'QB')] },
+    { league: 'NBA', season: 2027, team: teamHoops, players: [
+      { id: 'a', name: 'Player Alpha NBA', position: 'G', jersey: '', teamId: teamHoops.id },
+      { id: 'c', name: 'Player Gamma', position: 'F', jersey: '', teamId: teamHoops.id },
+    ] },
   ];
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({
@@ -42,8 +47,8 @@ function libraryFixture() {
       if (name.endsWith('StatHubHeader')) return 'StatHubHeader';
       if (name.endsWith('TeamAbbrMark')) return 'TeamAbbrMark';
       if (name.endsWith('statHubLibrary')) return {
-        readStatHubDirectory: () => ({ season: 2026 }),
         readStatHubGroups: () => groups,
+        statHubLeagues: ['NFL', 'NBA'],
         statHubWeek: 1,
         warmStatHubLibrary: async () => {},
       };
@@ -56,11 +61,12 @@ function libraryFixture() {
     },
   });
   vm.runInContext(code, context);
-  let openedTeam;
+  let openedTeam, openedNFL;
+  const nbaMatchup = { status: 'UPCOMING', date: '2026-12-30T00:00:00Z', home: teamHoops, away: { id: 'other' } };
   const props = {
-    league: 'NFL', query: '', onQueryChange() {}, favorites: [{ key: 'player:football/nfl:a' }],
-    toggle() {}, openNFL() {}, games: [], onLeagueChange() {},
-    onOpenTeam(team, season) { openedTeam = { team, season }; },
+    query: '', onQueryChange() {}, favorites: [{ key: 'player:football/nfl:a' }, { key: 'player:basketball/nba:c' }],
+    toggle() {}, openNFL(player, team) { openedNFL = { player, team }; }, nbaGames: [nbaMatchup],
+    onOpenTeam(league, team, season) { openedTeam = { league, team, season }; },
     onOpenTeamLogs() {}, onOpenMatchups() {},
   };
   let tree;
@@ -78,23 +84,25 @@ function libraryFixture() {
   };
   const render = () => { cursor = 0; tree = context.exports.default(props); };
   const playerButtons = () => nodes().filter(node => node.props?.className === 'nfl-directory-player-main');
-  return { props, groups, nodes, render, playerButtons, get openedTeam() { return openedTeam; } };
+  return { props, groups, nodes, render, playerButtons, get openedTeam() { return openedTeam; }, get openedNFL() { return openedNFL; } };
 }
 
-test('Stat Hub starts with search-first guidance and search reveals league-wide matches', () => {
+test('Stat Hub finds players from both leagues together without sport buttons', () => {
   const fixture = libraryFixture();
   fixture.render();
   assert.equal(fixture.playerButtons().length, 0, 'the landing view does not render the full player directory');
   assert.ok(fixture.nodes().some(node => node.props?.className === 'stat-hub-welcome-cards'));
+  assert.ok(!fixture.nodes().some(node => node.type === 'button' && ['NBA', 'NFL'].includes(node.props.children)));
 
   fixture.props.query = 'player';
   fixture.render();
   assert.deepEqual(fixture.playerButtons().map(node => node.props['aria-label']), [
     'View Player Alpha stats', 'View Player Zulu stats', 'View Player Beta stats',
+    'View Player Alpha NBA stats', 'View Player Gamma stats',
   ]);
 });
 
-test('Stat Hub team, position, and favorites filters combine without losing saved favorites', () => {
+test('Stat Hub team and favorite filters stay league-scoped despite overlapping IDs', () => {
   const fixture = libraryFixture();
   fixture.props.query = 'player';
   fixture.render();
@@ -105,26 +113,45 @@ test('Stat Hub team, position, and favorites filters combine without losing save
     'View Player Zulu stats', 'View Player Beta stats',
   ]);
 
-  const teamSelect = fixture.nodes().filter(node => node.type === 'select')[0];
-  teamSelect.props.onChange({ target: { value: fixture.groups[0].team.id } });
-  fixture.render();
-  assert.deepEqual(fixture.playerButtons().map(node => node.props['aria-label']), ['View Player Zulu stats']);
-
+  selects[1].props.onChange({ target: { value: 'All' } });
   const favorites = fixture.nodes().find(node => node.props?.className?.includes('stat-hub-favorites-filter'));
   favorites.props.onClick();
   fixture.render();
-  assert.equal(fixture.playerButtons().length, 0, 'The favorite outside the selected team/position is not shown');
+  assert.deepEqual(fixture.playerButtons().map(node => node.props['aria-label']), ['View Player Alpha stats', 'View Player Gamma stats']);
+
+  const teamSelect = fixture.nodes().filter(node => node.type === 'select')[0];
+  const nbaTeamOption = fixture.nodes().find(node => node.type === 'option' && node.props.children === 'Team Hoops');
+  teamSelect.props.onChange({ target: { value: nbaTeamOption.props.value } });
+  fixture.render();
+  assert.deepEqual(fixture.playerButtons().map(node => node.props['aria-label']), ['View Player Gamma stats']);
 });
 
-test('Stat Hub team search offers the saved team game-log workflow', () => {
+test('Stat Hub team search opens the matching league and season in Team Game Logs', () => {
   const fixture = libraryFixture();
-  fixture.props.query = 'team b';
+  for (const [query, index] of [['team b', 1], ['team hoops', 2]]) {
+    const { league, team, season } = fixture.groups[index];
+    fixture.props.query = query;
+    fixture.render();
+    const teamResult = fixture.nodes().find(node => node.props?.className === 'stat-hub-team-open');
+    assert.ok(teamResult, 'a matching team can be opened directly from search');
+    assert.equal(fixture.playerButtons().length, 0, 'team search does not expand into a full roster');
+    teamResult.props.onClick();
+    assert.deepEqual(fixture.openedTeam, { league, team, season });
+  }
+});
+
+test('One query opens the right NFL or NBA profile even when the players share an ID', () => {
+  const fixture = libraryFixture();
+  fixture.props.query = 'player alpha';
   fixture.render();
-  const teamResult = fixture.nodes().find(node => node.props?.className === 'stat-hub-team-open');
-  assert.ok(teamResult, 'a matching team can be opened directly from search');
-  assert.equal(fixture.playerButtons().length, 0, 'team search does not expand into a full roster');
-  teamResult.props.onClick();
-  assert.deepEqual(fixture.openedTeam, { team: fixture.groups[1].team, season: 2026 });
+  fixture.playerButtons().find(node => node.props['aria-label'] === 'View Player Alpha stats').props.onClick();
+  assert.deepEqual(fixture.openedNFL, { player: fixture.groups[0].players[0], team: fixture.groups[0].team });
+  fixture.playerButtons().find(node => node.props['aria-label'] === 'View Player Alpha NBA stats').props.onClick();
+  fixture.render();
+  const profile = fixture.nodes().find(node => node.type === 'PlayerProfile');
+  assert.equal(profile.props.player, fixture.groups[2].players[0]);
+  assert.equal(profile.props.season, 2027);
+  assert.equal(profile.props.upcoming, fixture.props.nbaGames[0]);
 });
 
 test('NFL and NBA profile source provides four accessible tabs and requested game windows', () => {

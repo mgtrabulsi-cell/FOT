@@ -1717,11 +1717,9 @@ function App() {
         ) : view === 'Players' ? (
           statHubMode === 'Teams' ? <TeamGameLogs key={`${sportLeague}:${teamLogTarget?.league === sportLeague ? `${teamLogTarget.team.id}:${teamLogTarget.season}` : ''}`} league={sportLeague} initialTeam={teamLogTarget?.league === sportLeague ? teamLogTarget.team : undefined} initialSeason={teamLogTarget?.league === sportLeague ? teamLogTarget.season : undefined} favorites={favorites} onToggleFavorite={toggleFavorite} onOpenPlayer={(player, team) => setWirePlayerCard({ player, team })} />
           : statHubMode === 'Players' ? <>
-              <StatHubLibrary key={sportLeague} league={sportLeague} query={playerSearchQuery} onQueryChange={setPlayerSearchQuery}
-                games={sportLeague === 'NBA' ? nbaGames : games.filter(game => game.league === 'NFL')} favorites={favorites}
+              <StatHubLibrary query={playerSearchQuery} onQueryChange={setPlayerSearchQuery} nbaGames={nbaGames} favorites={favorites}
                 toggle={toggleFavorite} openNFL={(player, team) => setWirePlayerCard({ player, team })}
-                onLeagueChange={(league) => { setSportLeague(league); setPlayerSearchQuery(''); setWirePlayerCard(null); }}
-                onOpenTeam={(team, season) => openTeamGameLog(sportLeague, team, season)}
+                onOpenTeam={openTeamGameLog}
                 onOpenTeamLogs={() => { setWirePlayerCard(null); setTeamLogTarget(null); setStatHubMode('Teams'); }}
                 onOpenMatchups={() => { setWirePlayerCard(null); setStatHubMode('Matchups'); }}
                 profileOpen={!!wirePlayerCard} />

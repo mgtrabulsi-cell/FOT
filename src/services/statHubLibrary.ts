@@ -5,8 +5,9 @@ import { fetchTeamGameLog, fetchTeamLogDirectory, teamLogResult } from './teamGa
 import { readLastNBAStatHub, readRenderSnapshot, restoreStatSnapshots, saveRenderSnapshot } from './renderSnapshots.ts';
 
 export const statHubWeek = 7 * 24 * 60 * 60 * 1000;
-export type StatHubLeague = 'NFL' | 'NBA';
-export function readStatHubDirectory(league: StatHubLeague) {
+export const statHubLeagues = ['NFL', 'NBA'] as const;
+export type StatHubLeague = typeof statHubLeagues[number];
+function readStatHubDirectory(league: StatHubLeague) {
   const directory = readRenderSnapshot('teamDirectory', league);
   if (directory || league === 'NFL') return directory;
   const saved = readRenderSnapshot('nbaLeague', 'nba-league');
@@ -14,18 +15,22 @@ export function readStatHubDirectory(league: StatHubLeague) {
   const last = readLastNBAStatHub();
   return last ? { season: last.season, teams: last.groups.map(group => group.team) } : null;
 }
-export function readStatHubGroups(league: StatHubLeague) {
-  const directory = readStatHubDirectory(league);
-  return directory?.teams.map(team => {
-    const key = `${team.id}:${directory.season}`;
-    return league === 'NFL'
-      ? { league: 'NFL' as const, team, players: readRenderSnapshot('nflStatHubTeam', key)?.players ?? [] }
-      : { league: 'NBA' as const, team, players: readRenderSnapshot('nbaRoster', `roster:${key}`) ?? [] };
-  }) ?? [];
+export function readStatHubGroups(league?: StatHubLeague) {
+  return (league ? [league] : statHubLeagues).flatMap(source => {
+    const directory = readStatHubDirectory(source);
+    if (!directory) return [];
+    const { teams, season } = directory;
+    return teams.map(team => {
+      const key = `${team.id}:${season}`;
+      return source === 'NFL'
+        ? { league: source, season, team, players: readRenderSnapshot('nflStatHubTeam', key)?.players ?? [] }
+        : { league: source, season, team, players: readRenderSnapshot('nbaRoster', `roster:${key}`) ?? [] };
+    });
+  });
 }
-async function workers<T>(items: T[], signal: AbortSignal, task: (item: T) => Promise<void>, count = 3) {
+async function workers<T>(items: T[], signal: AbortSignal, task: (item: T) => Promise<void>) {
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(count, items.length) }, async () => {
+  await Promise.all(Array.from({ length: Math.min(2, items.length) }, async () => {
     while (next < items.length) {
       signal.throwIfAborted();
       await task(items[next++]);
@@ -66,7 +71,7 @@ export async function warmNFLStatHubLogs(team: Team, season: number, signal: Abo
       console.error('Could not save Stat Hub NFL box score', game.eventId, cause);
       failed.push(game.eventId);
     }
-  }, 2);
+  });
   signal.throwIfAborted();
   const players = saved.players.map(player => {
     const recentGames = entries.flatMap(({ game }) => {
@@ -84,42 +89,48 @@ export async function warmNFLStatHubLogs(team: Team, season: number, signal: Abo
   saveRenderSnapshot('nflStatHubTeam', key, { ...saved, players, complete: !failed.length });
   if (failed.length) throw new Error(`${team.abbr}: ${failed.length} game logs could not refresh. Saved logs were retained.`);
 }
-export async function warmStatHubLibrary(league: StatHubLeague, signal: AbortSignal,
+export async function warmStatHubLibrary(signal: AbortSignal,
   progress: (label: string, failures: string[]) => void, force = false) {
   await restoreStatSnapshots();
   signal.throwIfAborted();
-  const directory = !force && readRenderSnapshot('teamDirectory', league, statHubWeek)
-    || await fetchTeamLogDirectory(league, signal, force);
   const failures: string[] = [];
-  let completed = 0;
-  const run = async (label: string, task: () => Promise<void>) => {
-    try { await task(); }
+  async function run<T>(label: string, task: () => Promise<T>) {
+    try { return await task(); }
     catch (cause) {
       if (signal.aborted) throw cause;
       console.error('Stat Hub background refresh failed', label, cause);
-      failures.push(cause instanceof Error ? cause.message : `${label} could not refresh.`);
+      failures.push(cause instanceof Error ? `${label}: ${cause.message}` : `${label} could not refresh.`);
+    } finally {
+      if (!signal.aborted) progress(label, [...failures]);
     }
-    progress(label, [...failures]);
-  };
-  await workers(directory.teams, signal, async team => {
-    await run(`${++completed}/${directory.teams.length} team rosters`, async () => {
-      if (league === 'NFL') await nflRoster(team, directory.season, signal, force);
-      else {
-        const key = `roster:${team.id}:${directory.season}`;
-        if (force || !readRenderSnapshot('nbaRoster', key, statHubWeek))
-          await fetchNBARoster(team.id, directory.season, signal);
-      }
-    });
-  });
-  completed = 0;
-  const groups = readStatHubGroups(league);
-  if (league === 'NFL') {
-    await workers(directory.teams, signal, team => run(`${++completed}/${directory.teams.length} teams' game logs`,
-      () => warmNFLStatHubLogs(team, directory.season, signal, force)), 2);
-  } else {
-    const players = groups.flatMap(group => group.league === 'NBA' ? group.players : []);
-    await workers(players, signal, player => run(`${++completed}/${players.length} player game logs`,
-      async () => { await fetchNBAPlayerProfile(player.id, directory.season, signal, force ? 0 : statHubWeek); }), 2);
   }
+  const directories = await Promise.all(statHubLeagues.map(async league => {
+    const saved = force ? null : readRenderSnapshot('teamDirectory', league, statHubWeek);
+    const directory = saved ?? await run(`${league} team directory`, () => fetchTeamLogDirectory(league, signal, force));
+    if (!directory) return null;
+    const { teams, season } = directory;
+    let started = 0;
+    await workers(teams, signal, team => run(`${league} ${++started}/${teams.length} team rosters`, async () => {
+      if (league === 'NFL') await nflRoster(team, season, signal, force);
+      else if (force || !readRenderSnapshot('nbaRoster', `roster:${team.id}:${season}`, statHubWeek))
+        await fetchNBARoster(team.id, season, signal);
+    }));
+    return { league, teams, season };
+  }));
+  for (const directory of directories) {
+    if (!directory) continue;
+    const { league, teams, season } = directory;
+    let started = 0;
+    if (league === 'NFL') {
+      await workers(teams, signal, team => run(`${league} ${++started}/${teams.length} teams' game logs`,
+        () => warmNFLStatHubLogs(team, season, signal, force)));
+      continue;
+    }
+    const players = readStatHubGroups(league).flatMap(group => group.league === 'NBA' ? group.players : []);
+    await workers(players, signal, player => run(`${league} ${++started}/${players.length} player game logs`, async () => {
+      await fetchNBAPlayerProfile(player.id, season, signal, force ? 0 : statHubWeek);
+    }));
+  }
+  signal.throwIfAborted();
   progress(failures.length ? 'Weekly download finished with missing data' : 'Weekly download complete', failures);
 }
