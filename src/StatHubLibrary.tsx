@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { ArrowRight, BarChart3, ChevronRight, Search, Star, Trophy, Zap } from 'lucide-react';
 import { PlayerProfile } from './NBAExperience';
 import StatHubHeader from './StatHubHeader';
@@ -12,29 +13,30 @@ import type { NBAPlayer } from './services/nbaData';
 
 const feedPaths = { NFL: 'football/nfl', NBA: 'basketball/nba' } as const;
 const teamKey = (league: StatHubLeague, id: string) => `team:${feedPaths[league]}:${id}`;
+const incompleteRefreshNotice = 'Some stats could not update. Previously saved stats remain available.';
 
 export default function StatHubLibrary({ query, onQueryChange, favorites, toggle, openNFL, nbaGames,
-  onOpenTeam, onOpenTeamLogs, onOpenMatchups, profileOpen = false }: {
+  onOpenTeam, onOpenTeamLogs, onOpenMatchups, searchInput, profileOpen = false }: {
   query: string; favorites: FavoriteTarget[];
   onQueryChange: (query: string) => void; toggle: (favorite: FavoriteTarget) => void;
   openNFL: (player: NFLSkillPlayer, team: Team) => void; nbaGames: Game[];
   onOpenTeam: (league: StatHubLeague, team: Team, season: number) => void;
   onOpenTeamLogs: () => void; onOpenMatchups: () => void;
+  searchInput: RefObject<HTMLInputElement>;
   profileOpen?: boolean;
 }) {
   const [groups, setGroups] = useState(readStatHubGroups);
   const [teamFilter, setTeamFilter] = useState('All'), [position, setPosition] = useState('All');
   const [favoritesOnly, setFavoritesOnly] = useState(false), [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(false), [progress, setProgress] = useState('');
-  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [profile, setProfile] = useState<{ player: NBAPlayer; team: Team; season: number } | null>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
   const profileWasOpen = useRef(false);
   useEffect(() => {
     const isOpen = !!profile || profileOpen;
     if (profileWasOpen.current && !isOpen) searchInput.current?.focus({ preventScroll: true });
     profileWasOpen.current = isOpen;
-  }, [profile, profileOpen]);
+  }, [profile, profileOpen, searchInput]);
   useEffect(() => {
     const update = () => setGroups(readStatHubGroups());
     const subscriptions = ['teamDirectory', 'nflStatHubTeam', 'nbaRoster', 'nbaLeague', 'nbaStatHub'] as const;
@@ -48,17 +50,20 @@ export default function StatHubLibrary({ query, onQueryChange, favorites, toggle
     let pending = false, force = retry > 0;
     const refresh = async () => {
       if (pending || controller.signal.aborted) return;
-      if (!navigator.onLine) { setError('Offline: saved players and logs remain available. Connect to download missing stats.'); return; }
-      pending = true; setLoading(true); setError(''); setProgress('');
+      if (!navigator.onLine) { setNotice('Offline: saved players and logs remain available. Connect to download missing stats.'); return; }
+      pending = true; setLoading(true); setNotice(''); setProgress('');
       const forceThisRun = force; force = false;
+      let incomplete = false;
       try {
         await warmStatHubLibrary(controller.signal, (label, failures) => {
-          if (!controller.signal.aborted) { setProgress(label); setError(failures.length ? `${failures.length} downloads could not refresh. ${failures.at(-1)}` : ''); }
+          incomplete = failures.length > 0;
+          if (!controller.signal.aborted) setProgress(label);
         }, forceThisRun);
+        if (!controller.signal.aborted && incomplete) setNotice(incompleteRefreshNotice);
       } catch (cause) {
         if (!controller.signal.aborted) {
           console.error('Stat Hub library refresh failed', cause);
-          setError(cause instanceof Error ? cause.message : 'Player library could not refresh. Saved players remain available.');
+          setNotice(incompleteRefreshNotice);
         }
       } finally { pending = false; if (!controller.signal.aborted) setLoading(false); }
     };
@@ -124,7 +129,7 @@ export default function StatHubLibrary({ query, onQueryChange, favorites, toggle
       <button type="button" className="stat-hub-refresh" disabled={loading || !navigator.onLine}
         onClick={() => setRetry(value => value + 1)}>Refresh saved stats</button>
     </div>
-    {error && <p className="feed-warning" role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
+    {notice && <p className="stat-hub-refresh-note" role="status">{notice}</p>}
     {query.trim().length === 1 && !showResults && <p className="stat-hub-empty" role="status">Enter one more character to search NFL and NBA.</p>}
     {showResults ? <>
       <div className="stat-hub-library-status"><b>{visibleCount} matching {visibleCount === 1 ? 'result' : 'results'}</b>

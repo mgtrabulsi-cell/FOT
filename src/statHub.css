@@ -92,10 +92,15 @@
 .stat-hub-search-page { padding-top: 16px; }
 .stat-hub-search-page > .page-heading,
 .stat-hub-search-page > .league-banner,
-.stat-hub-search-page > .player-mode-tabs,
 .stat-hub-search-page > .nba-empty-day { display: none !important; }
+.stat-hub-page :is(.feed-warning, .feed-status-warning, .nfl-inline-warning, .nba-warning) {
+  color: #b6c4d6;
+  background: #182438;
+  border-color: #35445b;
+}
+.stat-hub-page .feed-status-warning i { background: #75b9ff; box-shadow: none; }
 .stat-hub-workspace { max-width: 1180px; gap: 14px; }
-.stat-hub-workspace > :is(.stat-hub-search, .stat-hub-filters, .stat-hub-library-status, .stat-hub-results, .stat-hub-empty, .feed-warning) {
+.stat-hub-workspace > :is(.stat-hub-search, .stat-hub-filters, .stat-hub-library-status, .stat-hub-results, .stat-hub-empty, .stat-hub-refresh-note) {
   width: min(820px, calc(100% - 16px));
   margin-inline: auto;
 }

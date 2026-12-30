@@ -199,6 +199,34 @@ test('NBA profiles retain preseason games when the offline fetch wrapper receive
   }
 });
 
+test('NBA game logs recover from one HTTP 503 without repeating the season statistics request', async () => {
+  const f = fixture(), originalFetch = globalThis.fetch;
+  let seasonRequests = 0, logRequests = 0;
+  f.options.fetch = async (request) => {
+    if (new URL(request.url).pathname.endsWith('/stats')) {
+      seasonRequests++;
+      return Response.json({ code: 404, message: 'Statistics not found' }, { status: 404 });
+    }
+    if (++logRequests === 1) return new Response(null, { status: 503 });
+    return Response.json({
+      names: ['points'],
+      events: { '1': { gameDate: '2026-10-10T00:00:00Z' } },
+      seasonTypes: [{ displayName: '2026-27 Preseason', categories: [{ events: [{ eventId: '1', stats: ['9'] }] }] }],
+    });
+  };
+  const store = f.store();
+  globalThis.fetch = store.fetch;
+  try {
+    const profile = await fetchNBAPlayerProfile('history-recovery', 2027);
+    assert.deepEqual(profile.games.map(({ id, stats }) => [id, stats.points]), [['1', 9]]);
+    assert.equal(logRequests, 2);
+    assert.equal(seasonRequests, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await store.settle();
+  }
+});
+
 test('Feed thumbnails persist as readable images across cold offline launches', async () => {
   const f = fixture();
   const thumbnail = `${f.options.publicOrigin}/storage/v1/render/image/public/livewire-photos/user/photo.png?width=640&quality=75&resize=contain`;

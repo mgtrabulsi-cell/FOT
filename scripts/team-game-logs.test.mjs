@@ -307,7 +307,7 @@ for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`$
   const s = service(), team = readTeam({ team: away });
   const entries = s.api.parseTeamGameLog(payload(), league, '1', 2025, 2);
   const slots = [], effects = [], requests = [];
-  let cursor = 0, tree;
+  let cursor = 0, tree, returnedToSearch = false;
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({ exports: {}, AbortController, Error,
     require(name) {
@@ -331,7 +331,8 @@ for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`$
   });
   vm.runInContext(compile('../src/TeamGameLogs.tsx', true), context);
   const render = async () => {
-    cursor = 0; tree = context.exports.default({ league, ...(direct ? { initialTeam: team, initialSeason: 2024 } : {}), favorites: [], onToggleFavorite() {}, onOpenPlayer() {} });
+    cursor = 0; tree = context.exports.default({ league, ...(direct ? { initialTeam: team, initialSeason: 2024 } : {}), favorites: [], onToggleFavorite() {}, onOpenPlayer() {},
+      onReturnToSearch() { returnedToSearch = true; } });
     effects.splice(0).forEach(fn => fn()); await Promise.resolve();
   };
   const nodes = () => {
@@ -346,7 +347,7 @@ for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`$
     assert.equal(requests.at(-1)[2], 2024);
   } else {
     assert.equal(requests.length, 0, 'No schedules loaded before team selection');
-    nodes().find(n => n.type === 'button').props.onClick();
+    nodes().find(n => n.props?.className === 'team-log-directory').props.children[0].props.onClick();
   }
   await render(); await render();
   nodes().find(n => n.type === 'select').props.onChange({ target: { value: '2024' } });
@@ -373,6 +374,8 @@ for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`$
   await render(); await render();
   assert.equal(requests.at(-1)[1], '2');
   assert.equal(nodes().find(n => n.type === 'select').props.value, 2025);
-  nodes().find(n => n.props?.className === 'wire-back-button').props.onClick(); await render();
-  assert.ok(nodes().some(n => n.props?.className === 'team-log-directory'));
+  const returnButton = nodes().find(n => n.type === 'button' && n.props.children?.at?.(-1) === 'Return to Search');
+  assert.ok(returnButton);
+  returnButton.props.onClick();
+  assert.equal(returnedToSearch, true);
 });

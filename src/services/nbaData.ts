@@ -1,4 +1,5 @@
 import type { FavoriteTarget, Game, NFLFavoritePlay, Team } from './sportsData.ts';
+import { abortableRead } from './abortableRead.ts';
 import { gameSnapshotKey, readRenderSnapshot, saveRenderSnapshot } from './renderSnapshots.ts';
 import { espnWebSportsBase, fetchStaticSports, sportsResourceKey } from './sportsDatabase.ts';
 
@@ -355,13 +356,34 @@ export async function fetchNBATeamSeason(teamId: string, season: number, signal?
   saveRenderSnapshot('nbaTeamSeason', key, stats);
   return stats;
 }
-async function readNBAPlayerSeason(url: string, season: number, signal?: AbortSignal): Promise<Omit<NBAPlayerProfile, 'games'>> {
+function nbaFeedResponse(error: unknown) {
+  const response = error instanceof Error && 'response' in error ? error.response : undefined;
+  return response instanceof Response ? response : undefined;
+}
+async function getNBAPlayerHistory(url: string, signal?: AbortSignal) {
   try {
-    return parseNBAPlayerSeason(await get(url, signal), season);
+    return await get(url, signal);
   } catch (error) {
     signal?.throwIfAborted();
-    const response = error instanceof Error && 'response' in error ? error.response : undefined;
-    if (!(response instanceof Response) || response.status !== 404 || !response.headers.get('content-type')?.includes('application/json')) throw error;
+    const response = nbaFeedResponse(error);
+    if (response?.status !== 503) throw error;
+    const retryAfter = response.headers.get('retry-after');
+    const retryMs = retryAfter === null ? 750
+      : /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+    if (!Number.isFinite(retryMs) || retryMs > 2000) throw error;
+    console.warn('NBA player history returned HTTP 503; retrying', new URL(url).pathname);
+    const pause = new Promise<void>(resolve => setTimeout(resolve, Math.max(500, retryMs)));
+    await (signal ? abortableRead(pause, signal) : pause);
+    return get(url, signal);
+  }
+}
+async function readNBAPlayerSeason(url: string, season: number, signal?: AbortSignal): Promise<Omit<NBAPlayerProfile, 'games'>> {
+  try {
+    return parseNBAPlayerSeason(await getNBAPlayerHistory(url, signal), season);
+  } catch (error) {
+    signal?.throwIfAborted();
+    const response = nbaFeedResponse(error);
+    if (response?.status !== 404 || !response.headers.get('content-type')?.includes('application/json')) throw error;
     const body = obj(await response.clone().json());
     if (body.code !== 404 || body.message !== 'Statistics not found') throw error;
     return { season, totals: {}, averages: {} };
@@ -414,7 +436,7 @@ export async function fetchNBAPlayerProfile(playerId: string, season: number, si
   const saved = readRenderSnapshot('nbaProfile', key, cacheAge);
   if (saved) return saved;
   const path = `${athleteBase}/${encodeURIComponent(playerId)}`;
-  const [stats, data] = await Promise.all([fetchNBAPlayerSeason(playerId, season, signal), get(`${path}/gamelog?season=${season}`, signal)]);
+  const [stats, data] = await Promise.all([fetchNBAPlayerSeason(playerId, season, signal), getNBAPlayerHistory(`${path}/gamelog?season=${season}`, signal)]);
   signal?.throwIfAborted();
   const games = parseNBAPlayerGames(data);
   if (!games.length && ((stats.gamesPlayed ?? 0) > 0 || readRenderSnapshot('nbaProfile', key)?.games.length)) {

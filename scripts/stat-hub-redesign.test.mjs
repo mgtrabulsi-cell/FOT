@@ -9,9 +9,9 @@ const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 
-function libraryFixture() {
+function libraryFixture(refreshFailures = []) {
   let cursor = 0;
-  const slots = [];
+  const slots = [], effects = [];
   const teamA = { id: 'team-a', name: 'Team A', abbr: 'TMA', color: '#123456' };
   const teamB = { id: 'team-b', name: 'Team B', abbr: 'TMB', color: '#654321' };
   const teamHoops = { id: teamA.id, name: 'Team Hoops', abbr: 'TMH', color: '#112233' };
@@ -27,7 +27,9 @@ function libraryFixture() {
   const jsx = (type, props) => ({ type, props });
   const context = vm.createContext({
     exports: {},
+    AbortController,
     navigator: { onLine: true },
+    window: { setInterval() {}, clearInterval() {} },
     console,
     useState(initial) {
       const index = cursor++;
@@ -35,7 +37,7 @@ function libraryFixture() {
       return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }];
     },
     useRef(current) { return { current }; },
-    useEffect() {},
+    useEffect(effect) { effects.push(effect); },
     require(name) {
       if (name === 'react') return { useEffect: context.useEffect, useState: context.useState, useRef: context.useRef };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
@@ -50,7 +52,7 @@ function libraryFixture() {
         readStatHubGroups: () => groups,
         statHubLeagues: ['NFL', 'NBA'],
         statHubWeek: 1,
-        warmStatHubLibrary: async () => {},
+        warmStatHubLibrary: async (_signal, progress) => progress('NBA player game logs', refreshFailures),
       };
       if (name.endsWith('renderSnapshots')) return {
         restoreStatSnapshots: async () => {},
@@ -67,7 +69,7 @@ function libraryFixture() {
     query: '', onQueryChange() {}, favorites: [{ key: 'player:football/nfl:a' }, { key: 'player:basketball/nba:c' }],
     toggle() {}, openNFL(player, team) { openedNFL = { player, team }; }, nbaGames: [nbaMatchup],
     onOpenTeam(league, team, season) { openedTeam = { league, team, season }; },
-    onOpenTeamLogs() {}, onOpenMatchups() {},
+    onOpenTeamLogs() {}, onOpenMatchups() {}, searchInput: { current: null },
   };
   let tree;
   const nodes = () => {
@@ -82,9 +84,14 @@ function libraryFixture() {
     visit(tree);
     return result;
   };
-  const render = () => { cursor = 0; tree = context.exports.default(props); };
+  const render = () => { cursor = 0; effects.length = 0; tree = context.exports.default(props); };
+  const runEffects = async () => {
+    const cleanup = effects.map(effect => effect());
+    await new Promise(resolve => setImmediate(resolve));
+    cleanup.forEach(stop => stop?.());
+  };
   const playerButtons = () => nodes().filter(node => node.props?.className === 'nfl-directory-player-main');
-  return { props, groups, nodes, render, playerButtons, get openedTeam() { return openedTeam; }, get openedNFL() { return openedNFL; } };
+  return { props, groups, nodes, render, runEffects, playerButtons, get openedTeam() { return openedTeam; }, get openedNFL() { return openedNFL; } };
 }
 
 test('Stat Hub finds players from both leagues together without sport buttons', () => {
@@ -100,6 +107,22 @@ test('Stat Hub finds players from both leagues together without sport buttons', 
     'View Player Alpha stats', 'View Player Zulu stats', 'View Player Beta stats',
     'View Player Alpha NBA stats', 'View Player Gamma stats',
   ]);
+});
+
+test('A background game-log failure leaves search usable and shows a quiet status instead of the provider error', async () => {
+  const fixture = libraryFixture(['NBA 108/529 player game logs: Public refresh returned HTTP 503']);
+  fixture.props.query = 'player';
+  fixture.render();
+  await fixture.runEffects();
+  fixture.render();
+  const nodes = fixture.nodes();
+  const notice = nodes.find(node => node.props?.className === 'stat-hub-refresh-note');
+  assert.ok(notice);
+  assert.equal(notice.props.role, 'status');
+  assert.match(notice.props.children, /Previously saved stats remain available/);
+  assert.doesNotMatch(JSON.stringify(nodes), /HTTP 503|feed-warning|role":"alert/);
+  assert.equal(nodes.find(node => node.props?.children === 'Refresh saved stats').props.disabled, false);
+  assert.ok(fixture.playerButtons().length > 0);
 });
 
 test('Stat Hub team and favorite filters stay league-scoped despite overlapping IDs', () => {

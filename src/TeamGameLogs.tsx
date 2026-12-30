@@ -18,11 +18,12 @@ type Props = {
   favorites: FavoriteTarget[];
   onToggleFavorite: (favorite: FavoriteTarget) => void;
   onOpenPlayer: (player: NFLSkillPlayer, team: Team) => void;
+  onReturnToSearch: () => void;
 };
 const phases = { 1: 'Preseason', 2: 'Regular season', 3: 'Playoffs' } as const;
 const emptyEntries: TeamLogEntry[] = [];
 
-export default function TeamGameLogs({ league, initialTeam, initialSeason, favorites, onToggleFavorite, onOpenPlayer }: Props) {
+export default function TeamGameLogs({ league, initialTeam, initialSeason, favorites, onToggleFavorite, onOpenPlayer, onReturnToSearch }: Props) {
   const [team, setTeam] = useState<Team | null>(initialTeam ?? null);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(initialSeason ?? null);
   const [game, setGame] = useState<Game | null>(null);
@@ -36,8 +37,8 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
   });
   const online = useOnlineStatus();
   const returnGame = useRef<string | null>(null);
-  const back = () => { if (game) setGame(null); else setTeam(null); };
-  const root = useSwipeBack<HTMLDivElement>(back, !!team && (!game || league === 'NBA'));
+  const back = () => { if (game) setGame(null); else onReturnToSearch(); };
+  const root = useSwipeBack<HTMLDivElement>(back, !game || league === 'NBA');
   const season = selectedSeason ?? directory.data?.season;
   const key = team && season ? teamLogKey(league, team.id, season) : '';
   const colorTeams = [...directory.data?.teams ?? [], ...(initialTeam ? [initialTeam] : [])].filter(item => item.color);
@@ -99,10 +100,10 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
   </div>;
 
   return <div className="team-game-logs" ref={root} tabIndex={-1}>
+    <button type="button" className="wire-back-button" onClick={onReturnToSearch}><ChevronLeft size={16} aria-hidden="true" />Return to Search</button>
     {!online && <p className="nfl-data-note" role="status">Offline: previously loaded teams, games and box scores remain available when saved on this device.</p>}
     {directory.error && <p className="feed-warning" role={directory.data ? 'status' : 'alert'}>{directory.error} {directory.data && 'Saved teams are still available.'} <button type="button" onClick={() => setDirectoryRetry(value => value + 1)}>Retry teams</button></p>}
     {team ? <>
-      <button type="button" className="wire-back-button" onClick={() => setTeam(null)}><ChevronLeft size={16} aria-hidden="true" />All {league} teams</button>
       <header className="team-log-heading"><TeamAbbrMark large abbr={team.abbr} name={team.name} color={colorTeams.find(item => item.id === team.id)?.color ?? team.color} /><div><span className="eyebrow">{league} TEAM PROFILE</span><h2>{team.name}</h2></div>
         <label>Season<select aria-label={`${league} team game-log season`} value={season ?? ''} onChange={event => setSelectedSeason(Number(event.target.value))}>
           {season && Array.from({ length: Math.max(directory.data?.season ?? season, season) - 2001 }, (_, index) => Math.max(directory.data?.season ?? season, season) - index).map(year =>

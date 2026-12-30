@@ -643,6 +643,14 @@ function App() {
   wireVisibleRef.current = view === 'Wire';
   const [statHubMode, setStatHubMode] = useState<'Players' | 'Teams' | 'Matchups'>('Players');
   const [teamLogTarget, setTeamLogTarget] = useState<{ league: 'NFL' | 'NBA'; team: Team; season?: number } | null>(null);
+  const statHubSearchInput = useRef<HTMLInputElement>(null);
+  const focusStatHubSearch = useRef(false);
+  useEffect(() => {
+    if (view === 'Players' && statHubMode === 'Players' && focusStatHubSearch.current) {
+      focusStatHubSearch.current = false;
+      statHubSearchInput.current?.focus({ preventScroll: true });
+    }
+  }, [view, statHubMode]);
   const teamLogsOpen = view === 'Players' && statHubMode === 'Teams';
   const [sportLeague, setSportLeague] = useState<'NFL' | 'NBA'>('NFL');
   const [nhlSelected, setNhlSelected] = useState(false);
@@ -1488,6 +1496,13 @@ function App() {
     setView('Players');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const returnToStatHubSearch = () => {
+    focusStatHubSearch.current = true;
+    setTeamLogTarget(null);
+    setWirePlayerCard(null);
+    setStatHubMode('Players');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const openWireTab = () => {
     const auto = findFeaturedNFLGame(games, topNFLFavoriteTeamId(favorites));
     if (auto) {
@@ -1569,7 +1584,7 @@ function App() {
           )}
         </div>
       </header>
-      <main className={view === 'Players' || view === 'Analyst' ? `page-wrap players-zoom${view === 'Analyst' ? ' analyst-page' : statHubMode === 'Players' ? ' stat-hub-search-page' : ''}` : view === 'Wire' ? 'page-wrap wire-page' : view === 'Den' ? 'page-wrap locker-room-zoom' : view === 'Gamewaire' ? 'page-wrap gamewaire-page' : 'page-wrap'}>
+      <main className={view === 'Players' ? `page-wrap players-zoom stat-hub-page${statHubMode === 'Players' ? ' stat-hub-search-page' : ''}` : view === 'Analyst' ? 'page-wrap players-zoom analyst-page' : view === 'Wire' ? 'page-wrap wire-page' : view === 'Den' ? 'page-wrap locker-room-zoom' : view === 'Gamewaire' ? 'page-wrap gamewaire-page' : 'page-wrap'}>
         <PullToRefresh />
         {analystUnread.error && <p className="feed-warning" role="status">{analystUnread.error}</p>}
         <div className="page-heading">
@@ -1595,7 +1610,8 @@ function App() {
         </div>
         {(view === 'Wire' || view === 'Den' || view === 'Players' && statHubMode !== 'Players') && <div className="league-banner" role="group" aria-label="Select sport">
             {(['NFL', 'NBA'] as const).map((league) => <button key={league} type="button" aria-pressed={!nhlVisible && sportLeague === league} onClick={() => {
-              setNhlSelected(false); setSportLeague(league); setWireSearchQuery(''); setPlayerSearchQuery(''); setWirePlayerCard(null);
+              setNhlSelected(false); setSportLeague(league); setWireSearchQuery(''); setWirePlayerCard(null);
+              if (!teamLogsOpen) setPlayerSearchQuery('');
             }}>{league}</button>)}
             {view === 'Wire' && nhlAllowed && <button type="button" aria-pressed={nhlVisible} onClick={() => setNhlSelected(true)}>NHL</button>}
             {!teamLogsOpen && (view === 'Wire' ? <div className="wire-league-dates">
@@ -1609,11 +1625,7 @@ function App() {
             </div>
           )}
           {!teamLogsOpen && sportLeague === 'NBA' && (view === 'Den' || view === 'Players' && statHubMode !== 'Players') && nbaError && <p className="feed-warning" role="alert">{nbaError} <button type="button" onClick={() => setNBARetry((value) => value + 1)}>Retry NBA games</button></p>}
-        {view === 'Players' && statHubMode !== 'Players' && <div className="player-mode-tabs" role="group" aria-label="Stat Hub view">
-          <button type="button" aria-pressed={false} onClick={() => { setStatHubMode('Players'); setWirePlayerCard(null); }}>Players</button>
-          <button type="button" className={statHubMode === 'Teams' ? 'active' : ''} aria-pressed={statHubMode === 'Teams'} onClick={() => { setStatHubMode('Teams'); setWirePlayerCard(null); }}>Team Game Logs</button>
-          <button type="button" className={statHubMode === 'Matchups' ? 'active' : ''} aria-pressed={statHubMode === 'Matchups'} onClick={() => { setStatHubMode('Matchups'); setWirePlayerCard(null); }}>Matchup players</button>
-        </div>}
+        {view === 'Players' && statHubMode === 'Matchups' && <button type="button" className="wire-back-button" onClick={returnToStatHubSearch}><ChevronLeft size={16} aria-hidden="true" />Return to Search</button>}
         {favoriteSyncError && <div className="feed-warning" role="status">{favoriteSyncError}
           {authUser && <button type="button" onClick={() => { void favoritePersistence.current?.retry(); }}>Retry favorites sync</button>}
         </div>}
@@ -1715,9 +1727,9 @@ function App() {
           <TheDen league={sportLeague} activityDate={selectedNBADate} favorites={favorites.filter((favorite) => favorite.feedPath === (sportLeague === 'NBA' ? 'basketball/nba' : 'football/nfl'))} games={sportLeague === 'NBA' ? nbaGames : lockerRoomReady ? games : []} items={denHistory.items.sort((first, second) => Date.parse(second.kind === 'news' ? second.published : second.timestamp) - Date.parse(first.kind === 'news' ? first.published : first.timestamp))} plays={denHistory.plays.sort((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp))} playerHistory={denHistory.players} week={lockerRoomWeek} season={lockerRoomSeason} historyLoading={denHistory.loading} historyError={denHistory.error} signedIn={!!authUser} onRetryHistory={denHistory.retry} livePlayerGames={sportLeague === 'NBA' ? nbaGames.filter((game) => game.status === 'LIVE').length : livePlayerGames.length} loadingNews={loadingNews} onToggleFavorite={toggleFavorite} onMoveTeamFavorite={moveTeamFavorite} />
           </>
         ) : view === 'Players' ? (
-          statHubMode === 'Teams' ? <TeamGameLogs key={`${sportLeague}:${teamLogTarget?.league === sportLeague ? `${teamLogTarget.team.id}:${teamLogTarget.season}` : ''}`} league={sportLeague} initialTeam={teamLogTarget?.league === sportLeague ? teamLogTarget.team : undefined} initialSeason={teamLogTarget?.league === sportLeague ? teamLogTarget.season : undefined} favorites={favorites} onToggleFavorite={toggleFavorite} onOpenPlayer={(player, team) => setWirePlayerCard({ player, team })} />
+          statHubMode === 'Teams' ? <TeamGameLogs key={`${sportLeague}:${teamLogTarget?.league === sportLeague ? `${teamLogTarget.team.id}:${teamLogTarget.season}` : ''}`} league={sportLeague} initialTeam={teamLogTarget?.league === sportLeague ? teamLogTarget.team : undefined} initialSeason={teamLogTarget?.league === sportLeague ? teamLogTarget.season : undefined} favorites={favorites} onToggleFavorite={toggleFavorite} onOpenPlayer={(player, team) => setWirePlayerCard({ player, team })} onReturnToSearch={returnToStatHubSearch} />
           : statHubMode === 'Players' ? <>
-              <StatHubLibrary query={playerSearchQuery} onQueryChange={setPlayerSearchQuery} nbaGames={nbaGames} favorites={favorites}
+              <StatHubLibrary query={playerSearchQuery} onQueryChange={setPlayerSearchQuery} searchInput={statHubSearchInput} nbaGames={nbaGames} favorites={favorites}
                 toggle={toggleFavorite} openNFL={(player, team) => setWirePlayerCard({ player, team })}
                 onOpenTeam={openTeamGameLog}
                 onOpenTeamLogs={() => { setWirePlayerCard(null); setTeamLogTarget(null); setStatHubMode('Teams'); }}
