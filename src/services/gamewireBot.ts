@@ -5,6 +5,7 @@ import { readRankingList } from '../../supabase/functions/_shared/gamewireRankin
 import type { RankingList } from '../../supabase/functions/_shared/gamewireRankings';
 import { readNFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation';
 import { readSimulationAccuracyReport } from '../../supabase/functions/_shared/nflSimulationAccuracy';
+import { readFirstTDReports, readFirstTDScopes } from '../../supabase/functions/_shared/nflFirstTouchdown';
 import { originalNFLKickoff } from './nflOriginalKickoff';
 import type { Game } from './sportsData';
 import { saveGameSimulation } from './nflSimulationCache.ts';
@@ -44,6 +45,12 @@ export async function loadGameSimulation(game: Game, signal: AbortSignal, allowG
 
 export function loadNFLFireHits(before: string, signal: AbortSignal) {
   return request<import('../../supabase/functions/_shared/nflSimulationAccuracy').NFLFireHits>({ action: 'simulation-fire', before }, signal);
+}
+
+export async function loadFirstTouchdownProjections(scope: unknown, signal: AbortSignal) {
+  const scopes = readFirstTDScopes(scope);
+  const value = await request<unknown>(scopes, AbortSignal.any([signal, AbortSignal.timeout(12_000)]), false, 'nfl-first-touchdown');
+  return readFirstTDReports(value, scopes);
 }
 
 export function loadNFLYardageHistory(before: string, signal: AbortSignal) {
@@ -107,14 +114,14 @@ function validSimulationAlignment(value: unknown): boolean {
     && (row.originalEstimate === null || finite(row.originalEstimate));
 }
 
-async function request<T>(body: Record<string, unknown>, signal: AbortSignal, allowGuest = false): Promise<T> {
+async function request<T>(body: Record<string, unknown> | object[], signal: AbortSignal, allowGuest = false, functionName = 'gamewire-bot'): Promise<T> {
   if (!supabase) throw new Error('Account services are not configured.');
   const { data: session, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
   const account = session.session?.user?.is_anonymous ? null : session.session;
   if (!account && !allowGuest) throw new Error('Sign in to use GamewAIre analysis.');
   if (!account) body = { ...body, guestId: await guestSimulationId() };
-  const { data, error } = await supabase.functions.invoke<T>('gamewire-bot', { body, signal,
+  const { data, error } = await supabase.functions.invoke<T>(functionName, { body, signal,
     headers: account ? { Authorization: `Bearer ${account.access_token}` } : undefined });
   if (error) {
     if (error.context instanceof Response) {

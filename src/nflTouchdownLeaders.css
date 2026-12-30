@@ -1,4 +1,4 @@
-.gamewire-shell .wire-pregame-mode .wire-td-toggle[aria-pressed=true] {
+.gamewire-shell .wire-pregame-mode :is(.wire-td-toggle, .wire-first-td-toggle)[aria-pressed=true] {
   background: linear-gradient(#0868cb, #063b81);
   border-color: #39baff;
   box-shadow: inset 0 -2px #46c9ff;
@@ -57,11 +57,25 @@
 .nfl-td-board li.is-scored span, .nfl-td-board li.is-scored strong { color: var(--td-cyan); }
 .nfl-td-board li.is-scored progress::-webkit-progress-value { background: var(--td-cyan); }
 .nfl-td-board li.is-scoreless b { color: #ff6573; }
+.nfl-td .nfl-first-td-list li { display: block; }
+.nfl-first-td-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(90px, 17%) auto; gap: 12px; align-items: center; }
+.nfl-first-td-row small { display: block; color: #b0c7e4; }
+.nfl-first-td-probability { display: grid; gap: 4px; }
+.nfl-first-td-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 5px 10px; border: 1px solid #3c72a5; border-radius: 6px; background: #10233c; color: #eef7ff; font: inherit; cursor: pointer; }
+.nfl-first-td-button:hover { background: #163758; }
+.nfl-first-td-button:focus-visible { outline: 2px solid #86bcff; outline-offset: 2px; }
+.nfl-first-td-evidence { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0 calc(2rem + 12px); }
+.nfl-first-td-evidence dt { color: #b0c7e4; font-size: 11px; }
+.nfl-first-td-evidence dd { margin: 0; font-weight: 700; }
 @media (max-width: 760px) {
   .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 5px; }
   .gamewire-shell .wire-pregame-mode [aria-label="NFL pregame view"] button { min-width: 0; min-height: 44px; padding: 6px; white-space: normal; font-size: 12px; }
   .wire-pregame-mode [aria-label="NFL pregame view"] .wire-simulation-toggle { grid-area: 1 / 1; }
   .wire-pregame-mode [aria-label="NFL pregame view"] .wire-td-toggle { grid-area: 1 / 2; }
+  .wire-pregame-mode .wire-nfl-pregame-views .wire-simulation-toggle { grid-area: 1 / 2; }
+  .wire-pregame-mode .wire-nfl-pregame-views .wire-td-toggle { grid-area: 2 / 1; }
+  .wire-pregame-mode .wire-nfl-pregame-views .wire-first-td-toggle { grid-area: 2 / 2; }
+  .wire-pregame-mode .wire-nfl-pregame-views > :last-child { grid-column: 1 / -1; }
 }
 @container (max-width: 660px) {
   .nfl-td .nfl-td-hero { padding: 14px; }
@@ -81,4 +95,9 @@
   .nfl-td-board li span { grid-row: 2; font-size: 11px; }
   .nfl-td-board li b { grid-area: 1 / 4; font-size: 15px; }
   .nfl-td-board progress { grid-area: 2 / 4; height: 7px; }
+  .nfl-first-td-row { grid-template-columns: 1.15rem minmax(0, 1fr) minmax(62px, 20%); gap: 6px; }
+  .nfl-first-td-row small { font-size: 11px; }
+  .nfl-first-td-row .nfl-first-td-button { grid-column: 2 / -1; justify-self: start; }
+  .nfl-first-td-probability progress { grid-area: auto; }
+  .nfl-first-td-evidence { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-left: calc(1.15rem + 6px); }
 }

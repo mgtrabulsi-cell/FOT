@@ -10,6 +10,7 @@ import { readGuestSimulationClaim } from './services/guestSimulation';
 import { originalNFLKickoff } from './services/nflOriginalKickoff';
 import { nflReceivingLeaders } from './services/nflReceivingLeaders';
 import NFLTouchdownLeaders from './NFLTouchdownLeaders';
+import NFLFirstTouchdown from './NFLFirstTouchdown';
 import { projectedSimulationScore, selectedSimulationScenario } from '../supabase/functions/_shared/nflSimulation';
 import type { NFLGameSimulation } from '../supabase/functions/_shared/nflSimulation';
 import { useSwipeBack } from './useSwipeBack';
@@ -431,7 +432,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const boardRef = useRef<HTMLDivElement>(null);
   const returnToGameRef = useRef<string | null>(null);
   const [selectedTeamSide, setSelectedTeamSide] = useState<'away' | 'home'>('away');
-  const [pregameView, setPregameView] = useState<'stats' | 'simulation' | 'touchdowns'>(() => openToBoxScore || nflGames.some(game => game.status === 'LIVE') ? 'stats' : 'simulation');
+  const [pregameView, setPregameView] = useState<'stats' | 'simulation' | 'touchdowns' | 'firstTouchdown'>(() => openToBoxScore || nflGames.some(game => game.status === 'LIVE') ? 'stats' : 'simulation');
   const hasLiveGames = nflGames.some(game => game.status === 'LIVE');
   const hadLiveGames = useRef(hasLiveGames);
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -443,15 +444,15 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const [restrictedSimulationId, setRestrictedSimulationId] = useState<string>();
   const claimedSimulationId = guest ? readGuestSimulationClaim('NFL') : null;
   const isLockedSimulation = (eventId: string) => guest && (eventId === restrictedSimulationId || !!claimedSimulationId && eventId !== claimedSimulationId);
-  const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, !guest && pregameView !== 'stats' && !detailOpen && !resultsOpen);
-  const [subTab, setSubTab] = useState<'boxscore' | 'teamStats' | 'simulation'>(() =>
+  const { simulations: boardSimulations, errors: simulationErrors, rememberSimulation } = useNFLBoardSimulations(forecastGames, !guest && (pregameView === 'simulation' || pregameView === 'touchdowns') && !detailOpen && !resultsOpen);
+  const [subTab, setSubTab] = useState<'boxscore' | 'teamStats' | 'simulation' | 'firstTouchdown'>(() =>
     pregameView === 'simulation' && nflGames.find(game => game.id === selectedGameId)?.status !== 'LIVE' ? 'simulation' : 'boxscore'
   );
   useEffect(() => {
     if (hasLiveGames && !hadLiveGames.current) {
-      setPregameView(view => view === 'touchdowns' ? view : 'stats');
+      setPregameView(view => view === 'touchdowns' || view === 'firstTouchdown' ? view : 'stats');
       setResultsOpen(false);
-      setSubTab('boxscore');
+      setSubTab(tab => tab === 'firstTouchdown' ? tab : 'boxscore');
     }
     hadLiveGames.current = hasLiveGames;
   }, [hasLiveGames]);
@@ -486,7 +487,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     setSelectedGameId(gameId);
     if (nflGames.find(game => game.id === gameId)?.status === 'LIVE') setSubTab('boxscore');
     else if (pregameView === 'simulation') setSubTab('simulation');
-    else if (nflGames.find(game => game.id === gameId)?.status === 'UPCOMING' || subTab === 'simulation') setSubTab('boxscore');
+    else if (nflGames.find(game => game.id === gameId)?.status === 'UPCOMING' || subTab === 'simulation' || subTab === 'firstTouchdown') setSubTab('boxscore');
     onSelectGame?.(gameId);
   };
 
@@ -561,7 +562,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     ?? (currentBoardForecast?.status === 'ready' && Date.parse(currentBoardForecast.kickoff) !== Date.parse(selectedGame.date)
       && Date.parse(currentBoardForecast.forecastAt ?? '') < Date.parse(selectedGame.date) ? currentBoardForecast.kickoff : undefined));
   useEffect(() => {
-    if (pregameView === 'touchdowns' && !detailOpen && !resultsOpen && resultsWeek?.selected === null
+    if ((pregameView === 'touchdowns' || pregameView === 'firstTouchdown') && !detailOpen && !resultsOpen && resultsWeek?.selected === null
       && resultsWeek.current && resultsWeek.current < 18 && !resultsWeek.loading && !resultsWeek.error
       && nflGames.length && nflGames.every(game => game.status === 'FINAL')) {
       resultsWeek.onChange(resultsWeek.current + 1);
@@ -573,10 +574,11 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     setSubTab(view === 'simulation' ? 'simulation' : 'boxscore');
   };
   const pregameToggle = <section className="wire-pregame-mode" aria-label="NFL pregame display">
-    <div role="group" aria-label="NFL pregame view">
+    <div className="wire-nfl-pregame-views" role="group" aria-label="NFL pregame view">
       <button type="button" aria-pressed={!resultsOpen && pregameView === 'stats'} onClick={() => changePregameView('stats')}>Matchups</button>
       <button type="button" className="wire-simulation-toggle" aria-pressed={!resultsOpen && pregameView === 'simulation'} onClick={() => changePregameView('simulation')}>GamewAIre simulations</button>
       <button type="button" className="wire-td-toggle" aria-pressed={!resultsOpen && pregameView === 'touchdowns'} onClick={() => changePregameView('touchdowns')}>Top Projected TD Scorers</button>
+      <button type="button" className="wire-first-td-toggle" aria-pressed={!resultsOpen && pregameView === 'firstTouchdown'} onClick={() => changePregameView('firstTouchdown')}>Top Projected 1st TD Scorers</button>
       <button type="button" aria-pressed={resultsOpen} onClick={() => { setResultsOpen(true); setDetailOpen(false); }}>Simulation Results</button>
     </div>
   </section>;
@@ -1054,10 +1056,14 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     <NFLSimulationResults key={`${resultsWeek?.selected ?? 'current'}:${nflGames.map(game => `${game.eventId}:${game.date}`).sort().join(',')}`}
       games={nflGames} weekSelection={resultsWeek} />
   </div>;
-  if (!detailOpen && pregameView === 'touchdowns') return <div className="the-wire-container">
+  if (!detailOpen && (pregameView === 'touchdowns' || pregameView === 'firstTouchdown')) return <div className="the-wire-container">
     {pregameToggle}
     {resultsWeek?.loading || resultsWeek?.error || !nflGames.length
       ? <div role="status">{resultsWeek?.error ? <>NFL schedule unavailable. <button type="button" onClick={resultsWeek.onRetry}>Retry</button></> : resultsWeek?.loading ? 'Loading NFL schedule...' : emptyBoard}</div>
+      : pregameView === 'firstTouchdown' ? <div ref={boardRef}>
+        <NFLFirstTouchdown games={nflGames} guest={guest} week={resultsWeek?.selected ?? resultsWeek?.current}
+          onOpenGame={gameId => { openGame(gameId); setSubTab('firstTouchdown'); }} />
+      </div>
       : <NFLTouchdownLeaders games={nflGames} forecasts={boardSimulations} errors={simulationErrors} guest={guest}
           week={resultsWeek?.selected ?? resultsWeek?.current} now={now ?? Date.now()} />}
   </div>;
@@ -1446,7 +1452,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           </section>
 
           {/* THE HALF-AND-HALF TEAM BAR */}
-          {subTab !== 'simulation' && <section className="wire-team-toggle-section">
+          {(subTab === 'boxscore' || subTab === 'teamStats') && <section className="wire-team-toggle-section">
             <div className="sim-team-switch" role="group" aria-label="Select team to view box score">
               {(['away', 'home'] as const).map(side => {
                 const team = selectedGame[side];
@@ -1476,6 +1482,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
                 Team Comparison
               </button>
               <button className={subTab === 'simulation' ? 'active' : ''} aria-pressed={subTab === 'simulation'} onClick={() => setSubTab('simulation')}>GamewAIre Simulation</button>
+              <button type="button" className={subTab === 'firstTouchdown' ? 'active' : ''} aria-pressed={subTab === 'firstTouchdown'} onClick={() => setSubTab('firstTouchdown')}>First TD Scorers</button>
             </div>
 
             {subTab === 'boxscore' && !isUpcoming && (
@@ -1502,7 +1509,9 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
           )}
 
           {/* Main Body */}
-          {subTab === 'simulation' ? (
+          {subTab === 'firstTouchdown' ? (
+            <NFLFirstTouchdown games={[selectedGame]} guest={guest} />
+          ) : subTab === 'simulation' ? (
             <NFLGameSimulationPanel key={`${selectedGame.eventId}:${selectedGame.date}`} game={selectedGame} guest={guest}
               onGuestRestricted={setRestrictedSimulationId}
               onForecast={rememberSimulation}
@@ -1685,7 +1694,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
             </div>
           )}
 
-          {subTab !== 'simulation' && <p className="nfl-data-note">
+          {(subTab === 'boxscore' || subTab === 'teamStats') && <p className="nfl-data-note">
             {isUpcoming ? `${subTab === 'teamStats' ? 'Team averages' : playerStatMode === 'total' ? 'Player totals' : 'Player per-game averages'} use regular-season statistics. Missing values are shown as unavailable.` : 'Box scores and individual statistics update live from public game feeds.'}
           </p>}
         </div>

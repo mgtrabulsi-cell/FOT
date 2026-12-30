@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 12 * 1,2,8-12 *'
 
 permissions:
   contents: read
@@ -45,6 +47,10 @@ jobs:
         run: node --test scripts/live-feed.test.mjs scripts/nfl-team-map.test.mjs
       - name: Test GamewAIre analyses and scheduling
         run: node --test scripts/gamewaire*.test.mjs scripts/gamewire-*.test.mjs scripts/wire-top-picks.test.mjs         scripts/nfl-simulation.test.mjs scripts/nfl-simulation-highlights.test.mjs scripts/nfl-simulation-results-graphic.test.mjs scripts/nfl-simulation-recap.test.mjs scripts/nfl-wire-mode.test.mjs
+      - name: Test NFL first-touchdown probabilities and account access
+        run: |
+          node --test scripts/nfl-first-touchdown.test.mjs
+          npx --yes deno test --no-lock --allow-env supabase/functions/nfl-first-touchdown/index.test.ts
       - name: Test foreground score refresh
         run: node --test scripts/foreground-refresh.test.mjs scripts/site-opens*.test.mjs scripts/post-viewers.test.mjs scripts/notification-onboarding.test.mjs scripts/notification-bell.test.mjs
       - name: Test NBA scores, stats and Locker Room
@@ -70,6 +76,34 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
       - run: cp dist/index.html dist/404.html
+      - name: Choose the NFL source cache year
+        id: first-td-cache
+        run: echo "year=$(date -u +%Y)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/first-td-history
+          key: nfl-first-td-history-v1-${{ steps.first-td-cache.outputs.year }}
+          restore-keys: nfl-first-td-history-v1-
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/nfl-first-td-backup.json
+          key: nfl-first-td-backup-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nfl-first-td-backup-v1-
+      - name: Refresh verified NFL first-touchdown evidence
+        id: first-td-evidence
+        continue-on-error: true
+        run: |
+          node scripts/nfl-first-touchdown.mjs \
+            --cache="$RUNNER_TEMP/first-td-history" \
+            --previous=https://gamewire.us/nfl-first-td-inputs.json \
+            --backup="$RUNNER_TEMP/nfl-first-td-backup.json" \
+            --output=dist/nfl-first-td-inputs.json
+          cp dist/nfl-first-td-inputs.json "$RUNNER_TEMP/nfl-first-td-backup.json"
+      - uses: actions/cache/save@v4
+        if: steps.first-td-evidence.outcome == 'success'
+        with:
+          path: ${{ runner.temp }}/nfl-first-td-backup.json
+          key: nfl-first-td-backup-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Preserve previous deployment assets for cached sessions
         run: node scripts/site-health.mjs --preserve
       - uses: actions/upload-pages-artifact@v3
