@@ -6,6 +6,8 @@ import type { RankingList } from '../../supabase/functions/_shared/gamewireRanki
 import { readNFLGameSimulation } from '../../supabase/functions/_shared/nflSimulation';
 import { readSimulationAccuracyReport } from '../../supabase/functions/_shared/nflSimulationAccuracy';
 import { readFirstTDReports, readFirstTDScopes } from '../../supabase/functions/_shared/nflFirstTouchdown';
+import { readFirstBasketReport } from '../../supabase/functions/_shared/nbaFirstBasket';
+import type { FirstBasketScope } from '../../supabase/functions/_shared/nbaFirstBasket';
 import { originalNFLKickoff } from './nflOriginalKickoff';
 import type { Game } from './sportsData';
 import { saveGameSimulation } from './nflSimulationCache.ts';
@@ -51,6 +53,11 @@ export async function loadFirstTouchdownProjections(scope: unknown, signal: Abor
   const scopes = readFirstTDScopes(scope);
   const value = await request<unknown>(scopes, AbortSignal.any([signal, AbortSignal.timeout(12_000)]), false, 'nfl-first-touchdown');
   return readFirstTDReports(value, scopes);
+}
+
+export async function loadFirstBasketProjections(scope: FirstBasketScope, signal: AbortSignal) {
+  const value = await request<unknown>(scope, AbortSignal.any([signal, AbortSignal.timeout(12_000)]), false, 'nba-first-basket');
+  return readFirstBasketReport(value, scope);
 }
 
 export function loadNFLYardageHistory(before: string, signal: AbortSignal) {

@@ -29,6 +29,9 @@ verify_jwt = false
 [functions.nfl-first-touchdown]
 verify_jwt = false
 
+[functions.nba-first-basket]
+verify_jwt = false
+
 [functions.sync-sports-resources]
 verify_jwt = false
 

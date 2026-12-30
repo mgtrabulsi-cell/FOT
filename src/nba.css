@@ -91,6 +91,25 @@
 .nba-season-grid dt { color: var(--nba-muted, #a5b5cc); font-size: 12px; }
 .nba-season-grid dd { margin: 8px 0 0; font-weight: 700; font-size: 20px; }
 .nba-note { font-size: 12px; line-height: 1.6; color: var(--nba-muted, #a5b5cc); margin: 14px 0; }
+.nba-first-basket { display: grid; gap: 12px; border: 1px solid #293d59; border-radius: 12px; padding: clamp(12px, 3vw, 22px); background: #101b2c; color: #eef4ff; }
+.nba-first-basket h2, .nba-first-basket h3, .nba-first-basket p, .nba-first-basket .nba-segments { margin: 0; }
+.nba-first-basket header { display: grid; gap: 5px; }
+.nba-first-basket header p { color: #b6c7df; font-size: 0.9rem; }
+.nba-first-basket .nba-basket-market button[aria-pressed=true] { border-color: #5ba6ff; box-shadow: inset 0 -2px #5ba6ff; }
+.nba-basket-tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; }
+.nba-basket-tips section, .nba-basket-list li { border: 1px solid #2b3d56; border-radius: 8px; background: #152238; padding: 10px 12px; }
+.nba-basket-tips h3 { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin-bottom: 8px; }
+.nba-basket-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr)); gap: 6px 12px; margin: 0; }
+.nba-basket-facts dt, .nba-basket-player small { color: #acbfda; font-size: 0.75rem; }
+.nba-basket-facts dd { margin: 2px 0 0; font-size: 0.84rem; font-weight: 600; }
+.nba-basket-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.nba-basket-list li { display: grid; gap: 8px; }
+.nba-basket-list p { color: #b6c7df; font-size: 0.78rem; line-height: 1.45; }
+.nba-basket-player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.nba-basket-player small { display: block; margin-top: 2px; }
+.nba-basket-rank, .nba-basket-chance { color: #8bc4ff; font-variant-numeric: tabular-nums; }
+.nba-basket-chance { font-size: 1.15rem; }
+.nba-basket-ranking-heading { font-size: 1rem; }
 .nba-plays { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .nba-plays li { border: 1px solid var(--nba-line); border-left: 3px solid #40516d; border-radius: 10px; padding: 13px; background: #111b2b; }
 .nba-plays li.is-scoring { border-left-color: #cc2633; }

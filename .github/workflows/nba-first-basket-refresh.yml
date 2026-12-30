@@ -1,0 +1,53 @@
+name: Refresh NBA first-basket projections
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 2,14,18,22 * 1-6,10-12 *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-first-basket-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Choose the source cache season
+        id: season
+        run: |
+          year=$(date -u +%Y)
+          if [ "$(date -u +%-m)" -ge 9 ]; then year=$((year + 1)); fi
+          echo "year=$year" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/nba-first-basket-history/*.parquet
+          key: nba-first-basket-history-v1-${{ steps.season.outputs.year }}
+          restore-keys: nba-first-basket-history-v1-
+      - run: npm ci
+      - name: Compile pregame evidence
+        run: |
+          node scripts/nba-first-basket.mjs \
+            --cache="$RUNNER_TEMP/nba-first-basket-history" \
+            --output="$RUNNER_TEMP/nba-first-basket.json"
+      - name: Publish to private Supabase storage
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          NBA_FIRST_BASKET_PUBLISH_SECRET: ${{ secrets.NBA_FIRST_BASKET_PUBLISH_SECRET }}
+        run: |
+          : "${SUPABASE_URL:?Set VITE_SUPABASE_URL}"
+          : "${NBA_FIRST_BASKET_PUBLISH_SECRET:?Set NBA_FIRST_BASKET_PUBLISH_SECRET}"
+          curl --silent --show-error --fail-with-body --max-time 30 --request PUT \
+            --header "Authorization: Bearer $NBA_FIRST_BASKET_PUBLISH_SECRET" \
+            --header "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/nba-first-basket.json" \
+            "${SUPABASE_URL%/}/functions/v1/nba-first-basket"

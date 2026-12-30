@@ -61,6 +61,10 @@ test('NBA simulations keep projected and actual scores separate, expose daily le
   assert.equal(scoreboard().props.children.filter(Boolean).length, 2, 'The simulation header shows only its score and label');
   assert.equal(button('Matchups').props['aria-pressed'], true);
   assert.ok(app.nodes().some(node => node.type === 'NBASimulationPanel'), 'Tipoff keeps the explicitly opened simulation visible');
+  button('First Basket').props.onClick(); app.render();
+  assert.equal(button('First Basket').props['aria-pressed'], true);
+  assert.equal(app.nodes().find(node => node.type === 'NBAFirstBasket').props.game.eventId, game.eventId);
+  assert.ok(!app.nodes().some(node => node.type === 'NBASimulationPanel'), 'First Basket is not part of the existing simulation');
   button('Player Box Score').props.onClick(); app.render();
   assert.notEqual(scoreboard().props.children[0].props.children, '114 – 121');
   assert.equal(scoreboard().props.children[3].props.children.join(''), 'Pregame sim: 114 – 121');
@@ -184,6 +188,7 @@ function setup(mode = 'wire', snapshots = new Map(), component, dataOverrides = 
       if (name === './services/nbaSimulation') return { readCachedNBASimulation: game => dataOverrides.cachedForecasts?.[game.eventId] };
       if (name.endsWith('/_shared/nbaSimulation')) return { projectedNBAScore };
       if (name === './NBAGameSimulation') return { default: 'NBASimulationPanel', NBADailyPerformers: 'NBADailyPerformers', NBASimulationResults: 'NBASimulationResults' };
+      if (name === './NBAFirstBasket') return { default: 'NBAFirstBasket' };
       if (name === './services/sportsData') return { nbaCalendarDate, gameClockLabel };
       if (name === './services/renderSnapshots') return {
         readLastNBAStatHub: () => snapshots.get('nbaStatHub:last') ?? null,

@@ -34,6 +34,8 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "csv-parse": "^6.1.0",
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5",
     "playwright": "^1.56.1",
     "typescript": "~5.6.2",
     "vite": "^6.0.5"
