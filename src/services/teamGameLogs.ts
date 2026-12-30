@@ -1,7 +1,7 @@
 import { mapEvent, readTeam } from './sportsData.ts';
 import type { Game, Team } from './sportsData.ts';
 import { readRenderSnapshot, saveRenderSnapshot } from './renderSnapshots.ts';
-import { fetchStaticSports } from './sportsDatabase.ts';
+import { espnWebSportsBase, fetchStaticSports } from './sportsDatabase.ts';
 
 export type TeamLogLeague = 'NBA' | 'NFL';
 export type TeamLogEntry = { game: Game; seasonType: 1 | 2 | 3 };
@@ -41,8 +41,12 @@ export function parseTeamLogDirectory(payload: unknown): TeamLogDirectory {
 
 export function parseTeamGameLog(payload: unknown, league: TeamLogLeague, teamId: string, season: number, seasonType: 1 | 2 | 3, now = Date.now()): TeamLogEntry[] {
   const data = object(payload), seasonData = object(data.requestedSeason ?? data.season);
-  if (!Array.isArray(data.events) || text(object(data.team).id) !== teamId || Number(seasonData.year) !== season)
+  if (!Array.isArray(data.events) || text(object(data.team).id) !== teamId)
     throw new Error('Team schedule returned a different team, season, or malformed game list.');
+  const reportedYear = Number(seasonData.year);
+  // An empty historical phase can report only the feed's current season.
+  if (!data.events.length && data.requestedSeason === undefined && Number.isInteger(reportedYear) && reportedYear >= 2002) return [];
+  if (reportedYear !== season) throw new Error('Team schedule returned a different season.');
   if (data.events.length && Number(seasonData.type) !== seasonType)
     throw new Error('Team schedule returned the wrong season phase.');
   const games: TeamLogEntry[] = [];
@@ -98,7 +102,7 @@ export async function fetchTeamGameLog(league: TeamLogLeague, teamId: string, se
   const saved = !refresh && readRenderSnapshot('teamGameLog', key, 300000);
   if (saved) return saved.entries;
   const entries = (await Promise.all(([1, 2, 3] as const).map(async type =>
-    parseTeamGameLog(await get(`${base}/${path(league)}/teams/${teamId}/schedule?season=${season}&seasontype=${type}&limit=1000`, signal), league, teamId, season, type))))
+    parseTeamGameLog(await get(`${espnWebSportsBase}/${path(league)}/teams/${teamId}/schedule?season=${season}&seasontype=${type}&limit=1000`, signal), league, teamId, season, type))))
     .flat();
   const unique = [...new Map(entries.map(entry => [entry.game.id, entry])).values()]
     .sort((a, b) => Date.parse(b.game.date) - Date.parse(a.game.date) || a.game.id.localeCompare(b.game.id));
@@ -113,7 +117,7 @@ export async function fetchTeamRegularGameLog(league: TeamLogLeague, teamId: str
   const key = `${teamLogKey(league, teamId, season)}:regular`;
   const saved = readRenderSnapshot('teamGameLog', key, 300000) ?? readRenderSnapshot('teamGameLog', teamLogKey(league, teamId, season), 300000);
   if (saved) return saved.entries.filter(row => row.seasonType === 2);
-  const entries = parseTeamGameLog(await get(`${base}/${path(league)}/teams/${teamId}/schedule?season=${season}&seasontype=2&limit=1000`, signal),
+  const entries = parseTeamGameLog(await get(`${espnWebSportsBase}/${path(league)}/teams/${teamId}/schedule?season=${season}&seasontype=2&limit=1000`, signal),
     league, teamId, season, 2);
   signal?.throwIfAborted();
   saveRenderSnapshot('teamGameLog', key, { entries });

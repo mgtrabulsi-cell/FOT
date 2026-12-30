@@ -126,7 +126,7 @@ test('Stat Hub team and favorite filters stay league-scoped despite overlapping 
   assert.deepEqual(fixture.playerButtons().map(node => node.props['aria-label']), ['View Player Gamma stats']);
 });
 
-test('Stat Hub team search opens the matching league and season in Team Game Logs', () => {
+test('Stat Hub team search opens a team profile for the matching league and season', () => {
   const fixture = libraryFixture();
   for (const [query, index] of [['team b', 1], ['team hoops', 2]]) {
     const { league, team, season } = fixture.groups[index];
@@ -134,6 +134,7 @@ test('Stat Hub team search opens the matching league and season in Team Game Log
     fixture.render();
     const teamResult = fixture.nodes().find(node => node.props?.className === 'stat-hub-team-open');
     assert.ok(teamResult, 'a matching team can be opened directly from search');
+    assert.equal(teamResult.props['aria-label'], `View ${team.name} ${league} team profile`);
     assert.equal(fixture.playerButtons().length, 0, 'team search does not expand into a full roster');
     teamResult.props.onClick();
     assert.deepEqual(fixture.openedTeam, { league, team, season });

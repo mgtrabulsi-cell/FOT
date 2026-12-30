@@ -130,6 +130,7 @@ type TheWireProps = {
   initialGameId?: string | null;
   /** Opens this game's stats directly instead of the game board (e.g. notification links). */
   openGameId?: string | null;
+  openToBoxScore?: boolean;
   onSelectGame?: (gameId: string) => void;
   onOpenStatHub?: (game: Game) => void;
   onOpenTeamLog?: (team: Team, season: number) => void;
@@ -415,7 +416,7 @@ function LatestPlay({ play, game }: { play: NFLLastPlay; game: Game }) {
   );
 }
 
-export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboardStatus = 'ready', onRetryScoreboard, query, favorites, featuredFavoriteTeamId, onToggleFavorite, initialGameId, openGameId, onSelectGame, onOpenStatHub, onOpenTeamLog, onBackToGames, onDetailOpenChange, backLabel = 'All games', gameListLabel = 'NFL GAMES · THIS WEEK', onOpenPlayer, now }: TheWireProps) {
+export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboardStatus = 'ready', onRetryScoreboard, query, favorites, featuredFavoriteTeamId, onToggleFavorite, initialGameId, openGameId, openToBoxScore = false, onSelectGame, onOpenStatHub, onOpenTeamLog, onBackToGames, onDetailOpenChange, backLabel = 'All games', gameListLabel = 'NFL GAMES · THIS WEEK', onOpenPlayer, now }: TheWireProps) {
   const nflGames = useMemo(() => games.filter((g) => g.sport === 'Football').sort(compareKickoff), [games]);
   const userSelectedRef = useRef(false);
   const openRequest = openGameId && nflGames.some((g) => g.id === openGameId) ? openGameId : null;
@@ -430,7 +431,7 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
   const boardRef = useRef<HTMLDivElement>(null);
   const returnToGameRef = useRef<string | null>(null);
   const [selectedTeamSide, setSelectedTeamSide] = useState<'away' | 'home'>('away');
-  const [pregameView, setPregameView] = useState<'stats' | 'simulation' | 'touchdowns'>(() => nflGames.some(game => game.status === 'LIVE') ? 'stats' : 'simulation');
+  const [pregameView, setPregameView] = useState<'stats' | 'simulation' | 'touchdowns'>(() => openToBoxScore || nflGames.some(game => game.status === 'LIVE') ? 'stats' : 'simulation');
   const hasLiveGames = nflGames.some(game => game.status === 'LIVE');
   const hadLiveGames = useRef(hasLiveGames);
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -513,9 +514,11 @@ export default function TheWire({ games, resultsWeek, teamPicks = {}, scoreboard
     userSelectedRef.current = true;
     setSelectedGameId(openRequest);
     setResultsOpen(false);
-    setSubTab(window.location?.hash.endsWith('/simulation') || pregameView === 'simulation' && nflGames.find(game => game.id === openRequest)?.status !== 'LIVE' ? 'simulation' : 'boxscore');
+    const showSimulation = !openToBoxScore && (window.location?.hash.endsWith('/simulation')
+      || pregameView === 'simulation' && nflGames.find(game => game.id === openRequest)?.status !== 'LIVE');
+    setSubTab(showSimulation ? 'simulation' : 'boxscore');
     setDetailOpen(true);
-  }, [openRequest]);
+  }, [openRequest, openToBoxScore]);
 
   // Return the reader to the card they opened when they come back to the board
   useEffect(() => {

@@ -1,4 +1,5 @@
 const apiPrefix = 'https://site.api.espn.com/apis/site/v2/sports/';
+export const espnWebSportsBase = 'https://site.web.api.espn.com/apis/site/v2/sports';
 type Config = { url: string; key: string };
 const env = import.meta.env;
 const configured = env?.VITE_SUPABASE_URL && (env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)

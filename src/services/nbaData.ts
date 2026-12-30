@@ -1,6 +1,6 @@
 import type { FavoriteTarget, Game, NFLFavoritePlay, Team } from './sportsData.ts';
 import { gameSnapshotKey, readRenderSnapshot, saveRenderSnapshot } from './renderSnapshots.ts';
-import { fetchStaticSports, sportsResourceKey } from './sportsDatabase.ts';
+import { espnWebSportsBase, fetchStaticSports, sportsResourceKey } from './sportsDatabase.ts';
 
 export type NBAPlayerStatKey = 'points' | 'rebounds' | 'assists' | 'pra' | 'steals' | 'blocks' | 'turnovers' | 'minutes' | 'offensiveRebounds' | 'defensiveRebounds' | 'fouls' | 'threePointersMade' | 'fieldGoalsMade' | 'fieldGoalsAttempted' | 'threePointersAttempted' | 'freeThrowsMade' | 'freeThrowsAttempted' | 'fieldGoalPct' | 'threePointPct' | 'freeThrowPct' | 'plusMinus';
 export type NBAStats = Partial<Record<NBAPlayerStatKey, number>>;
@@ -344,7 +344,7 @@ export async function fetchNBARoster(teamId: string, season: number, signal?: Ab
   saveRenderSnapshot('nbaRoster', key, players);
   return players;
 }
-export async function fetchNBASummary(eventId: string, signal?: AbortSignal) { return parseNBASummary(await get(`${base}/summary?event=${encodeURIComponent(eventId)}`, signal), eventId); }
+export async function fetchNBASummary(eventId: string, signal?: AbortSignal) { return parseNBASummary(await get(`${espnWebSportsBase}/basketball/nba/summary?event=${encodeURIComponent(eventId)}`, signal), eventId); }
 export async function fetchNBATeamSeason(teamId: string, season: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const key = `season:${teamId}:${season}`;

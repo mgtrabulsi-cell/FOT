@@ -441,6 +441,14 @@ test('Wire toggle shows simulated scores, opens the simulation directly, and res
   tree = render();
   assert.equal(toggle('GamewAIre simulations').props['aria-pressed'], true);
   assert.ok(tree.some(node => node.type === 'SimulationPanel'), 'A directly opened game also starts in simulation mode before effects run');
+  h.state.length = 0;
+  props.openToBoxScore = true;
+  props.games = [{ ...game, status: 'FINAL' }];
+  tree = render();
+  assert.equal(toggle('Player Box Score').props.className, 'active', 'An explicit box-score link opens the actual results');
+  toggle('GamewAIre Simulation').props.onClick(); tree = render();
+  assert.ok(tree.some(node => node.type === 'SimulationPanel'), 'Simulations are still available from the box score');
+  props.openToBoxScore = false;
   for (const boardMode of ['Matchups', 'GamewAIre simulations']) {
     h.state.length = 0;
     props.openGameId = undefined;

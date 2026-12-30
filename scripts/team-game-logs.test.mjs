@@ -4,6 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { mapEvent, readTeam } from '../src/services/sportsData.ts';
+import { espnWebSportsBase } from '../src/services/sportsDatabase.ts';
+import { fetchTeamMarketRecords, readTeamScoringRanks, recentTeamGames, teamStraightRecord, teamVenueRecords } from '../src/services/teamProfile.ts';
 
 const compile = (file, jsx = false) => ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, ...(jsx ? { jsx: ts.JsxEmit.ReactJSX } : {}) },
@@ -25,7 +27,7 @@ function service() {
         readRenderSnapshot: (kind, key) => saved.get(`${kind}:${key}`),
         saveRenderSnapshot: (kind, key, value) => saved.set(`${kind}:${key}`, value),
       };
-      if (name === './sportsDatabase.ts') return { fetchStaticSports: (url, signal) => { requests.push(url); return handler(url, signal); } };
+      if (name === './sportsDatabase.ts') return { espnWebSportsBase, fetchStaticSports: (url, signal) => { requests.push(url); return handler(url, signal); } };
       throw new Error(name);
     },
   });
@@ -122,6 +124,17 @@ test('historical feeds use requestedSeason rather than the always-current top-le
   data.events[0].season.year = 2024;
   assert.throws(() => api.parseTeamGameLog(data, 'NBA', '1', 2025, 1), /different season/);
 });
+test('historical seasons with no playoffs keep their verified regular-season games', async () => {
+  const { api, respond } = service();
+  respond(async url => {
+    const phase = Number(new URL(url).searchParams.get('seasontype'));
+    return { ok: true, json: async () => phase === 2 ? payload() : { team: { id: '1' }, season: { year: 2027, type: 2 }, events: [] } };
+  });
+  const entries = await api.fetchTeamGameLog('NFL', '1', 2025);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].seasonType, 2);
+  assert.throws(() => api.parseTeamGameLog({ ...payload([]), requestedSeason: { year: 2027, type: 3 } }, 'NFL', '1', 2025, 3), /different season/);
+});
 test('requests three phases on demand and scopes cache by team, league and season; retry bypasses cache', async () => {
   const s = service();
   s.respond(async url => {
@@ -131,6 +144,7 @@ test('requests three phases on demand and scopes cache by team, league and seaso
   assert.equal(s.requests.length, 0);
   assert.equal((await s.api.fetchTeamGameLog('NBA', '1', 2025)).length, 3);
   assert.equal(s.requests.length, 3);
+  assert.ok(s.requests.every(url => new URL(url).hostname === 'site.web.api.espn.com'));
   await s.api.fetchTeamGameLog('NBA', '1', 2025);
   assert.equal(s.requests.length, 3);
   await s.api.fetchTeamGameLog('NBA', '1', 2025, undefined, true);
@@ -142,6 +156,95 @@ test('requests three phases on demand and scopes cache by team, league and seaso
   const controller = new AbortController(); controller.abort();
   s.respond(async () => ({ ok: true, json: async () => payload([]) }));
   await assert.rejects(s.api.fetchTeamGameLog('NBA', '1', 2025, controller.signal, true), /abort/i);
+});
+
+function profileGame(id, date, { season = 2025, league = 'NFL', ownHome = false, score = [24, 20], neutralSite = false } = {}) {
+  const raw = { ...event(String(id), date), season: { year: season } };
+  const competition = raw.competitions[0];
+  competition.neutralSite = neutralSite;
+  for (const [index, side] of competition.competitors.entries()) {
+    side.team = (index === 0) === ownHome ? home : away;
+    side.score = score[index];
+  }
+  return mapEvent(raw, { league, path: league === 'NFL' ? 'football/nfl' : 'basketball/nba', sport: league === 'NFL' ? 'Football' : 'Basketball' });
+}
+
+test('team profile shares the newest ten competitive finals across seasons and scopes venue records to the current regular season', () => {
+  const earlier = Array.from({ length: 10 }, (_, index) => ({
+    game: profileGame(500 + index, `2025-01-${String(index + 1).padStart(2, '0')}T00:00:00Z`, { season: 2024 }), seasonType: 3,
+  }));
+  const current = [
+    { game: profileGame(610, '2025-12-10T00:00:00Z', { ownHome: true }), seasonType: 3 },
+    { game: profileGame(609, '2025-12-09T00:00:00Z', { ownHome: true, score: [21, 21] }), seasonType: 2 },
+    { game: profileGame(608, '2025-12-08T00:00:00Z'), seasonType: 2 },
+    { game: profileGame(607, '2025-12-07T00:00:00Z', { neutralSite: true }), seasonType: 2 },
+    { game: profileGame(606, '2025-12-06T00:00:00Z'), seasonType: 1 },
+    { game: { ...profileGame(611, '2025-12-11T00:00:00Z'), status: 'LIVE' }, seasonType: 2 },
+  ];
+  const games = recentTeamGames([...earlier, ...current, current[2]], '1', 2025);
+  assert.deepEqual(games.map(game => game.eventId), ['610', '609', '608', '607', '509', '508', '507', '506', '505', '504']);
+  assert.deepEqual(teamStraightRecord(games, '1'), [8, 1, 1]);
+  assert.deepEqual(teamVenueRecords([...earlier, ...current], '1', 2025), { home: [0, 0, 1], away: [1, 0, 0] });
+});
+
+test('grades closing spreads from the selected team perspective and totals independently, without using open or mismatched lines', async t => {
+  const games = [
+    profileGame(701, '2025-01-03T00:00:00Z', { league: 'NBA', score: [20, 24] }),
+    profileGame(702, '2025-01-04T00:00:00Z', { league: 'NBA', score: [24, 21], ownHome: true }),
+    profileGame(703, '2025-01-05T00:00:00Z', { league: 'NBA', score: [17, 24] }),
+    profileGame(704, '2025-01-06T00:00:00Z', { league: 'NBA' }),
+    profileGame(705, '2025-01-07T00:00:00Z', { league: 'NBA' }),
+    profileGame(706, '2025-01-08T00:00:00Z', { league: 'NBA' }),
+  ];
+  const lines = [
+    ['-4.5', '+4.5', 'o44', 'u44'],
+    ['+3', '-3', 'o42.5', 'u42.5'],
+    ['-5', '+5', 'o45', 'u45'],
+    [undefined, '+3', 'o46', 'u46'],
+    ['+3', '-3', 'o44', 'u45'], // Bad total, usable spread.
+    ['+3', '-3', 'o41', 'u41'], // Wrong team identity, neither line counts.
+  ];
+  t.mock.method(console, 'warn', () => {});
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url);
+    const id = new URL(url).searchParams.get('event');
+    const index = games.findIndex(game => game.eventId === id), game = games[index];
+    const [homeLine, awayLine, over, under] = lines[index];
+    const side = line => ({ open: { line: '0' }, close: { line } });
+    return Response.json({
+      header: { id, competitions: [{ date: game.date, status: { type: { completed: true, state: 'post' } },
+        competitors: [{ homeAway: 'home', team: { id: game.home.id } }, { homeAway: 'away', team: { id: index === 5 ? '3' : game.away.id } }] }] },
+      pickcenter: [{ provider: { name: 'Verified book' }, spread: 0, overUnder: 50,
+        pointSpread: { home: side(homeLine), away: side(awayLine) }, total: { over: side(over), under: side(under) } }],
+    });
+  });
+  const result = await fetchTeamMarketRecords(games, '1', new AbortController().signal);
+  assert.deepEqual(result, { spread: [2, 1, 1], total: [1, 2, 1], failed: 2 });
+  assert.equal(requests.length, 6);
+  assert.ok(requests.every(url => url.startsWith('https://site.web.api.espn.com/') && url.includes('/basketball/nba/summary')));
+});
+
+test('offense and defense ranks compare the full league by points per game, not point totals or wins', () => {
+  const standings = (teamCount, season) => ({ season: { year: season }, children: [{ standings: {
+    entries: Array.from({ length: teamCount }, (_, index) => {
+      const [wins, losses, ties, scored, allowed] = [
+        [1, 0, 1, 60, 20], [3, 1, 0, 120, 40], [4, 0, 0, 116, 44],
+      ][index] ?? [0, 4, 0, 48, 80];
+      return { team: { id: String(index + 1), displayName: `Team ${index + 1}` }, stats: Object.entries({
+        wins, losses, ties, pointsFor: scored, pointsAgainst: allowed,
+      }).map(([name, value]) => ({ name, value })) };
+    }),
+  } }] });
+  const ranks = readTeamScoringRanks(standings(32, 2025), 'NFL', 2025);
+  assert.deepEqual(ranks.get('1'), {
+    leagueSize: 32, offense: { rank: 1, tied: true, average: 30 }, defense: { rank: 1, tied: true, average: 10 },
+  });
+  assert.equal(ranks.get('3').offense.rank, 3);
+  assert.equal(ranks.get('3').defense.rank, 3);
+  assert.equal(readTeamScoringRanks(standings(30, 2025), 'NBA', 2025).get('1').leagueSize, 30);
+  assert.throws(() => readTeamScoringRanks(standings(29, 2025), 'NBA', 2025), /all 30 teams/);
+  assert.throws(() => readTeamScoringRanks(standings(32, 2024), 'NFL', 2025), /wrong season/);
 });
 
 for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`${league} ${direct ? 'direct team link' : 'directory'} opens historical box score and returns to selected season`, async () => {
@@ -193,6 +296,11 @@ for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`$
   nodes().find(n => n.type === 'select').props.onChange({ target: { value: '2024' } });
   await render(); await render();
   assert.equal(requests.at(-1)[2], 2024);
+  const overview = nodes().find(n => n.type === './TeamProfileOverview');
+  assert.equal(overview.props.league, league);
+  assert.equal(overview.props.teamId, team.id);
+  assert.equal(overview.props.season, 2024);
+  assert.equal(overview.props.entries, entries);
   nodes().find(n => n.props?.['data-team-log-game']).props.onClick();
   await render();
   const box = nodes().find(n => n.type === (league === 'NBA' ? './NBAExperience' : './TheWire'));
@@ -200,6 +308,7 @@ for (const league of ['NBA', 'NFL']) for (const direct of [false, true]) test(`$
   assert.equal(box.props.games[0].away.color, team.color);
   assert.equal(box.props.games[0].home.color, `#${home.color}`);
   assert.equal(box.props.backLabel, 'Team game log');
+  if (league === 'NFL') assert.equal(box.props.openToBoxScore, true);
   assert.equal(typeof box.props.onOpenTeamLog, 'function');
   box.props.onBackToGames(); await render();
   assert.equal(nodes().find(n => n.type === 'select').props.value, 2024);

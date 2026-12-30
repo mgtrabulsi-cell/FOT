@@ -134,8 +134,8 @@ export default function StatHubLibrary({ query, onQueryChange, favorites, toggle
           <header className="stat-hub-result-heading">
             <TeamAbbrMark abbr={group.team.abbr} color={group.team.color} name={group.team.name} />
             <span><b>{group.team.name}</b><small>{group.league} · {group.players.length} matching {group.players.length === 1 ? 'player' : 'players'}</small></span>
-            {group.teamResult && <button type="button" className="stat-hub-team-open" onClick={() => onOpenTeam(group.league, group.team, group.season)}>
-              Team game logs <ChevronRight size={15} aria-hidden="true" />
+            {group.teamResult && <button type="button" className="stat-hub-team-open" aria-label={`View ${group.team.name} ${group.league} team profile`} onClick={() => onOpenTeam(group.league, group.team, group.season)}>
+              Team profile <ChevronRight size={15} aria-hidden="true" />
             </button>}
             <button type="button" className="favorite-star-button" aria-label={`${group.isTeamFavorite ? 'Unfavorite' : 'Favorite'} ${group.team.name}`}
               aria-pressed={group.isTeamFavorite} onClick={() => toggle(group.teamFavorite)}><Star size={15} aria-hidden="true" /></button>

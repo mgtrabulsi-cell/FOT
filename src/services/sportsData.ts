@@ -1,7 +1,7 @@
 import { detailsSnapshotKey, readRenderSnapshot, saveRenderSnapshot, teamSnapshotKey } from './renderSnapshots.ts';
 import { readNFLSituation } from './nflSituation.ts';
 import type { NFLSituation } from './nflSituation.ts';
-import { fetchStaticSports, readSportsDatabase } from './sportsDatabase.ts';
+import { espnWebSportsBase, fetchStaticSports, readSportsDatabase } from './sportsDatabase.ts';
 import { apiSportsBoxScore, fetchLiveFeedGameDetails, fetchNFLPlayerGameLogFeed, fetchNFLRosterFeed, fetchNFLSeasonAveragesFeed, withLiveFeed } from './liveFeed.ts';
 import { resolveCurrentNFLWeek } from '../../supabase/functions/_shared/nflWeek.ts';
 
@@ -1744,7 +1744,7 @@ export function readNFLScoringPlays(value: unknown): NFLScoringPlay[] {
 export async function fetchNFLScoringPlays(game: Game, signal?: AbortSignal): Promise<NFLScoringPlay[]> {
   const cached = game.status === 'FINAL' ? finalSummaryCache.get(game.eventId) : undefined;
   if (cached) return readNFLScoringPlays(cached.summary);
-  const response = await fetch(`${apiBase}/${game.feedPath}/summary?event=${encodeURIComponent(game.eventId)}`, {
+  const response = await fetch(`${espnWebSportsBase}/${game.feedPath}/summary?event=${encodeURIComponent(game.eventId)}`, {
     signal, cache: 'no-store', headers: { Accept: 'application/json' },
   });
   if (!response.ok) throw new Error(`NFL scoring summary returned HTTP ${response.status}`);
@@ -1803,7 +1803,7 @@ export async function fetchNFLBoxScore(
       console.warn('API-Sports box score is unavailable; using the data feed', error);
     }
   }
-  const response = await fetch(`${apiBase}/${feedPath}/summary?event=${encodeURIComponent(eventId)}`, {
+  const response = await fetch(`${espnWebSportsBase}/${feedPath}/summary?event=${encodeURIComponent(eventId)}`, {
     signal,
     headers: { 'Accept': 'application/json' },
     cache: 'no-store',

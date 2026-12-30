@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import TeamAbbrMark from './TeamAbbrMark';
+import TeamProfileOverview from './TeamProfileOverview';
 import TheWire from './TheWire';
 import NBAExperience from './NBAExperience';
 import { useSwipeBack } from './useSwipeBack';
@@ -19,6 +20,7 @@ type Props = {
   onOpenPlayer: (player: NFLSkillPlayer, team: Team) => void;
 };
 const phases = { 1: 'Preseason', 2: 'Regular season', 3: 'Playoffs' } as const;
+const emptyEntries: TeamLogEntry[] = [];
 
 export default function TeamGameLogs({ league, initialTeam, initialSeason, favorites, onToggleFavorite, onOpenPlayer }: Props) {
   const [team, setTeam] = useState<Team | null>(initialTeam ?? null);
@@ -39,8 +41,9 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
   const season = selectedSeason ?? directory.data?.season;
   const key = team && season ? teamLogKey(league, team.id, season) : '';
   const colorTeams = [...directory.data?.teams ?? [], ...(initialTeam ? [initialTeam] : [])];
-  const entries = (schedule.key === key ? schedule.entries : readRenderSnapshot('teamGameLog', key)?.entries ?? [])
-    .map(entry => ({ ...entry, game: teamLogGameColors(entry.game, colorTeams) }));
+  const savedEntries = schedule.key === key ? schedule.entries : readRenderSnapshot('teamGameLog', key)?.entries ?? emptyEntries;
+  const profileEntries = savedEntries.length || (schedule.key === key && !schedule.loading && !schedule.error) ? savedEntries : undefined;
+  const entries = savedEntries.map(entry => ({ ...entry, game: teamLogGameColors(entry.game, colorTeams) }));
   const selectedGame = game ? teamLogGameColors(game, colorTeams) : null;
   const openTeamLog = (nextTeam: Team, nextSeason: number) => {
     returnGame.current = null;
@@ -89,7 +92,7 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
       onToggleFavorite={onToggleFavorite} onRetry={() => setGamesRetry(value => value + 1)}
       initialGameId={selectedGame.id} openGameId={selectedGame.id} onBackToGames={() => setGame(null)} backLabel="Team game log" onOpenTeamLog={openTeamLog} />
       : <TheWire games={[selectedGame]} query="" favorites={favorites} featuredFavoriteTeamId={team?.id ?? null}
-        onToggleFavorite={onToggleFavorite} onOpenPlayer={onOpenPlayer} initialGameId={selectedGame.id} openGameId={selectedGame.id}
+        onToggleFavorite={onToggleFavorite} onOpenPlayer={onOpenPlayer} initialGameId={selectedGame.id} openGameId={selectedGame.id} openToBoxScore
         onBackToGames={() => setGame(null)} backLabel="Team game log" gameListLabel="NFL · SELECTED GAME" onOpenTeamLog={openTeamLog} />}
   </div>;
 
@@ -98,12 +101,14 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
     {directory.error && <p className="feed-warning" role="alert">{directory.error} {directory.data && 'Showing saved teams.'} <button type="button" onClick={() => setDirectoryRetry(value => value + 1)}>Retry teams</button></p>}
     {team ? <>
       <button type="button" className="wire-back-button" onClick={() => setTeam(null)}><ChevronLeft size={16} aria-hidden="true" />All {league} teams</button>
-      <header className="team-log-heading"><TeamAbbrMark large abbr={team.abbr} name={team.name} color={colorTeams.find(item => item.id === team.id)?.color ?? team.color} /><div><span className="eyebrow">{league} TEAM GAME LOG</span><h2>{team.name}</h2></div>
+      <header className="team-log-heading"><TeamAbbrMark large abbr={team.abbr} name={team.name} color={colorTeams.find(item => item.id === team.id)?.color ?? team.color} /><div><span className="eyebrow">{league} TEAM PROFILE</span><h2>{team.name}</h2></div>
         <label>Season<select aria-label={`${league} team game-log season`} value={season ?? ''} onChange={event => setSelectedSeason(Number(event.target.value))}>
           {season && Array.from({ length: Math.max(directory.data?.season ?? season, season) - 2001 }, (_, index) => Math.max(directory.data?.season ?? season, season) - index).map(year =>
             <option key={year} value={year}>{teamSeasonLabel(league, year)}</option>)}
         </select></label>
       </header>
+      {season && <TeamProfileOverview key={key} league={league} teamId={team.id} season={season} entries={profileEntries} online={online} />}
+      <h3 className="team-log-section-title">Game Logs</h3>
       <p className="nfl-data-note">Every available completed game in the selected season, newest first. Select a matchup to inspect player and team box scores.</p>
       {schedule.key === key && schedule.loading && <p role="status">{entries.length ? 'Refreshing team games…' : 'Loading team games…'}</p>}
       {schedule.key === key && schedule.error && <p className="feed-warning" role="alert">{schedule.error} {entries.length > 0 && 'Showing saved games.'} <button type="button" onClick={() => setGamesRetry(value => value + 1)}>Retry games</button></p>}
