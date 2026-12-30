@@ -40,7 +40,7 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
   const root = useSwipeBack<HTMLDivElement>(back, !!team && (!game || league === 'NBA'));
   const season = selectedSeason ?? directory.data?.season;
   const key = team && season ? teamLogKey(league, team.id, season) : '';
-  const colorTeams = [...directory.data?.teams ?? [], ...(initialTeam ? [initialTeam] : [])];
+  const colorTeams = [...directory.data?.teams ?? [], ...(initialTeam ? [initialTeam] : [])].filter(item => item.color);
   const savedEntries = schedule.key === key ? schedule.entries : readRenderSnapshot('teamGameLog', key)?.entries ?? emptyEntries;
   const profileEntries = savedEntries.length || (schedule.key === key && !schedule.loading && !schedule.error) ? savedEntries : undefined;
   const entries = savedEntries.map(entry => ({ ...entry, game: teamLogGameColors(entry.game, colorTeams) }));
@@ -58,8 +58,10 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
     void fetchTeamLogDirectory(league, controller.signal, directoryRetry > 0).then(data => {
       if (!controller.signal.aborted) setDirectory({ data, loading: false, error: '' });
     }).catch((cause: unknown) => {
-      if (!controller.signal.aborted) setDirectory(previous => ({ ...previous, loading: false,
-        error: cause instanceof Error ? cause.message : 'Team directory is unavailable.' }));
+      if (!controller.signal.aborted) {
+        console.error('Team directory could not refresh', league, cause);
+        setDirectory(previous => ({ ...previous, loading: false, error: 'The team list could not refresh.' }));
+      }
     });
     return () => controller.abort();
   }, [league, directoryRetry]);
@@ -98,7 +100,7 @@ export default function TeamGameLogs({ league, initialTeam, initialSeason, favor
 
   return <div className="team-game-logs" ref={root} tabIndex={-1}>
     {!online && <p className="nfl-data-note" role="status">Offline: previously loaded teams, games and box scores remain available when saved on this device.</p>}
-    {directory.error && <p className="feed-warning" role="alert">{directory.error} {directory.data && 'Showing saved teams.'} <button type="button" onClick={() => setDirectoryRetry(value => value + 1)}>Retry teams</button></p>}
+    {directory.error && <p className="feed-warning" role={directory.data ? 'status' : 'alert'}>{directory.error} {directory.data && 'Saved teams are still available.'} <button type="button" onClick={() => setDirectoryRetry(value => value + 1)}>Retry teams</button></p>}
     {team ? <>
       <button type="button" className="wire-back-button" onClick={() => setTeam(null)}><ChevronLeft size={16} aria-hidden="true" />All {league} teams</button>
       <header className="team-log-heading"><TeamAbbrMark large abbr={team.abbr} name={team.name} color={colorTeams.find(item => item.id === team.id)?.color ?? team.color} /><div><span className="eyebrow">{league} TEAM PROFILE</span><h2>{team.name}</h2></div>

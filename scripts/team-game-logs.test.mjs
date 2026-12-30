@@ -18,21 +18,26 @@ function event(id = '401', date = '2025-01-03T00:00:00Z') {
 }
 const payload = (events = [event()], type = 2) => ({ team: { id: '1' }, season: { year: 2025, type }, events });
 function service() {
-  const saved = new Map(), requests = [];
+  const saved = new Map(), requests = [], sharedRequests = [];
   let handler = async () => ({ ok: true, json: async () => payload() });
-  const context = vm.createContext({ exports: {}, AbortSignal, Date, Error,
+  let sharedHandler = async () => null;
+  const context = vm.createContext({ exports: {}, AbortSignal, Date, Error, console: { warn() {} },
     require(name) {
       if (name === './sportsData.ts') return { mapEvent, readTeam };
       if (name === './renderSnapshots.ts') return {
         readRenderSnapshot: (kind, key) => saved.get(`${kind}:${key}`),
         saveRenderSnapshot: (kind, key, value) => saved.set(`${kind}:${key}`, value),
       };
-      if (name === './sportsDatabase.ts') return { espnWebSportsBase, fetchStaticSports: (url, signal) => { requests.push(url); return handler(url, signal); } };
+      if (name === './sportsDatabase.ts') return {
+        espnWebSportsBase,
+        fetchStaticSports: (url, signal) => { requests.push(url); return handler(url, signal); },
+        readSportsDatabase: (url, signal) => { sharedRequests.push(url); return sharedHandler(url, signal); },
+      };
       throw new Error(name);
     },
   });
   vm.runInContext(compile('../src/services/teamGameLogs.ts'), context);
-  return { api: context.exports, requests, saved, respond: fn => { handler = fn; } };
+  return { api: context.exports, requests, sharedRequests, saved, respond: fn => { handler = fn; }, respondShared: fn => { sharedHandler = fn; } };
 }
 test('directory validates identities and season; season labels preserve NBA ending-year convention', () => {
   const { api } = service();
@@ -44,6 +49,57 @@ test('directory validates identities and season; season labels preserve NBA endi
   data.sports[0].leagues[0].teams[0].team = { id: '2' };
   assert.throws(() => api.parseTeamLogDirectory(data), /identities/);
 });
+const directoryTeams = size => Array.from({ length: size }, (_, index) => ({
+  team: { id: String(index + 1), abbreviation: `T${index + 1}`, displayName: `Team ${index + 1}` },
+}));
+const standingsDirectory = (league, entries, year = 2026) => ({
+  abbreviation: league, season: { year }, children: [{ standings: { entries } }],
+});
+
+for (const [league, size, path] of [['NFL', 32, 'football/nfl'], ['NBA', 30, 'basketball/nba']]) {
+  test(`${league} directory recovers from a shared 503 with complete verified teams and keeps saved colors`, async () => {
+    const f = service();
+    const entries = directoryTeams(size);
+    const saved = { season: 2025, teams: [readTeam({ team: { ...entries[0].team, color: '123456' } })] };
+    f.saved.set(`teamDirectory:${league}`, saved);
+    f.respondShared(async () => { throw new Error('Public refresh returned HTTP 503'); });
+    f.respond(async () => ({ ok: true, json: async () => standingsDirectory(league, entries) }));
+
+    const directory = await f.api.fetchTeamLogDirectory(league, undefined, true);
+    assert.equal(directory.season, 2026);
+    assert.equal(directory.teams.length, size);
+    assert.equal(directory.teams.find(team => team.id === '1').color, '#123456');
+    assert.equal(directory.teams.find(team => team.id === '2').color, '', 'do not invent unreported colors');
+    assert.equal(f.saved.get(`teamDirectory:${league}`), directory);
+    assert.equal(await f.api.fetchTeamLogDirectory(league), directory);
+    assert.deepEqual(f.sharedRequests, [`https://site.api.espn.com/apis/site/v2/sports/${path}/teams?limit=100`]);
+    assert.deepEqual(f.requests, [`https://site.web.api.espn.com/apis/v2/sports/${path}/standings?type=0&level=2`]);
+  });
+}
+
+test('a successful shared team directory avoids a redundant standings request', async () => {
+  const f = service(), teams = directoryTeams(32);
+  f.respondShared(async () => ({ json: async () => ({ sports: [{ leagues: [{ season: { year: 2026 }, teams }] }] }) }));
+  const directory = await f.api.fetchTeamLogDirectory('NFL');
+  assert.equal(directory.teams.length, teams.length);
+  assert.equal(f.requests.length, 0);
+});
+
+test('bad or older fallback data cannot erase a complete saved directory', async () => {
+  const f = service(), entries = directoryTeams(30);
+  const saved = { season: 2027, teams: entries.map(readTeam) };
+  f.saved.set('teamDirectory:NBA', saved);
+  for (const [payload, error] of [
+    [standingsDirectory('NBA', entries.slice(1), 2027), /all 30 teams/],
+    [standingsDirectory('NFL', entries, 2027), /wrong league/],
+    [standingsDirectory('NBA', entries, 2026), /older season/],
+  ]) {
+    f.respond(async () => ({ ok: true, json: async () => payload }));
+    await assert.rejects(f.api.fetchTeamLogDirectory('NBA', undefined, true), error);
+    assert.equal(f.saved.get('teamDirectory:NBA'), saved);
+  }
+});
+
 test('Regular-season research does not depend on empty postseason feeds or overwrite all-phase caches', async () => {
   const f = service();
   f.respond(async url => {

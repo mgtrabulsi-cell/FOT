@@ -1,6 +1,6 @@
 import { defensiveStandings } from '../../supabase/functions/_shared/gamewaireSources.ts';
 import { fetchClosingGameSummary, readClosingGameLines } from './closingGameLines.ts';
-import { teamLogResult } from './teamGameLogs.ts';
+import { teamLogResult, teamStandingsUrl } from './teamGameLogs.ts';
 import type { TeamLogEntry, TeamLogLeague } from './teamGameLogs.ts';
 import type { Game } from './sportsData.ts';
 
@@ -97,8 +97,7 @@ export async function fetchTeamScoringRanks(league: TeamLogLeague, season: numbe
   const saved = scoringCache.get(key);
   let ranks = saved && saved.expires > Date.now() ? saved.ranks : null;
   if (!ranks) {
-    const path = league === 'NFL' ? 'football/nfl' : 'basketball/nba';
-    const response = await fetch(`https://site.web.api.espn.com/apis/v2/sports/${path}/standings?season=${season}&type=0&level=2`,
+    const response = await fetch(teamStandingsUrl(league, season),
       { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
     if (!response.ok) throw new Error(`The league standings returned HTTP ${response.status}.`);
     ranks = readTeamScoringRanks(await response.json(), league, season);
